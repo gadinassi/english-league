@@ -4,7 +4,14 @@ window.APP_CONFIG = {
   // Leave null to run in local mode: accounts and league live on this computer only.
   // Paste the object from Firebase console > Project settings > Your apps > Web app, e.g.
   // firebase: { apiKey: "...", authDomain: "xxx.firebaseapp.com", projectId: "xxx", appId: "..." },
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyATxAEzGmNXDduuFPZA3WwH8S57bPkj4cY",
+    authDomain: "urinassi.firebaseapp.com",
+    projectId: "urinassi",
+    storageBucket: "urinassi.firebasestorage.app",
+    messagingSenderId: "71285932293",
+    appId: "1:71285932293:web:9bbc708ae07fd9a8dcb76c"
+  },
 
   // Google AdSense. The publisher id is the same one used across gadinassi.github.io.
   adsenseClient: "ca-pub-8028256336722063",
