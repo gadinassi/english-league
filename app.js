@@ -1,0 +1,799 @@
+"use strict";
+/* ============ GAME CONFIG ============ */
+const DIFF={1:{name:'קל',pts:10},2:{name:'בינוני',pts:20},3:{name:'קשה',pts:30}};
+const TYPE_INFO={en2he:{name:'תרגום לעברית',bonus:0},he2en:{name:'תרגום לאנגלית',bonus:0},listen:{name:'האזנה',bonus:5},spell:{name:'איות',bonus:5},grammar:{name:'דקדוק',bonus:0},reading:{name:'הבנת הנקרא',bonus:10}};
+const ROUND=10, DAILY_GOAL=20, MAX_TICKETS=5;
+const COLORS=['#d4413f','#2c5bd6','#1c9a52','#e07b16','#7b3fc4','#0e8f8f','#c2338a','#3a3f4a'];
+const HE_NAMES=['איתי','נועם','עומר','ליאור','יואב','אורי','תמר','מאיה','שירה','רוני','אדם','יונתן','דניאל','נוי','גיל','אלון','הילה','עדי','רז','בן'];
+const POS_HE={GK:'שוער',DEF:'בלם',MID:'קשר',FWD:'חלוץ'};
+const POS_STATS={GK:['gk','spd','pas'],DEF:['def','spd','pas'],MID:['pas','sht','spd'],FWD:['sht','spd','pas']};
+const STAT_HE={gk:'שערות',def:'הגנה',spd:'מהירות',pas:'מסירה',sht:'בעיטה'};
+const ABIL={
+ power:{name:'בעיטת תותח',desc:'‎+10% סיכוי לגול בכל הזדמנות שלכם.',cost:400,pos:['FWD','MID'],icon:'boot'},
+ boots:{name:'נעלי ברק',desc:'‎+6 מהירות לשחקן שבוחרים.',cost:250,pos:['GK','DEF','MID','FWD'],icon:'bolt'},
+ gloves:{name:'כפפות זהב',desc:'השוער עוצר יותר: ‎-10% לסיכויי היריב.',cost:450,pos:['GK'],icon:'glove'},
+ wall:{name:'חומת ברזל',desc:'הבלם סוגר את ההגנה: ‎-6% לסיכויי היריב.',cost:350,pos:['DEF'],icon:'shield'},
+ magic:{name:'מסירת קסם',desc:'הקשר מייצר הזדמנות נוספת בכל משחק.',cost:500,pos:['MID'],icon:'spark'}};
+const KITS={base:{name:'מדים רגילים',cost:0},stripes:{name:'מדי פסים',cost:200},gold:{name:'מדי זהב',cost:350},galaxy:{name:'מדי גלקסיה',cost:350}};
+const OPP=[
+ {name:'Grammar Gators',str:40,c:'#2f8f5b'},{name:'Vocab Vikings',str:46,c:'#3c6fd1'},
+ {name:'Spelling Sharks',str:52,c:'#2a8fb0'},{name:'Phonics Falcons',str:58,c:'#b5651d'},
+ {name:'Tense Tigers',str:64,c:'#d3812a'},{name:'Idiom Eagles',str:70,c:'#7a4bc2'},
+ {name:'Syntax Stallions',str:77,c:'#9b2f4a'},{name:'Lexicon Lions',str:85,c:'#b8932a'}];
+const BADGES=[
+ {id:'first',name:'צעד ראשון',ok:p=>p.answered>=1},
+ {id:'c100',name:'100 תשובות נכונות',ok:p=>p.correct>=100},
+ {id:'perfect',name:'סבב מושלם',ok:p=>p.perfect>=1},
+ {id:'week',name:'שבוע רצוף',ok:p=>p.maxStreak>=7},
+ {id:'win',name:'ניצחון ראשון',ok:p=>p.wins>=1},
+ {id:'rich',name:'הרוויח 2,000 נקודות',ok:p=>p.earned>=2000},
+ {id:'champ',name:'אלופי הליגה',ok:p=>p.seasons>=1}];
+
+/* ============ ICONS ============ */
+const I={
+ coin:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".25"/><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v8M9.5 10h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+ flame:'<svg class="ico" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.5 5 11a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5 .2 1.8 1 3 2 3.5C11 9 10.8 5.5 12 2z" fill="currentColor"/></svg>',
+ ticket:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 7v10" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/></svg>',
+ ball:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#222" stroke-width="1.5"/><path d="M12 7.2l3.6 2.6-1.4 4.2H9.8L8.4 9.8z" fill="#222"/><path d="M12 7.2V2.5M15.6 9.8l4.4-1.6M14.2 14l2.7 3.8M9.8 14l-2.7 3.8M8.4 9.8L4 8.2" stroke="#222" stroke-width="1.3"/></svg>',
+ speaker:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ trophy:'<svg class="ico" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 17h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ book:'<svg class="ico" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ shirt:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ cart:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h10L20 7H6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/></svg>',
+ users:'<svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ boot:'<svg class="ico" viewBox="0 0 24 24"><path d="M5 4h6v7l7 3a3 3 0 0 1 2 3v2H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 21v-2M10 21v-2M14 21v-2M18 21v-2" stroke="currentColor" stroke-width="2"/></svg>',
+ bolt:'<svg class="ico" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>',
+ glove:'<svg class="ico" viewBox="0 0 24 24"><path d="M7 21v-5L4 12l1.5-1.5L8 12V5a1.5 1.5 0 0 1 3 0v5V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v6a1.5 1.5 0 0 1 3 0v3a7 7 0 0 1-3 6v1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+ shield:'<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+ spark:'<svg class="ico" viewBox="0 0 24 24"><path d="M12 2l2 7 7 3-7 3-2 7-2-7-7-3 7-3z" fill="currentColor"/></svg>',
+ star:'<svg class="ico" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="currentColor"/></svg>',
+ armband:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.5 10a2.5 2.5 0 1 0 0 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ can:'<svg class="ico" viewBox="0 0 24 24"><path d="M8 3h8l1 3v14a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 9l-1 4h3l-1 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+ lock:'<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>'};
+
+/* ============ HELPERS ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=n=>Number(n||0).toLocaleString('he-IL');
+const dayStr=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return dayStr(d)};
+const initial=n=>(String(n||'?').trim()[0]||'?');
+const safeColor=c=>/^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:'#3a3f4a';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#fxLayer').appendChild(t);setTimeout(()=>t.remove(),2800)}
+function confetti(){if(reduceMotion)return;const box=document.createElement('div');box.className='confetti';const cols=['#f0a823','#23824a','#2c5bd6','#d4413f','#ffffff'];for(let i=0;i<70;i++){const c=document.createElement('i');c.style.left=Math.random()*100+'%';c.style.background=pick(cols);c.style.animationDuration=(1.8+Math.random()*1.8)+'s';c.style.animationDelay=(Math.random()*.6)+'s';box.appendChild(c)}$('#fxLayer').appendChild(box);setTimeout(()=>box.remove(),4200)}
+
+/* ============ SPEECH ============ */
+const canSpeak=()=>('speechSynthesis' in window);
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* ============ PROFILE MODEL ============ */
+function makePlayers(){
+  const names=shuffle(HE_NAMES);
+  return [
+   {id:'gk',pos:'GK',num:1,name:names[0],st:{gk:46,spd:40,pas:38},ab:[]},
+   {id:'d1',pos:'DEF',num:4,name:names[1],st:{def:45,spd:42,pas:38},ab:[]},
+   {id:'d2',pos:'DEF',num:5,name:names[2],st:{def:44,spd:43,pas:39},ab:[]},
+   {id:'m1',pos:'MID',num:8,name:names[3],st:{pas:46,sht:40,spd:44},ab:[]},
+   {id:'f1',pos:'FWD',num:9,name:names[4],st:{sht:47,spd:46,pas:38},ab:[]}];
+}
+function newProfile(name,uid,grade,team,color){
+  return {uid,name,grade,team,color,kit:'base',kits:['base'],
+   coins:60,earned:0,streak:0,maxStreak:0,lastDay:'',todayCount:0,goalDay:'',bonusDay:'',weekDays:[],tickets:1,
+   answered:0,correct:0,perfect:0,wins:0,draws:0,losses:0,goalsFor:0,seasons:0,season:1,stage:0,
+   wrong:{},players:makePlayers(),captain:false,energy:0,leagues:[],lstats:{},created:Date.now(),updated:Date.now()};
+}
+const cur=()=>Backend.profile;
+const save=p=>Backend.saveProfile(p);
+function touchDay(p){
+  const t=dayStr();
+  if(p.lastDay!==t){
+    p.streak=(p.lastDay===yesterday())?p.streak+1:1;
+    p.maxStreak=Math.max(p.maxStreak||0,p.streak);
+    p.lastDay=t;p.todayCount=0;
+    p.weekDays=(p.weekDays||[]).filter(d=>d>=dayStr(new Date(Date.now()-6*864e5)));
+    if(!p.weekDays.includes(t))p.weekDays.push(t);
+  }
+}
+function addCoins(p,n){p.coins+=n;p.earned+=n}
+
+/* ============ TEAM MATH ============ */
+const P=(p,id)=>p.players.find(x=>x.id===id);
+function ratings(p){
+  const g=P(p,'gk').st,d1=P(p,'d1').st,d2=P(p,'d2').st,m=P(p,'m1').st,f=P(p,'f1').st;
+  let r={ATT:.6*f.sht+.2*f.spd+.2*m.sht,MID:.6*m.pas+.2*m.spd+.1*d1.pas+.1*d2.pas,DEF:.4*(d1.def+d2.def)+.1*(d1.spd+d2.spd),GK:.85*g.gk+.15*g.spd};
+  for(const k in r){r[k]=Math.round(r[k]+(p.captain?3:0))}
+  return r;
+}
+window.teamRatings=ratings;
+const abilCount=(p,key)=>p.players.reduce((n,pl)=>n+(pl.ab.includes(key)?1:0),0);
+const upCost=v=>Math.round(25+(v-35)*5);
+const oppStr=(p,i)=>Math.min(95,OPP[i].str+(p.season-1)*8);
+
+/* ============ UI STATE ============ */
+const UI={view:'boot',tab:'learn',diff:1,selPlayer:'f1',modal:null,league:'ai',lcode:null,ldata:null,lloading:false,lerr:'',busy:false,authErr:'',note:''};
+const LS={lesson:null};
+
+/* ============ QUESTION ENGINE ============ */
+function vocabPool(p,d){const b=bandOf(p.grade);let pool=VOCAB[b].filter(w=>w.d===d);if(pool.length<4)pool=VOCAB[b];return pool}
+function distractors(p,w,field,n){const b=bandOf(p.grade);return shuffle(VOCAB[b].filter(x=>x[field]!==w[field]&&x.en!==w.en)).slice(0,n).map(x=>x[field])}
+function makeVocabQ(p,type,d,w){
+  w=w||pick(vocabPool(p,d));
+  const key='v:'+w.en;
+  if(type==='spell'){
+    if(w.en.includes(' ')||w.en.length>11){type='en2he'}
+    else{const letters=w.en.split('');let extra=[];if(d===3){extra=shuffle('abcdefghilmnoprstu'.split('')).slice(0,2)}
+      return{type,d:w.d,key,w,answer:w.en,tiles:shuffle(letters.concat(extra)).map((ch,i)=>({ch,i,used:false})),slots:[]}}
+  }
+  if(type==='listen'&&!canSpeak())type='he2en';
+  if(type==='en2he'){const opts=shuffle([w.he].concat(distractors(p,w,'he',3)));return{type,d:w.d,key,w,options:opts,answer:opts.indexOf(w.he),optLang:'he'}}
+  const opts=shuffle([w.en].concat(distractors(p,w,'en',3)));
+  return{type,d:w.d,key,w,options:opts,answer:opts.indexOf(w.en),optLang:'en'};
+}
+function makeGrammarQ(p,d,idx){
+  const b=bandOf(p.grade);const list=GRAMMAR[b];
+  if(idx==null){let cand=list.map((g,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((g,i)=>i);idx=pick(cand)}
+  const g=list[idx];const order=shuffle(g.o.map((o,i)=>i));
+  return{type:'grammar',d:g.d,key:'g:'+b+':'+idx,g,options:order.map(i=>g.o[i]),answer:order.indexOf(g.a),optLang:'en'};
+}
+function makeReadingQ(p,d,pi,qi){
+  const b=bandOf(p.grade);const list=READING[b];if(!list.length)return makeGrammarQ(p,d);
+  if(pi==null){const cand=[];list.forEach((r,i)=>r.q.forEach((q,j)=>{if(q.d===d)cand.push([i,j])}));const c=cand.length?pick(cand):[rnd(list.length),0];pi=c[0];qi=c[1]}
+  const r=list[pi],q=r.q[qi];const order=shuffle(q.o.map((o,i)=>i));
+  return{type:'reading',d:q.d,key:'r:'+b+':'+pi+':'+qi,r,q,options:order.map(i=>q.o[i]),answer:order.indexOf(q.a),optLang:/[֐-׿]/.test(q.o[0])?'he':'en'};
+}
+function fromKey(p,key){
+  const parts=key.split(':');
+  if(parts[0]==='v'){const w=VOCAB.flat().find(x=>x.en===parts[1]);if(!w)return null;return makeVocabQ(p,pick(['en2he','he2en','spell']),w.d,w)}
+  if(parts[0]==='g'){if(+parts[1]!==bandOf(p.grade))return null;return makeGrammarQ(p,null,+parts[2])}
+  if(parts[0]==='r'){if(+parts[1]!==bandOf(p.grade))return null;return makeReadingQ(p,null,+parts[2],+parts[3])}
+  return null;
+}
+function buildQuestion(p,mode,d){
+  const wrongKeys=Object.keys(p.wrong||{});
+  if(mode==='review'){const k=pick(wrongKeys);const q=k&&fromKey(p,k);if(q)return q;mode='mixed'}
+  if(mode==='mixed'&&wrongKeys.length&&Math.random()<.2){const q=fromKey(p,pick(wrongKeys));if(q)return q}
+  let type=mode;
+  if(mode==='mixed'){const types=['en2he','he2en','spell','grammar','grammar'];if(canSpeak())types.push('listen');if(bandOf(p.grade)>0)types.push('reading','reading');type=pick(types)}
+  if(mode==='vocab')type=pick(['en2he','he2en']);
+  if(type==='grammar')return makeGrammarQ(p,d);
+  if(type==='reading')return makeReadingQ(p,d);
+  return makeVocabQ(p,type,d);
+}
+const questionPoints=(q,combo)=>DIFF[q.d].pts+TYPE_INFO[q.type].bonus+Math.min(combo*2,10);
+
+/* ============ LESSON FLOW ============ */
+function startLesson(mode){
+  const p=cur();
+  if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
+  if(mode==='reading'&&bandOf(p.grade)===0){toast('הבנת הנקרא נפתחת מכיתה ו׳');return}
+  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null};nextQuestion();
+}
+function nextQuestion(){
+  const L=LS.lesson,p=cur();
+  if(L.i>=ROUND){finishLesson();return}
+  let q,tries=0;do{q=buildQuestion(p,L.mode,UI.diff);tries++}while(q.key===L.lastKey&&tries<6);
+  L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;
+  render();
+  if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
+}
+function answer(correct,chosen){
+  const L=LS.lesson,p=cur(),q=L.q;if(L.answered)return;
+  L.answered=true;L.chosen=chosen;
+  touchDay(p);p.answered++;p.todayCount++;
+  if(correct){
+    const g=questionPoints(q,L.combo);L.gain=g;L.earned+=g;addCoins(p,g);
+    L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
+    if(p.wrong[q.key]){p.wrong[q.key]--;if(p.wrong[q.key]<=0)delete p.wrong[q.key]}
+  }else{L.combo=0;p.wrong[q.key]=Math.min(3,(p.wrong[q.key]||0)+1)}
+  L.results.push(correct);
+  if(p.todayCount>=DAILY_GOAL&&p.goalDay!==dayStr()){p.goalDay=dayStr();addCoins(p,100);L.goalBonus=100;setTimeout(()=>toast('יעד יומי הושלם! ‎+100 נקודות'),300)}
+  save(p);render();
+  if(correct&&(q.type==='en2he'||q.type==='spell'))setTimeout(()=>speak(q.w.en),150);
+}
+function finishLesson(){
+  const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;
+  L.rewards=[['נקודות מתשובות',L.earned]];
+  if(ok===ROUND){addCoins(p,50);p.perfect++;L.rewards.push(['בונוס סבב מושלם',50])}
+  if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
+  if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
+  L.ticket=false;if(ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;L.ticket=true}
+  L.done=true;save(p);render();if(ok>=8)confetti();
+}
+
+/* ============ RENDER ============ */
+function render(){
+  const app=$('#app');
+  if(UI.view==='boot'){app.innerHTML=`<div class="loading"><div>${I.ball.replace('class="ico"','class="spinball"')}טוען...</div></div>`;return}
+  if(UI.view==='hub'&&cur())app.innerHTML=renderHub();else{UI.view='login';app.innerHTML=renderLogin()}
+  renderModal();
+}
+function modeNote(){
+  const cloud=Backend.mode==='cloud';
+  return `<div class="note"><span class="dot ${cloud?'':'warn'}"></span>${esc(UI.note||(cloud?'מחובר לשרת: אפשר להיכנס מכל מחשב ולשחק בליגה עם חברים.':'מצב מקומי: המשתמשים והליגה שמורים במחשב הזה בלבד.'))}</div>`;
+}
+function renderLogin(){
+  const recent=Backend.recent();
+  return `
+  <header class="grass hero"><div class="wrap">
+    <div><h1>ליגת האנגלית</h1><p>לומדים אנגלית לכיתות ד׳ עד ט׳, צוברים נקודות, ובונים קבוצת כדורגל שמשחקת בליגה מול החברים.</p></div>
+    <div class="chalk-circle" aria-hidden="true"><span></span></div>
+  </div></header>
+  <main class="wrap">
+    <div class="login-grid">
+      <form class="box login" id="loginForm" novalidate>
+        <h2>כניסה</h2>
+        ${recent.length?`<div class="recent">${recent.map(n=>`<button type="button" class="chip" data-act="pickRecent" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
+        <div class="field"><label for="l-user">שם משתמש</label><input id="l-user" autocomplete="username" maxlength="12" required></div>
+        <div class="field"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+        <div class="err" id="l-err" role="alert">${esc(UI.authErr)}</div>
+        <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>${I.lock}כניסה</button><button class="btn ghost" type="button" data-act="signupOpen">משתמש חדש</button></div>
+        ${modeNote()}
+      </form>
+      <div class="howto" style="margin-top:0">
+        <div><h3>1. לומדים</h3><p>מילים, האזנה, איות, דקדוק והבנת הנקרא, בהתאם לכיתה.</p></div>
+        <div><h3>2. צוברים נקודות</h3><p>קל 10, בינוני 20, קשה 30. רצף תשובות, יעד יומי וימים רצופים מוסיפים בונוס.</p></div>
+        <div><h3>3. משחקים בליגה</h3><p>משדרגים שחקנים, קונים יכולות, ומצטרפים לליגה של הכיתה עם קוד.</p></div>
+      </div>
+    </div>
+  </main>`;
+}
+function renderHub(){
+  const p=cur();
+  const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy]];
+  let body='';
+  if(UI.tab==='learn')body=LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
+  else if(UI.tab==='team')body=renderTeam();
+  else if(UI.tab==='shop')body=renderShop();
+  else body=renderLeague();
+  return `
+  <header class="grass hero hubbar"><div class="wrap">
+    <div class="who"><button class="back" data-act="logout">יציאה</button>
+      <div class="avatar" style="background:${safeColor(p.color)}">${esc(initial(p.name))}</div>
+      <div><h2>${esc(p.name)}</h2><small>${esc(p.team)} · כיתה ${GRADES[p.grade]}</small></div></div>
+    <div class="pills">
+      <div class="pill coin" title="נקודות">${I.coin}<span class="num">${fmt(p.coins)}</span></div>
+      <div class="pill" title="ימים ברצף">${I.flame}<span class="num">${p.streak}</span></div>
+      <div class="pill" title="כרטיסים למשחק">${I.ticket}<span class="num">${p.tickets}/${MAX_TICKETS}</span></div>
+    </div>
+  </div></header>
+  <main class="wrap" style="padding-top:0">
+    <nav class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${UI.tab===t[0]}" data-act="tab" data-tab="${t[0]}">${t[2]}${t[1]}</button>`).join('')}</nav>
+    <section class="panel">${body}</section>
+    <div class="hubfoot">${modeNote()}<button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></div>
+  </main>`;
+}
+function renderLearnHome(){
+  const p=cur();const b=bandOf(p.grade);const wrongN=Object.keys(p.wrong||{}).length;
+  const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
+  const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
+  const modes=[
+    ['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],
+    ['vocab','אוצר מילים','מאנגלית לעברית ובחזרה',''],
+    ['listen','האזנה','שומעים מילה ובוחרים','‎+5',canSpeak()?'':'off'],
+    ['spell','איות','מרכיבים את המילה מאותיות','‎+5'],
+    ['grammar','דקדוק','משלימים את המשפט',''],
+    ['reading','הבנת הנקרא','קוראים קטע ועונים',b===0?'מכיתה ו׳':'‎+10',b===0?'off':''],
+    ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']];
+  return `
+  <div class="learn-grid">
+    <div>
+      <div class="section-title"><h2>מה לומדים היום?</h2><span class="muted">${BAND_NAMES[b]} · ${ROUND} שאלות בסבב</span></div>
+      <div class="muted" style="font-size:14px">רמת קושי</div>
+      <div class="diff">${[1,2,3].map(d=>`<button class="chip" aria-pressed="${UI.diff===d}" data-act="diff" data-d="${d}">${DIFF[d].name}<span class="num">${DIFF[d].pts} נק׳</span></button>`).join('')}</div>
+      <div class="modes">${modes.map(m=>`
+        <button class="mode ${m[4]==='feature'?'feature':''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
+          ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`).join('')}</div>
+    </div>
+    <aside class="side">
+      <div class="box"><h3>יעד יומי</h3><div class="ringrow"><div class="ring" style="--p:${pct}"><div>${today}/${DAILY_GOAL}</div></div>
+        <div class="muted" style="font-size:14px">עונים על ${DAILY_GOAL} שאלות היום ומקבלים <b>100</b> נקודות בונוס.</div></div>
+        <div class="week" title="7 הימים האחרונים">${week.map(on=>`<span class="${on?'on':''}"></span>`).join('')}</div>
+        <div class="muted" style="font-size:13px;margin-top:6px">${p.streak} ימים ברצף · השיא שלך: ${p.maxStreak||0}</div></div>
+      <div class="box"><h3>איך מרוויחים</h3><table class="ptable">
+        <tr><td>תשובה נכונה (קל / בינוני / קשה)</td><td class="num">10/20/30</td></tr>
+        <tr><td>רצף תשובות נכונות</td><td class="num">עד ‎+10</td></tr>
+        <tr><td>סבב מושלם</td><td class="num">‎+50</td></tr>
+        <tr><td>סבב ראשון היום (לפי ימי רצף)</td><td class="num">15×</td></tr>
+        <tr><td>6 תשובות נכונות בסבב</td><td>כרטיס</td></tr></table></div>
+      <div class="box"><h3>תגים</h3><div class="badges">${BADGES.map(bd=>`<span class="badge ${bd.ok(p)?'on':''}">${I.star}${bd.name}</span>`).join('')}</div>
+        <div class="muted" style="font-size:13px;margin-top:8px">${fmt(p.correct)} נכונות מתוך ${fmt(p.answered)} · ${p.answered?Math.round(p.correct/p.answered*100):0}% דיוק</div></div>
+    </aside>
+  </div>`;
+}
+function optButtons(q,L){
+  return `<div class="opts">${q.options.map((o,i)=>{
+    let cls='';if(L.answered){if(i===q.answer)cls='right';else if(i===L.chosen)cls='wrong'}
+    return `<button class="opt ${cls}" data-act="opt" data-i="${i}" ${L.answered?'disabled':''}><span class="k">${i+1}</span><span class="${q.optLang==='en'?'en':''}">${esc(o)}</span></button>`}).join('')}</div>`;
+}
+function renderLesson(){
+  const L=LS.lesson,q=L.q;
+  const prog=Array.from({length:ROUND},(_,i)=>`<span class="${i<L.results.length?(L.results[i]?'ok':'no'):(i===L.i?'now':'')}"></span>`).join('');
+  let prompt='',inputs='';
+  const sp=(t,big)=>`<button class="speak ${big?'big':''}" data-act="speak" data-t="${esc(t)}" aria-label="השמעה">${I.speaker}</button>`;
+  if(q.type==='en2he'){prompt=`<span class="qword en">${esc(q.w.en)}</span>${canSpeak()?sp(q.w.en):''}`;inputs=optButtons(q,L)}
+  else if(q.type==='he2en'){prompt=`<span class="qword">${esc(q.w.he)}</span>`;inputs=optButtons(q,L)}
+  else if(q.type==='listen'){prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px">${sp(q.w.en,true)}<span class="muted">לחצו כדי לשמוע שוב</span></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='grammar'){const parts=q.g.s.split('___');prompt=`<span class="qsent en">${esc(parts[0])}<span class="blank"></span>${esc(parts[1]||'')}</span>`;inputs=optButtons(q,L)}
+  else if(q.type==='reading'){prompt=`<div style="width:100%"><div class="passage en"><h4>${esc(q.r.t)}</h4>${esc(q.r.p)}</div><div class="qsent en" style="text-align:left;font-size:20px;font-weight:700">${esc(q.q.q)}</div></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='spell'){
+    prompt=`<span class="qword">${esc(q.w.he)}</span>${canSpeak()?sp(q.w.en):''}`;
+    const res=L.answered?(L.chosen?'right':'wrong'):'';
+    inputs=`<div class="slots">${q.answer.split('').map((c,i)=>{const s=q.slots[i];return `<button class="slot ${s!=null?'f':''} ${res}" data-act="unslot" data-i="${i}" ${L.answered?'disabled':''} aria-label="אות ${i+1}">${s!=null?esc(q.tiles[s].ch):''}</button>`}).join('')}</div>
+      <div class="tiles">${q.tiles.map((t,i)=>`<button class="tile" data-act="tile" data-i="${i}" ${t.used||L.answered?'disabled':''}>${esc(t.ch)}</button>`).join('')}</div>
+      ${!L.answered?`<div style="text-align:center;margin-top:12px"><button class="btn small ghost" data-act="clearSpell">ניקוי</button></div>`:''}`;
+  }
+  let fb='';
+  if(L.answered){
+    const ok=L.results[L.results.length-1];
+    let ans='';
+    if(['spell','en2he','he2en','listen'].includes(q.type))ans=`<span class="en"><b>${esc(q.w.en)}</b></span> = ${esc(q.w.he)}`;
+    else if(q.type==='grammar')ans=`<span class="en">${esc(q.g.s.replace('___',q.g.o[q.g.a]))}</span><br>${esc(q.g.h)}`;
+    else ans=`התשובה: <span class="${q.optLang==='en'?'en':''}">${esc(q.q.o[q.q.a])}</span>`;
+    fb=`<div class="feedback ${ok?'ok':'no'}"><div><b>${ok?pick(['מצוין!','כל הכבוד!','גול!','בדיוק!']):'לא נורא, ממשיכים'}</b><p>${ans}</p></div>
+      <button class="btn ${ok?'green':'primary'}" data-act="next">${L.i+1>=ROUND?'לסיכום':'הבא'} &larr;</button></div>`;
+  }
+  return `<div class="lesson">
+    <div class="lhead"><button class="btn small ghost" data-act="quitLesson">יציאה</button><div class="progress">${prog}</div>
+      <span class="combo ${L.combo>1?'':'off'}">רצף ×${L.combo}</span></div>
+    <div class="qcard">
+      <div class="qtype"><span>${TYPE_INFO[q.type].name} · ${DIFF[q.d].name}</span><span class="num">${L.i+1}/${ROUND}</span></div>
+      <div class="qprompt">${prompt}</div>${inputs}${fb}
+      ${L.answered&&L.gain?`<div class="float">+${L.gain}</div>`:''}
+    </div>
+    <p class="muted" style="text-align:center;font-size:13px;margin-top:10px">אפשר לענות גם במקשים 1 עד 4, ולהמשיך ב-Enter.</p>
+  </div>`;
+}
+function renderSummary(){
+  const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;const total=L.rewards.reduce((s,r)=>s+r[1],0);
+  const msg=ok===ROUND?'סבב מושלם!':ok>=8?'משחק מצוין!':ok>=6?'עבודה טובה!':'כל אימון מקדם. עוד סבב?';
+  return `<div class="summary">
+    <h2 style="font-size:30px">${msg}</h2>
+    <div class="bigscore num" style="margin:14px 0 4px">${ok}/${ROUND}</div><div class="muted">תשובות נכונות · הרצף הארוך: ${L.best}</div>
+    <div class="reward-list">${L.rewards.map(r=>`<div><span>${r[0]}</span><b>+${r[1]}</b></div>`).join('')}
+      <div style="background:var(--accent);color:var(--accent-ink)"><span><b style="font-family:inherit">סה״כ</b></span><b>+${total}</b></div>
+      ${L.ticket?`<div><span>כרטיס למשחק ליגה</span><b>+1</b></div>`:(ok<6?`<div><span>כרטיס למשחק</span><span class="muted">צריך 6 נכונות</span></div>`:'')}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn green" data-act="again">סבב נוסף</button>
+      ${p.tickets>0?`<button class="btn primary" data-act="tab" data-tab="league">למשחק בליגה</button>`:''}
+      <button class="btn ghost" data-act="tab" data-tab="team">לשדרג שחקנים</button>
+    </div></div>`;
+}
+function kitFill(p,id){
+  const kit=p.kit||'base';
+  return kit==='stripes'?`url(#kstripe${id})`:kit==='gold'?`url(#kgold${id})`:kit==='galaxy'?`url(#kgal${id})`:safeColor(p.color);
+}
+function pitchSVG(p,interactive){
+  const pos={gk:[50,88],d1:[28,66],d2:[72,66],m1:[50,44],f1:[50,20]};
+  const defs=`<defs><pattern id="kstripe0" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${safeColor(p.color)}"/><rect width="4" height="8" fill="#fff" opacity=".85"/></pattern>
+   <linearGradient id="kgold0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b8860b"/></linearGradient>
+   <radialGradient id="kgal0"><stop offset="0" stop-color="#7b3fc4"/><stop offset="1" stop-color="#12082a"/></radialGradient></defs>`;
+  const fill=kitFill(p,0);
+  const stripes=Array.from({length:6},(_,i)=>`<rect x="0" y="${i*20}" width="100" height="10" fill="#fff" opacity=".05"/>`).join('');
+  const tokens=p.players.map(pl=>{const [x,y]=pos[pl.id];const sel=interactive&&UI.selPlayer===pl.id;
+    return `<g ${interactive?`data-act="selPlayer" data-pl="${pl.id}" style="cursor:pointer"`:''} role="button" aria-label="${esc(pl.name)}">
+      ${sel?`<circle cx="${x}" cy="${y}" r="8.6" fill="none" stroke="#ffcf5a" stroke-width="1.2"/>`:''}
+      <circle cx="${x}" cy="${y}" r="6.6" fill="${fill}" stroke="#fff" stroke-width="1"/>
+      <text x="${x}" y="${y+2.1}" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="5.6" fill="#fff" stroke="#000" stroke-width=".25" paint-order="stroke">${pl.num}</text>
+      <text x="${x}" y="${y+11.6}" text-anchor="middle" font-family="Rubik,sans-serif" font-size="3.8" fill="#fff" font-weight="700">${esc(pl.name)}</text>
+      ${pl.ab.length?`<circle cx="${x+5.2}" cy="${y-5}" r="2.2" fill="#ffcf5a"/>`:''}</g>`}).join('');
+  return `<svg class="pitchsvg" viewBox="0 0 100 110" role="img" aria-label="מגרש והשחקנים">${defs}
+   <rect width="100" height="110" fill="#1f7a45"/>${stripes}
+   <g fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".6"><rect x="4" y="4" width="92" height="102"/><line x1="4" y1="55" x2="96" y2="55"/><circle cx="50" cy="55" r="11"/>
+   <rect x="28" y="4" width="44" height="15"/><rect x="28" y="91" width="44" height="15"/><rect x="40" y="4" width="20" height="5"/><rect x="40" y="101" width="20" height="5"/></g>
+   ${tokens}</svg>`;
+}
+function renderTeam(){
+  const p=cur();const r=ratings(p);const pl=P(p,UI.selPlayer)||p.players[4];
+  const statRows=POS_STATS[pl.pos].map(k=>{const v=pl.st[k];const c=upCost(v);const max=v>=99;
+    return `<div class="statrow"><span>${STAT_HE[k]}</span><div class="bar"><i style="width:${v}%"></i></div>
+      <button class="btn small ${p.coins>=c&&!max?'primary':''}" data-act="upgrade" data-st="${k}" ${p.coins<c||max?'disabled':''} title="שדרוג +3">${max?'מקסימום':`<span class="num">${v}+3</span> · ${I.coin}<span class="num">${c}</span>`}</button></div>`}).join('');
+  return `<div class="team-grid">
+    <div>
+      <div class="section-title"><h2>${esc(p.team)}</h2><span class="muted">לחצו על שחקן כדי לשדרג אותו</span></div>
+      <div class="ratings">${[['ATT','התקפה'],['MID','קישור'],['DEF','הגנה'],['GK','שער']].map(x=>`<div class="rate"><small>${x[1]}</small><span class="num">${r[x[0]]}</span></div>`).join('')}</div>
+      ${pitchSVG(p,true)}
+    </div>
+    <div class="pdetail box">
+      <div class="muted" style="font-size:13px;font-weight:700">${POS_HE[pl.pos]} · מספר ${pl.num}</div>
+      <label class="muted" for="pname" style="font-size:12px">שם השחקן</label><br>
+      <input id="pname" class="namein" maxlength="14" value="${esc(pl.name)}" data-pl="${pl.id}">
+      <div style="margin-top:12px">${statRows}</div>
+      <div class="abil-list">${pl.ab.length?pl.ab.map(a=>`<span class="badge on">${I[ABIL[a].icon]}${ABIL[a].name}</span>`).join(''):'<span class="muted" style="font-size:14px">אין עדיין יכולות מיוחדות. אפשר לקנות בחנות.</span>'}</div>
+      <p class="muted" style="font-size:13px;margin:14px 0 0">כל שדרוג מוסיף 3 נקודות יכולת. ככל שהשחקן חזק יותר, השדרוג הבא יקר יותר.</p>
+      ${p.captain?`<p style="font-size:13px;margin:6px 0 0"><span class="badge on">${I.armband}סרט קפטן: ‎+3 לכל הדירוגים</span></p>`:''}
+    </div></div>`;
+}
+function renderShop(){
+  const p=cur();
+  const abil=Object.entries(ABIL).map(([k,a])=>{
+    const eligible=p.players.filter(pl=>a.pos.includes(pl.pos)&&!pl.ab.includes(k));
+    const can=p.coins>=a.cost;
+    return `<div class="item"><div class="ihead"><div class="iicon">${I[a.icon]}</div><div><b>${a.name}</b><div class="price">${I.coin}<span class="num">${a.cost}</span></div></div></div>
+      <p>${a.desc}</p><p style="font-size:12px">מתאים ל: ${a.pos.map(x=>POS_HE[x]).join(', ')}</p>
+      <div class="buyrow">${eligible.length?eligible.map(pl=>`<button class="btn small ${can?'green':''}" data-act="buyAbil" data-k="${k}" data-pl="${pl.id}" ${can?'':'disabled'}>ל${esc(pl.name)}</button>`).join(''):'<span class="badge on">נרכש לכל השחקנים</span>'}</div></div>`}).join('');
+  const team=[
+    {k:'captain',name:'סרט קפטן',desc:'‎+3 לכל דירוגי הקבוצה. קונים פעם אחת.',cost:600,icon:'armband',owned:p.captain},
+    {k:'energy',name:'משקה אנרגיה',desc:'למשחק הבא: יותר גולים לכם, פחות ליריב. עד 3 במלאי.',cost:120,icon:'can',owned:p.energy>=3,count:p.energy}];
+  const teamHtml=team.map(t=>`<div class="item"><div class="ihead"><div class="iicon">${I[t.icon]}</div><div><b>${t.name}</b><div class="price">${I.coin}<span class="num">${t.cost}</span></div></div></div>
+    <p>${t.desc}</p>${t.count!=null?`<p style="font-size:13px">במלאי: <b class="num">${t.count}</b></p>`:''}
+    <div class="buyrow">${t.owned?`<span class="badge on">${t.k==='energy'?'המלאי מלא':'נרכש'}</span>`:`<button class="btn small ${p.coins>=t.cost?'green':''}" data-act="buyTeam" data-k="${t.k}" ${p.coins>=t.cost?'':'disabled'}>קנייה</button>`}</div></div>`).join('');
+  const kits=Object.entries(KITS).map(([k,kt])=>{const own=(p.kits||['base']).includes(k);const on=p.kit===k;
+    const c=safeColor(p.color);
+    const sw=k==='stripes'?`repeating-linear-gradient(90deg,${c} 0 8px,#fff 8px 16px)`:k==='gold'?'linear-gradient(135deg,#ffe08a,#b8860b)':k==='galaxy'?'radial-gradient(#7b3fc4,#12082a)':c;
+    return `<div class="item"><div class="ihead"><div class="iicon" style="background:${sw}"></div><div><b>${kt.name}</b><div class="price">${kt.cost?I.coin+`<span class="num">${kt.cost}</span>`:'חינם'}</div></div></div>
+      <div class="buyrow">${on?'<span class="badge on">לובשים עכשיו</span>':own?`<button class="btn small" data-act="wearKit" data-k="${k}">ללבוש</button>`:`<button class="btn small ${p.coins>=kt.cost?'green':''}" data-act="buyKit" data-k="${k}" ${p.coins>=kt.cost?'':'disabled'}>קנייה</button>`}</div></div>`}).join('');
+  return `<div class="section-title"><h2>החנות</h2><span class="pill coin" style="padding:6px 14px">${I.coin}<span class="num">${fmt(p.coins)}</span></span></div>
+   <p class="muted" style="margin-top:0">מרוויחים נקודות בלימוד ומשקיעים אותן בקבוצה. שדרוגי יכולות רגילים נמצאים בלשונית "הקבוצה".</p>
+   <h3 class="shop-group">יכולות מיוחדות לשחקנים</h3><div class="shop-grid">${abil}</div>
+   <h3 class="shop-group">לכל הקבוצה</h3><div class="shop-grid">${teamHtml}</div>
+   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>`;
+}
+function renderLeague(){
+  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button></div>`;
+  return seg+(UI.league==='ai'?renderAiLeague():renderFriends());
+}
+function ticketsBox(p){
+  return `<div class="box"><h3>כרטיסים: <span class="num">${p.tickets}/${MAX_TICKETS}</span></h3><p class="muted" style="margin:0;font-size:14px">כל משחק עולה כרטיס אחד. מקבלים כרטיס על כל סבב לימוד עם 6 תשובות נכונות ומעלה.</p>
+    ${p.tickets<1?`<button class="btn green" style="margin-top:10px" data-act="tab" data-tab="learn">להרוויח כרטיס</button>`:''}</div>`;
+}
+function renderAiLeague(){
+  const p=cur();const r=ratings(p);const next=Math.min(p.stage,OPP.length-1);const ns=oppStr(p,next);
+  const rows=OPP.map((o,i)=>{const s=oppStr(p,i);const won=i<p.stage;const isNext=i===p.stage;const locked=i>p.stage;
+    return `<div class="opp ${isNext?'next':''} ${locked?'locked':''}"><div class="crest" style="background:${o.c}">${esc(o.name[0])}</div>
+      <div><b class="en">${esc(o.name)}</b><div class="muted" style="font-size:13px">שלב ${i+1} · ${won?'ניצחתם':isNext?'היריבה הבאה':'נעול'}</div></div>
+      <span class="str num" title="חוזק">${s}</span>
+      ${locked?'<span class="status">נעול</span>':`<button class="btn small ${isNext?'primary':''}" data-act="play" data-i="${i}" ${p.tickets<1?'disabled':''}>${I.ticket}${won?'משחק חוזר':'למשחק'}</button>`}</div>`}).join('');
+  const comp=[['ATT','התקפה'],['MID','קישור'],['DEF','הגנה'],['GK','שער']].map(x=>`<span>${x[1]}</span>
+    <div class="cbar" title="אתם ${r[x[0]]}"><i style="width:${r[x[0]]}%;background:${safeColor(p.color)}"></i></div>
+    <div class="cbar" title="יריבה ${ns}"><i style="width:${ns}%;background:${OPP[next].c}"></i></div>`).join('');
+  return `<div class="learn-grid">
+   <div><div class="section-title"><h2>ליגת האלופים · עונה ${p.season}</h2><span class="muted">${p.wins} ניצחונות · ${p.draws} תיקו · ${p.losses} הפסדים</span></div>
+     <div class="ladder">${rows}</div></div>
+   <aside class="side">${ticketsBox(p)}
+     <div class="box"><h3>אתם מול <span class="en">${esc(OPP[next].name)}</span></h3>
+       <div class="compare"><span></span><small class="muted">אתם</small><small class="muted">יריבה</small>${comp}</div>
+       <p class="muted" style="font-size:13px;margin:10px 0 0">במשחק תקבלו הזדמנויות לבעוט. שאלת אנגלית נכונה לפני הבעיטה מוסיפה דיוק.</p>
+       ${p.energy?`<p style="font-size:13px;margin:6px 0 0">משקה אנרגיה ייכנס לפעולה במשחק הבא</p>`:''}</div>
+   </aside></div>`;
+}
+function leagueCodes(p){return Backend.mode==='cloud'?(p.leagues||[]):['LOCAL']}
+function renderFriends(){
+  const p=cur();const codes=leagueCodes(p);const cloud=Backend.mode==='cloud';
+  if(UI.lcode&&!codes.includes(UI.lcode))UI.lcode=null;
+  if(!UI.lcode&&codes.length)UI.lcode=codes[0];
+  if(UI.lcode&&(!UI.ldata||UI.ldata.code!==UI.lcode)&&!UI.lloading)loadLeague(UI.lcode);
+  const joinBox=`<div class="box"><h3>הצטרפות לליגה</h3>
+      <form id="joinForm" class="inline-form" novalidate><input id="j-code" class="codein" maxlength="8" placeholder="קוד, למשל K7PQ2M" autocomplete="off" ${cloud?'':'disabled'}><button class="btn green" type="submit" ${cloud?'':'disabled'}>הצטרפות</button></form>
+      <h3 style="margin-top:16px">פתיחת ליגה חדשה</h3>
+      <form id="createForm" class="inline-form" novalidate><input id="c-name" maxlength="30" placeholder="שם הליגה, למשל כיתה ז׳2" autocomplete="off" ${cloud?'':'disabled'}><button class="btn primary" type="submit" ${cloud?'':'disabled'}>פתיחה</button></form>
+      <div class="err" role="alert">${esc(UI.lerr)}</div>
+      ${cloud?'<p class="muted" style="font-size:13px;margin:4px 0 0">פותחים ליגה, ומשתפים את הקוד עם החברים או עם הכיתה.</p>':'<p class="muted" style="font-size:13px;margin:4px 0 0">ליגה עם קוד בין מחשבים שונים תעבוד אחרי שהאתר יחובר לשרת. בינתיים יש ליגה של כל המשתמשים במחשב הזה.</p>'}</div>`;
+  let table='';
+  if(UI.lcode){
+    const D=UI.ldata&&UI.ldata.code===UI.lcode?UI.ldata:null;
+    const chips=codes.length>1?`<div class="recent">${codes.map(c=>`<button class="chip" aria-pressed="${c===UI.lcode}" data-act="lpick" data-c="${esc(c)}">${esc(c==='LOCAL'?'המחשב הזה':c)}</button>`).join('')}</div>`:'';
+    if(!D)table=`${chips}<div class="box"><p class="muted">${UI.lloading?'טוען את הטבלה...':esc(UI.lerr||'')}</p></div>`;
+    else if(!D.info)table=`${chips}<div class="box"><p>הליגה ${esc(UI.lcode)} כבר לא קיימת.</p><button class="btn small" data-act="leave" data-c="${esc(UI.lcode)}">הסרה מהרשימה</button></div>`;
+    else{
+      const me=Backend.uid;
+      const rows=D.members.slice().sort((a,b)=>(b.lp-a.lp)||(b.xp-a.xp)).map((m,i)=>{const isMe=m.uid===me;const owner=D.info.owner&&D.info.owner===me&&!isMe;
+        return `<tr class="${isMe?'me':''}"><td class="num">${i+1}</td>
+          <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${esc(initial(m.name))}</span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div></div></div></td>
+          <td class="num">${m.w||0}-${m.d||0}-${m.l||0}</td><td class="num"><b>${m.lp||0}</b></td><td class="num hide-sm">${fmt(m.xp)}</td>
+          <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
+          ${owner?`<button class="linkbtn" data-act="kick" data-u="${esc(m.uid)}" title="הסרה מהליגה">הסרה</button>`:''}</td></tr>`}).join('');
+      table=`${chips}<div class="box">
+        <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)}</h2>
+          ${UI.lcode!=='LOCAL'?`<span class="codechip">קוד: <b class="num" dir="ltr">${esc(UI.lcode)}</b><button class="btn small ghost" data-act="copyCode" data-c="${esc(UI.lcode)}">העתקה</button></span>`:''}</div>
+        <div class="tscroll"><table class="ltable"><thead><tr><th>#</th><th>קבוצה</th><th>נ-ת-ה</th><th>נק׳ ליגה</th><th class="hide-sm">נק׳ לימוד</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
+          <button class="btn small ghost" data-act="lrefresh">רענון</button>
+          ${UI.lcode!=='LOCAL'?`<button class="linkbtn" data-act="leave" data-c="${esc(UI.lcode)}">עזיבת הליגה</button>`:''}</div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">מאתגרים חבר ומשחקים מול הקבוצה שלו. ניצחון 3 נקודות ליגה, תיקו נקודה אחת.</p></div>`;
+    }
+  }else table=`<div class="box"><h3>עוד לא בליגה</h3><p class="muted" style="margin:0">הצטרפו עם קוד שקיבלתם מהמורה או מחבר, או פתחו ליגה חדשה.</p></div>`;
+  return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
+}
+async function loadLeague(code){
+  UI.lloading=true;UI.lerr='';
+  try{UI.ldata=await Backend.getLeague(code)}catch(e){UI.ldata=null;UI.lerr=e.message||'הטעינה נכשלה'}
+  UI.lloading=false;if(UI.view==='hub'&&UI.tab==='league'&&!M)render();
+}
+
+/* ============ MODALS ============ */
+function renderModal(){
+  const L=$('#modalLayer');const m=UI.modal;
+  if(!m){L.innerHTML='';return}
+  if(m.type==='signup'){
+    L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><form class="modal" id="sform" novalidate>
+      <h2>משתמש חדש</h2>
+      <div class="field"><label for="f-name">שם משתמש (כינוי, לא שם מלא)</label><input id="f-name" maxlength="12" autocomplete="username" value="${esc(m.name)}" placeholder="לדוגמה: noa7"></div>
+      <div class="field"><label for="f-pass">סיסמה (לפחות 6 תווים)</label><input id="f-pass" type="password" autocomplete="new-password" value="${esc(m.pass)}"></div>
+      <div class="field"><label for="f-pass2">סיסמה שוב</label><input id="f-pass2" type="password" autocomplete="new-password" value="${esc(m.pass2)}"></div>
+      <div class="field"><label>כיתה</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${m.grade===g}" data-act="pickGrade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
+      <div class="field"><label for="f-team">שם הקבוצה</label><input id="f-team" maxlength="22" autocomplete="off" value="${esc(m.team)}" placeholder="לדוגמה: הכוכבים"></div>
+      <div class="field"><label>צבע הקבוצה</label><div class="swatches">${COLORS.map(c=>`<button type="button" style="background:${c}" aria-label="צבע" aria-pressed="${m.color===c}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div></div>
+      <p class="muted" style="font-size:13px;margin:0 0 6px">שמרו את הסיסמה במקום בטוח. אין אפשרות לשחזר אותה דרך מייל.</p>
+      <div class="err" role="alert">${esc(m.err||'')}</div>
+      <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>יצירה והתחלה</button><button class="btn ghost" type="button" data-act="closeModal">ביטול</button></div>
+    </form></div>`;
+    const n=$('#f-name');if(n&&!m.focused){n.focus();m.focused=true}
+  }else if(m.type==='deleteAccount'){
+    L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><div class="modal"><h2>למחוק את החשבון?</h2>
+      <p>כל הנקודות, הקבוצה וההתקדמות של ${esc(cur()?.name)} יימחקו, והקבוצה תוסר מכל הליגות. אי אפשר לשחזר.</p>
+      <div class="err" role="alert">${esc(m.err||'')}</div>
+      <div class="actions"><button class="btn" style="background:var(--bad);color:#fff" data-act="confirmDeleteAccount">מחיקה</button><button class="btn ghost" data-act="closeModal">ביטול</button></div></div></div>`;
+  }
+}
+function syncForm(){const m=UI.modal;if(!m||m.type!=='signup')return;['name','pass','pass2','team'].forEach(k=>{const el=$('#f-'+k);if(el)m[k]=el.value})}
+
+/* ============ MATCH ============ */
+let M=null;
+const FORM=[[.06,.5],[.25,.28],[.25,.72],[.46,.5],[.66,.5]];
+function startMatch(opp){
+  const p=cur();if(p.tickets<1){toast('צריך כרטיס. סבב לימוד עם 6 נכונות נותן כרטיס.');return}
+  p.tickets--;const energy=p.energy>0;if(energy)p.energy--;save(p);
+  const me=ratings(p),or=opp.r;
+  const a=me.MID*me.MID,b=or.MID*or.MID;const base=clamp(Math.round(7*a/(a+b)),1,6);
+  const mine=base+abilCount(p,'magic'),theirs=Math.max(1,7-base);
+  const ev=[];for(let k=0;k<mine;k++)ev.push({side:0});for(let k=0;k<theirs;k++)ev.push({side:1});
+  const n=ev.length;const mins=[];for(let k=0;k<n;k++)mins.push(Math.round(6+(82/n)*k+Math.random()*(82/n-4)));
+  const events=shuffle(ev).map((e,k)=>({...e,min:mins[k]}));
+  const mk=(side,col)=>FORM.map((f,k)=>({bx:side?1-f[0]:f[0],by:f[1],x:side?1-f[0]:f[0],y:f[1],num:side?[1,2,3,6,10][k]:p.players[k].num,side,col}));
+  M={opp,me,energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
+     mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit};
+  renderMatch();M.raf=requestAnimationFrame(loop);
+}
+function shotP(side){
+  const p=cur(),o=M.opp.r;
+  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0),.12,.88);
+  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0),.08,.85);
+}
+function pickHolder(){
+  if(Math.random()<.25)M.poss=Math.random()<(M.me.MID/(M.me.MID+M.opp.r.MID))?0:1;
+  const t=M.poss?M.theirs:M.mine;let h;do{h=1+rnd(4)}while(h===M.holder);M.holder=h;
+  M.tgt={x:t[h].x,y:t[h].y};M.holdT=.6+Math.random()*.7;
+}
+function loop(t){
+  if(!M)return;const dt=Math.min(.05,(t-M.last)/1000);M.last=t;
+  if(M.running&&!M.over){
+    M.minute+=dt*2;M.holdT-=dt;if(M.holdT<=0)pickHolder();
+    if(M.ei<M.events.length&&M.minute>=M.events[M.ei].min){triggerEvent(M.events[M.ei++])}
+    else if(M.minute>=90){M.minute=90;endMatch()}
+  }
+  const k=Math.min(1,dt*(M.shooting?4.5:3.2));M.ball.x+=(M.tgt.x-M.ball.x)*k;M.ball.y+=(M.tgt.y-M.ball.y)*k;
+  const shift=(M.ball.x-.5)*.25;
+  [...M.mine,...M.theirs].forEach((pl,idx)=>{const isGK=idx%5===0;const tx=clamp(pl.bx+(isGK?shift*.1:shift),.03,.97)+Math.sin(t/900+idx)*.008;const ty=pl.by+(M.ball.y-.5)*(isGK?.15:.25)+Math.cos(t/1100+idx*2)*.01;pl.x+=(tx-pl.x)*dt*1.5;pl.y+=(ty-pl.y)*dt*1.5});
+  draw();const clk=$('#mclock');if(clk)clk.textContent=Math.floor(M.minute)+"'";
+  M.raf=requestAnimationFrame(loop);
+}
+function draw(){
+  const c=$('#pitch');if(!c)return;const w=c.parentElement.clientWidth,h=Math.round(w*.58);const dpr=window.devicePixelRatio||1;
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.height=h+'px'}
+  const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  for(let i=0;i<10;i++){g.fillStyle=i%2?'#1c6e3f':'#217a46';g.fillRect(i*w/10,0,w/10+1,h)}
+  g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=2;const m=10;g.strokeRect(m,m,w-2*m,h-2*m);
+  g.beginPath();g.moveTo(w/2,m);g.lineTo(w/2,h-m);g.stroke();g.beginPath();g.arc(w/2,h/2,h*.15,0,7);g.stroke();
+  const bw=w*.14,bh=h*.5;g.strokeRect(m,(h-bh)/2,bw,bh);g.strokeRect(w-m-bw,(h-bh)/2,bw,bh);
+  g.fillStyle='rgba(255,255,255,.9)';g.fillRect(m-6,h/2-h*.11,6,h*.22);g.fillRect(w-m,h/2-h*.11,6,h*.22);
+  const X=x=>m+x*(w-2*m),Y=y=>m+y*(h-2*m);const r=Math.max(9,w*.017);
+  const team=(arr,col,kit)=>arr.forEach(pl=>{const px=X(pl.x),py=Y(pl.y);g.beginPath();g.arc(px,py+2,r,0,7);g.fillStyle='rgba(0,0,0,.25)';g.fill();
+    g.beginPath();g.arc(px,py,r,0,7);
+    if(kit==='gold'){const gr=g.createLinearGradient(px-r,py-r,px+r,py+r);gr.addColorStop(0,'#ffe08a');gr.addColorStop(1,'#b8860b');g.fillStyle=gr}
+    else if(kit==='galaxy'){const gr=g.createRadialGradient(px,py,1,px,py,r);gr.addColorStop(0,'#7b3fc4');gr.addColorStop(1,'#12082a');g.fillStyle=gr}
+    else g.fillStyle=col;
+    g.fill();if(kit==='stripes'){g.save();g.clip();g.fillStyle='rgba(255,255,255,.8)';for(let s=-r;s<r;s+=r*.7)g.fillRect(px+s,py-r,r*.35,2*r);g.restore()}
+    g.lineWidth=2;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font=`800 ${Math.round(r*.95)}px Oxanium,monospace`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='rgba(0,0,0,.6)';g.strokeText(pl.num,px,py+1);g.fillText(pl.num,px,py+1)});
+  team(M.theirs,M.theirs[0].col,M.opp.kit||null);team(M.mine,M.mine[0].col,M.kit);
+  const bx=X(M.ball.x),by=Y(M.ball.y);g.beginPath();g.arc(bx,by+3,r*.45,0,7);g.fillStyle='rgba(0,0,0,.3)';g.fill();g.beginPath();g.arc(bx,by,r*.48,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=1.5;g.strokeStyle='#111';g.stroke();
+}
+function renderMatch(){
+  const L=$('#matchLayer');if(!M){L.innerHTML='';document.body.classList.remove('in-match');return}
+  document.body.classList.add('in-match');
+  const p=cur();
+  L.innerHTML=`<div class="match-bg"><div class="match-wrap">
+    <div class="board"><div class="tname"><span class="sw" style="background:${safeColor(p.color)}"></span><span dir="auto">${esc(p.team)}</span></div>
+      <div><div class="score" id="mscore">${M.score[0]} : ${M.score[1]}</div><div class="clock" id="mclock">0'</div></div>
+      <div class="tname right"><span dir="auto">${esc(M.opp.name)}</span><span class="sw" style="background:${safeColor(M.opp.c)}"></span></div></div>
+    <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div></div>
+    <div class="mlog"><span class="ev" id="mlog">${esc(M.log)}</span><button class="btn small ghost" style="color:#eaf6ee;border-color:#2d5a3f" data-act="endEarly">סיום מוקדם</button></div>
+    <div id="mextra"></div>
+  </div></div><div id="chanceLayer"></div>`;
+  draw();
+}
+function setLog(t){M.log=t;const e=$('#mlog');if(e)e.textContent=t}
+function showBanner(t,sad){const b=$('#mbanner');if(!b)return;b.innerHTML=`<div class="${sad?'sad':''}">${esc(t)}</div>`;setTimeout(()=>{if(b)b.innerHTML=''},1300)}
+function updateScore(){const e=$('#mscore');if(e)e.textContent=M.score[0]+' : '+M.score[1]}
+function triggerEvent(e){
+  M.running=false;const min=Math.floor(M.minute)+"' ";
+  if(e.side===1){
+    setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};
+    setTimeout(()=>{if(!M)return;const goal=Math.random()<shotP(1);
+      if(goal){M.score[1]++;M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name)}
+      else{M.tgt={x:.18,y:Math.random()<.5?.2:.8};showBanner(pick(['הצלה!','חסימה!','מעל המשקוף!']));setLog(min+'ההגנה שלכם עצרה את הבעיטה')}
+      updateScore();setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=0;M.running=true},1500)},1100);
+  }else{
+    M.shooting=true;M.tgt={x:.8,y:.5};setLog(min+'הזדמנות שלכם!');
+    setTimeout(()=>{if(!M)return;const q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2));M.chance={phase:'q',q,boost:0,answered:false};renderChance()},700);
+  }
+}
+function renderChance(){
+  const L=$('#chanceLayer');if(!L)return;const C=M&&M.chance;if(!C){L.innerHTML='';return}
+  const ghost='style="color:#eaf6ee;border-color:#2d5a3f"';
+  if(C.phase==='q'){
+    const q=C.q;let pr='';
+    if(q.type==='en2he')pr=`<div class="qword en" style="text-align:center;margin:8px 0 14px">${esc(q.w.en)}</div>`;
+    else if(q.type==='he2en')pr=`<div class="qword" style="text-align:center;margin:8px 0 14px">${esc(q.w.he)}</div>`;
+    else pr=`<div class="qsent en" style="text-align:center;margin:8px 0 14px">${esc(q.g.s).replace('___','<span class="blank"></span>')}</div>`;
+    L.innerHTML=`<div class="chance"><div class="card"><h3>הזדמנות לבעוט!</h3>
+      <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה.</p>${pr}
+      <div class="opts">${q.options.map((o,i)=>{let cls='';if(C.answered){if(i===q.answer)cls='right';else if(i===C.chosen)cls='wrong'}return `<button class="opt ${cls}" data-act="copt" data-i="${i}" ${C.answered?'disabled':''}><span class="k">${i+1}</span><span class="${q.optLang==='en'?'en':''}">${esc(o)}</span></button>`}).join('')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
+        <span style="color:#ffcf5a;font-weight:700">${C.answered?(C.boost?'בונוס דיוק הופעל!':'בלי בונוס הפעם'):''}</span>
+        ${C.answered?`<button class="btn primary" data-act="toShoot">לבעיטה &larr;</button>`:`<button class="btn small ghost" ${ghost} data-act="toShoot">לבעוט בלי שאלה</button>`}</div></div></div>`;
+  }else{
+    const shot=C.shot;const zoneX={L:-110,C:0,R:110};
+    const ballT=shot?`transform:translate(${zoneX[shot]}px,${C.goal?-150:-120}px) scale(.75)`:'';
+    const keepT=C.dive?`transform:translateX(${zoneX[C.dive]*.85}px) rotate(${C.dive==='L'?-35:C.dive==='R'?35:0}deg)`:'';
+    const zl={L:'שמאל',C:'מרכז',R:'ימין'};
+    L.innerHTML=`<div class="chance"><div class="card"><h3>${shot?(C.goal?'גוווול!':'הבעיטה נעצרה'):'בחרו לאן לבעוט'}</h3>
+      <p style="margin:4px 0 0;color:#9fc3ad">${shot?(C.goal?'הכדור ברשת!':'השוער ניחש נכון או שהבעיטה לא הייתה מדויקת.'):'סיכוי משוער: '+Math.round(C.p*100)+'%. השוער מנסה לנחש את הכיוון.'}</p>
+      <div class="goal"><div class="frame"></div><div class="spot"></div>
+        <svg class="keeper" viewBox="0 0 56 86" style="${keepT}"><circle cx="28" cy="12" r="10" fill="#f2c9a0"/><rect x="12" y="24" width="32" height="34" rx="8" fill="${safeColor(M.opp.c)}"/><rect x="2" y="26" width="12" height="8" rx="4" fill="#ffcf5a"/><rect x="42" y="26" width="12" height="8" rx="4" fill="#ffcf5a"/><rect x="15" y="56" width="10" height="28" rx="4" fill="#222"/><rect x="31" y="56" width="10" height="28" rx="4" fill="#222"/></svg>
+        <div class="ballx" style="${ballT}">${I.ball.replace('class="ico"','width="26" height="26"')}</div>
+        <div class="zones">${['L','C','R'].map(z=>`<button data-act="shoot" data-z="${z}" ${shot?'disabled':''} aria-label="${zl[z]}">${shot?'':zl[z]}</button>`).join('')}</div></div>
+      ${shot?`<div style="text-align:left"><button class="btn primary" data-act="afterShot">המשך המשחק &larr;</button></div>`:''}</div></div>`;
+    if(shot&&!C.animated){C.animated=true;const b=L.querySelector('.ballx'),k=L.querySelector('.keeper');const bt=b.style.transform,kt=k.style.transform;b.style.transform='';k.style.transform='';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transform=bt;k.style.transform=kt}))}
+  }
+}
+function endMatch(early){
+  if(!M||M.over)return;M.over=true;M.running=false;
+  const p=cur();const [a,b]=M.score;const o=M.opp;
+  const res=(early&&a<=b)?'loss':a>b?'win':a===b?'draw':'loss';
+  let reward,champ=false,tip='';
+  if(o.kind==='ai'){
+    if(res==='win'){reward=60+o.i*15;p.wins++;if(o.i===p.stage)p.stage++}else if(res==='draw'){reward=25;p.draws++}else{reward=10;p.losses++}
+    if(p.stage>=OPP.length){champ=true;p.seasons++;p.season++;p.stage=0;reward+=300}
+    tip=res==='loss'?'שדרגו את החלוץ והשוער ונסו שוב. כל סבב לימוד מקרב אתכם לניצחון.':champ?'עונה חדשה נפתחת עם יריבות חזקות יותר. בונוס אליפות: 300 נקודות!':(res==='win'&&o.i+1===p.stage?'היריבה הבאה נפתחה בליגה.':'');
+  }else{
+    p.lstats=p.lstats||{};const ls=p.lstats[o.code]||(p.lstats[o.code]={lp:0,w:0,d:0,l:0});
+    if(res==='win'){reward=50;ls.w++;ls.lp+=3;p.wins++}else if(res==='draw'){reward=20;ls.d++;ls.lp+=1;p.draws++}else{reward=10;ls.l++;p.losses++}
+    tip=res==='win'?'‎+3 נקודות בטבלת הליגה.':res==='draw'?'‎+1 נקודה בטבלת הליגה.':'נסו שוב אחרי שדרוג.';
+    UI.ldata=null;
+  }
+  p.goalsFor+=a;addCoins(p,reward);save(p);
+  setLog('שריקת סיום');M.chance=null;renderChance();
+  const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();
+  const title=champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
+  $('#mextra').innerHTML=`<div class="chance"><div class="card result"><h3 style="font-size:34px">${title}</h3>
+    <div class="bigscore num" style="margin:10px 0">${a} : ${b}</div>
+    <p style="color:#9fc3ad;margin:0 0 6px">נגד <span dir="auto">${esc(o.name)}</span></p>
+    <p style="font-size:20px;margin:8px 0"><b class="num">+${reward}</b> נקודות</p>
+    ${tip?`<p style="color:#cfe6d7">${tip}</p>`:''}
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">חזרה לליגה</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
+  if(res==='win')confetti();
+}
+function closeMatch(tab){if(M)cancelAnimationFrame(M.raf);M=null;renderMatch();UI.tab=tab;render()}
+
+/* ============ AUTH ACTIONS ============ */
+async function doLogin(){
+  const u=$('#l-user').value,pw=$('#l-pass').value;UI.busy=true;UI.authErr='';
+  try{await Backend.signIn(u,pw);enterHub()}catch(e){UI.authErr=e.message;render();const el=$('#l-user');if(el)el.value=u}
+  UI.busy=false;
+}
+async function doSignup(){
+  syncForm();const m=UI.modal;
+  if(m.pass!==m.pass2){m.err='שתי הסיסמאות לא זהות.';renderModal();return}
+  UI.busy=true;m.err='';renderModal();
+  try{
+    const team=(m.team||'').trim().slice(0,22);
+    await Backend.signUp(m.name,m.pass,(name,uid)=>newProfile(name,uid,m.grade,team||('הקבוצה של '+name),m.color));
+    UI.modal=null;enterHub();toast('ברוכים הבאים! קיבלתם 60 נקודות וכרטיס למשחק');
+  }catch(e){m.err=e.message;UI.busy=false;renderModal();return}
+  UI.busy=false;
+}
+function enterHub(){
+  const p=cur();UI.view='hub';UI.tab='learn';UI.league='ai';UI.lcode=null;UI.ldata=null;LS.lesson=null;UI.selPlayer='f1';UI.authErr='';
+  UI.diff=bandOf(p.grade)===0?1:2;
+  p.leagues=p.leagues||[];p.lstats=p.lstats||{};
+  render();window.scrollTo(0,0);
+}
+async function doLogout(){LS.lesson=null;await Backend.signOut();UI.view='login';render()}
+
+/* ============ EVENTS ============ */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const act=el.dataset.act;const p=cur();
+  switch(act){
+    case 'signupOpen':UI.modal={type:'signup',name:'',pass:'',pass2:'',team:'',grade:5,color:pick(COLORS)};renderModal();break;
+    case 'pickRecent':{const u=$('#l-user');u.value=el.dataset.n;$('#l-pass').focus();break}
+    case 'pickGrade':syncForm();UI.modal.grade=+el.dataset.g;renderModal();break;
+    case 'pickColor':syncForm();UI.modal.color=el.dataset.c;renderModal();break;
+    case 'closeModal':UI.modal=null;renderModal();break;
+    case 'closeModalBg':if(e.target===el){UI.modal=null;renderModal()}break;
+    case 'logout':doLogout();break;
+    case 'askDeleteAccount':UI.modal={type:'deleteAccount'};renderModal();break;
+    case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
+    case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';render();break;
+    case 'diff':UI.diff=+el.dataset.d;render();break;
+    case 'start':startLesson(el.dataset.mode);break;
+    case 'again':{const m=LS.lesson.mode;LS.lesson=null;startLesson(m);break}
+    case 'quitLesson':LS.lesson=null;render();break;
+    case 'speak':speak(el.dataset.t);break;
+    case 'opt':{const L=LS.lesson;if(!L||L.answered)break;const i=+el.dataset.i;answer(i===L.q.answer,i);break}
+    case 'tile':{const q=LS.lesson.q;const t=q.tiles[+el.dataset.i];if(t.used||q.slots.filter(s=>s!=null).length>=q.answer.length)break;
+      const free=q.slots.findIndex(s=>s==null);if(free>=0)q.slots[free]=t.i;else q.slots.push(t.i);t.used=true;
+      if(q.slots.filter(s=>s!=null).length===q.answer.length){const word=q.slots.map(s=>q.tiles[s].ch).join('');answer(word===q.answer,word===q.answer)}else render();break}
+    case 'unslot':{const q=LS.lesson.q;const i=+el.dataset.i;const s=q.slots[i];if(s==null)break;q.tiles[s].used=false;q.slots[i]=null;render();break}
+    case 'clearSpell':{const q=LS.lesson.q;q.tiles.forEach(t=>t.used=false);q.slots=[];render();break}
+    case 'next':LS.lesson.i++;nextQuestion();break;
+    case 'selPlayer':UI.selPlayer=el.dataset.pl;render();break;
+    case 'upgrade':{const pl=P(p,UI.selPlayer);const k=el.dataset.st;const c=upCost(pl.st[k]);if(p.coins<c||pl.st[k]>=99)break;p.coins-=c;pl.st[k]=Math.min(99,pl.st[k]+3);save(p);render();toast(pl.name+': '+STAT_HE[k]+' עלתה ל-'+pl.st[k]);break}
+    case 'buyAbil':{const k=el.dataset.k,a=ABIL[k];const pl=P(p,el.dataset.pl);if(p.coins<a.cost||pl.ab.includes(k))break;p.coins-=a.cost;pl.ab.push(k);if(k==='boots')pl.st.spd=Math.min(99,pl.st.spd+6);save(p);render();toast(pl.name+' קיבל: '+a.name);break}
+    case 'buyTeam':{const k=el.dataset.k;if(k==='captain'&&!p.captain&&p.coins>=600){p.coins-=600;p.captain=true;toast('סרט הקפטן נרכש')}else if(k==='energy'&&p.energy<3&&p.coins>=120){p.coins-=120;p.energy++;toast('משקה אנרגיה נוסף למלאי')}save(p);render();break}
+    case 'buyKit':{const k=el.dataset.k;const kt=KITS[k];if(p.coins<kt.cost)break;p.coins-=kt.cost;p.kits=(p.kits||['base']).concat(k);p.kit=k;save(p);render();toast(kt.name+' נרכשו');break}
+    case 'wearKit':p.kit=el.dataset.k;save(p);render();break;
+    case 'lseg':UI.league=el.dataset.s;UI.lerr='';render();break;
+    case 'lpick':UI.lcode=el.dataset.c;UI.ldata=null;render();break;
+    case 'lrefresh':UI.ldata=null;render();break;
+    case 'play':{const i=+el.dataset.i,s=oppStr(p,i);startMatch({kind:'ai',i,name:OPP[i].name,c:OPP[i].c,r:{ATT:s,MID:s,DEF:s,GK:s}});break}
+    case 'challenge':{const m=UI.ldata&&UI.ldata.members.find(x=>x.uid===el.dataset.u);if(!m||!m.ratings)break;startMatch({kind:'friend',code:UI.lcode,uid:m.uid,name:m.team+' ('+m.name+')',c:m.color,kit:m.kit,r:m.ratings});break}
+    case 'kick':Backend.removeMember(UI.lcode,el.dataset.u).then(()=>{UI.ldata=null;render()}).catch(err=>toast(err.message));break;
+    case 'leave':{const c=el.dataset.c;Backend.leaveLeague(c).then(()=>{UI.lcode=null;UI.ldata=null;render();toast('יצאתם מהליגה')});break}
+    case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
+    case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
+      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{p.wrong[C.q.key]=Math.min(3,(p.wrong[C.q.key]||0)+1)}save(p);renderChance();break}
+    case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost,.1,.95);renderChance();break}
+    case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
+      let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
+      if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5}}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
+      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':'הבעיטה נעצרה'));renderChance();break}
+    case 'afterShot':{const g=M.chance.goal;M.chance=null;renderChance();if(g)showBanner('גוווול!');setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?1100:400);break}
+    case 'endEarly':endMatch(true);break;
+    case 'closeMatch':closeMatch('league');break;
+    case 'closeMatchTeam':closeMatch('team');break;
+  }
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const id=e.target.id;
+  if(id==='loginForm'){if(!UI.busy)doLogin()}
+  else if(id==='sform'){if(!UI.busy)doSignup()}
+  else if(id==='joinForm'){const v=$('#j-code').value;UI.lerr='';Backend.joinLeague(v).then(code=>{UI.lcode=code;UI.ldata=null;render();toast('הצטרפתם לליגה '+code)}).catch(err=>{UI.lerr=err.message;render()})}
+  else if(id==='createForm'){const v=$('#c-name').value;UI.lerr='';Backend.createLeague(v).then(code=>{UI.lcode=code;UI.ldata=null;render();toast('הליגה נפתחה. הקוד: '+code)}).catch(err=>{UI.lerr=err.message;render()})}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='pname'){const p=cur();const pl=P(p,e.target.dataset.pl);const v=e.target.value.trim().slice(0,14);if(v&&pl){pl.name=v;save(p);render()}}
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(M&&M.chance){const C=M.chance;if(C.phase==='q'&&!C.answered&&/^[1-4]$/.test(e.key)){const b=document.querySelector(`[data-act="copt"][data-i="${+e.key-1}"]`);if(b)b.click()}return}
+  if(UI.modal&&e.key==='Escape'){UI.modal=null;renderModal();return}
+  const L=LS.lesson;if(!L||L.done||UI.tab!=='learn'||UI.view!=='hub')return;
+  if(!L.answered&&L.q.options&&/^[1-4]$/.test(e.key)){const i=+e.key-1;if(i<L.q.options.length)answer(i===L.q.answer,i)}
+  else if(!L.answered&&L.q.type==='spell'&&/^[a-z]$/i.test(e.key)){const t=L.q.tiles.find(t=>!t.used&&t.ch===e.key.toLowerCase());if(t){const b=document.querySelector(`[data-act="tile"][data-i="${L.q.tiles.indexOf(t)}"]`);if(b)b.click()}}
+  else if(!L.answered&&L.q.type==='spell'&&e.key==='Backspace'){const q=L.q;for(let i=q.slots.length-1;i>=0;i--){if(q.slots[i]!=null){q.tiles[q.slots[i]].used=false;q.slots[i]=null;break}}render()}
+  else if(L.answered&&e.key==='Enter'){e.preventDefault();L.i++;nextQuestion()}
+});
+window.addEventListener('resize',()=>{if(M)draw()});
+
+/* ============ ADS ============ */
+function setupAds(){
+  const C=window.APP_CONFIG||{};const box=$('#adFooter');if(!box||!C.adsenseClient||!C.adsenseSlot)return;
+  box.innerHTML=`<div class="ad-label">פרסומת</div><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(C.adsenseClient)}" data-ad-slot="${esc(C.adsenseSlot)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}
+}
+
+/* ============ BOOT ============ */
+Backend.onMessage(msg=>{UI.note=msg;toast(msg)});
+render();
+Backend.init().then(r=>{
+  if(r.error)UI.note=r.error;
+  if(r.profile)enterHub();else{UI.view='login';render()}
+  setupAds();
+});

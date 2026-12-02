@@ -1,0 +1,238 @@
+"use strict";
+/* Accounts, saving and leagues.
+   Cloud mode  = Firebase Auth (username + password) + Firestore, when APP_CONFIG.firebase is set.
+   Local mode  = everything stays in this browser; passwords are stored as PBKDF2 hashes. */
+const Backend = (() => {
+  const C = window.APP_CONFIG || {};
+  const LS_ACC = 'el-accounts-v1', LS_RECENT = 'el-recent-v1';
+  const FB_VER = '10.12.2';
+  let mode = 'local', fb = null, uid = null, profile = null;
+  const timers = {}, inflight = {};
+  const listeners = [];
+
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch (e) { return d } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch (e) { return false } };
+  const norm = u => String(u || '').trim().replace(/\s+/g, ' ');
+  const keyOf = u => norm(u).toLowerCase();
+  const fail = (code, msg) => { const e = new Error(msg); e.code = code; return e };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const notify = msg => listeners.forEach(f => { try { f(msg) } catch (e) { } });
+
+  async function pbkdf2(pw, salt) {
+    const enc = new TextEncoder();
+    const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 120000, hash: 'SHA-256' }, k, 256);
+    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function emailOf(u) {
+    const bytes = new TextEncoder().encode(keyOf(u));
+    return 'u' + [...bytes].map(b => b.toString(16).padStart(2, '0')).join('') + '@' + (C.loginDomain || 'students.example.com');
+  }
+  function remember(name) {
+    const r = lsGet(LS_RECENT, []).filter(n => keyOf(n) !== keyOf(name));
+    r.unshift(norm(name)); lsSet(LS_RECENT, r.slice(0, 10));
+  }
+  function forget(name) { lsSet(LS_RECENT, lsGet(LS_RECENT, []).filter(n => keyOf(n) !== keyOf(name))) }
+  function authMessage(e) {
+    const c = (e && e.code) || '';
+    if (c.includes('email-already-in-use')) return 'שם המשתמש הזה כבר תפוס. בחרו שם אחר.';
+    if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') || c.includes('invalid-email')) return 'שם המשתמש או הסיסמה לא נכונים.';
+    if (c.includes('weak-password')) return 'הסיסמה צריכה לפחות 6 תווים.';
+    if (c.includes('too-many-requests')) return 'יותר מדי ניסיונות. חכו כמה דקות ונסו שוב.';
+    if (c.includes('network')) return 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.';
+    if (c.includes('operation-not-allowed')) return 'הכניסה עם סיסמה לא הופעלה בפרויקט Firebase (ראו SETUP.md).';
+    if (c.includes('permission-denied')) return 'אין הרשאה. בדקו את כללי האבטחה של Firestore (ראו SETUP.md).';
+    return (e && e.message) || 'משהו השתבש. נסו שוב.';
+  }
+
+  /* ---------- init ---------- */
+  async function init() {
+    if (!C.firebase) { mode = 'local'; return { mode, profile: null } }
+    try {
+      const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+      const [app, auth, fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+      const a = app.initializeApp(C.firebase);
+      fb = { auth: auth.getAuth(a), A: auth, db: fs.getFirestore(a), F: fs };
+      await auth.setPersistence(fb.auth, auth.browserSessionPersistence);
+      mode = 'cloud';
+      const user = await new Promise(res => { const off = auth.onAuthStateChanged(fb.auth, u => { off(); res(u) }) });
+      if (user) {
+        uid = user.uid;
+        const snap = await fs.getDoc(fs.doc(fb.db, 'students', uid));
+        profile = snap.exists() ? snap.data() : null;
+        if (!profile) { await auth.signOut(fb.auth); uid = null }
+      }
+      return { mode, profile };
+    } catch (e) {
+      console.error('Firebase init failed', e);
+      mode = 'local';
+      return { mode, profile: null, error: 'החיבור לשרת נכשל, האתר עובד במצב מקומי.' };
+    }
+  }
+
+  /* ---------- accounts ---------- */
+  function validate(username, password) {
+    const u = norm(username);
+    if (u.length < 2) throw fail('input', 'שם המשתמש צריך לפחות 2 תווים.');
+    if (u.length > 12) throw fail('input', 'שם המשתמש יכול להכיל עד 12 תווים.');
+    if (!/^[\p{L}\p{N} _.-]+$/u.test(u)) throw fail('input', 'בשם המשתמש אפשר להשתמש באותיות, מספרים, רווח, נקודה, מקף וקו תחתון.');
+    if (String(password).length < 6) throw fail('input', 'הסיסמה צריכה לפחות 6 תווים.');
+    return u;
+  }
+  async function signUp(username, password, makeProfile) {
+    const u = validate(username, password);
+    if (mode === 'cloud') {
+      let cred;
+      try { cred = await fb.A.createUserWithEmailAndPassword(fb.auth, emailOf(u), password) } catch (e) { throw fail('auth', authMessage(e)) }
+      uid = cred.user.uid;
+      profile = makeProfile(u, uid);
+      try { await fb.F.setDoc(fb.F.doc(fb.db, 'students', uid), clone(profile)) } catch (e) { throw fail('save', authMessage(e)) }
+    } else {
+      const acc = lsGet(LS_ACC, {});
+      if (acc[keyOf(u)]) throw fail('auth', 'שם המשתמש הזה כבר קיים במחשב הזה.');
+      const salt = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      uid = 'local-' + keyOf(u);
+      profile = makeProfile(u, uid);
+      acc[keyOf(u)] = { salt, hash: await pbkdf2(password, salt), profile: clone(profile) };
+      if (!lsSet(LS_ACC, acc)) throw fail('save', 'הדפדפן לא מאפשר לשמור נתונים (אולי זה חלון גלישה בסתר).');
+    }
+    remember(u);
+    return profile;
+  }
+  async function signIn(username, password) {
+    const u = norm(username);
+    if (!u || !password) throw fail('input', 'כתבו שם משתמש וסיסמה.');
+    if (mode === 'cloud') {
+      let cred;
+      try { cred = await fb.A.signInWithEmailAndPassword(fb.auth, emailOf(u), password) } catch (e) { throw fail('auth', authMessage(e)) }
+      uid = cred.user.uid;
+      const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'students', uid));
+      if (!snap.exists()) { await fb.A.signOut(fb.auth); throw fail('auth', 'החשבון נמצא אבל אין לו נתונים. צרו משתמש חדש.') }
+      profile = snap.data();
+    } else {
+      const acc = lsGet(LS_ACC, {})[keyOf(u)];
+      if (!acc || await pbkdf2(password, acc.salt) !== acc.hash) throw fail('auth', 'שם המשתמש או הסיסמה לא נכונים.');
+      uid = 'local-' + keyOf(u); profile = acc.profile;
+    }
+    remember(u);
+    return profile;
+  }
+  async function signOut() {
+    await flushAll();
+    if (mode === 'cloud' && fb) { try { await fb.A.signOut(fb.auth) } catch (e) { } }
+    uid = null; profile = null;
+  }
+  async function deleteAccount() {
+    const p = profile; if (!p) return;
+    if (mode === 'cloud') {
+      for (const code of (p.leagues || [])) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
+      try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'students', uid)) } catch (e) { }
+      try { await fb.A.deleteUser(fb.auth.currentUser) } catch (e) {
+        throw fail('auth', 'הנתונים נמחקו, אבל מחיקת שם המשתמש דורשת כניסה מחדש. התחברו שוב ומחקו שוב.');
+      }
+    } else {
+      const acc = lsGet(LS_ACC, {}); delete acc[keyOf(p.name)]; lsSet(LS_ACC, acc);
+    }
+    forget(p.name); uid = null; profile = null;
+  }
+
+  /* ---------- saving ---------- */
+  function saveProfile(p) {
+    p.updated = Date.now();
+    clearTimeout(timers.p); timers.p = setTimeout(() => flushProfile(), 800);
+    clearTimeout(timers.c); timers.c = setTimeout(() => publishCards(), 2500);
+  }
+  async function flushProfile() {
+    clearTimeout(timers.p); timers.p = null;
+    const p = profile; if (!p) return;
+    if (mode === 'local') {
+      const acc = lsGet(LS_ACC, {}); const k = keyOf(p.name);
+      if (acc[k]) { acc[k].profile = clone(p); if (!lsSet(LS_ACC, acc)) notify('השמירה בדפדפן נכשלה.') }
+      return;
+    }
+    if (inflight.p) { inflight.again = true; return }
+    inflight.p = true;
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'students', uid), clone(p)) }
+    catch (e) { notify('השמירה נכשלה: ' + authMessage(e)); setTimeout(flushProfile, 3000) }
+    inflight.p = false;
+    if (inflight.again) { inflight.again = false; flushProfile() }
+  }
+  async function flushAll() { if (timers.p) await flushProfile(); if (timers.c) await publishCards() }
+
+  /* ---------- leagues ---------- */
+  function card(p, code) {
+    const ls = (p.lstats && p.lstats[code]) || { lp: 0, w: 0, d: 0, l: 0 };
+    return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade,
+      ratings: window.teamRatings ? window.teamRatings(p) : null, xp: p.earned || 0, correct: p.correct || 0,
+      streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now() };
+  }
+  async function publishCards() {
+    clearTimeout(timers.c); timers.c = null;
+    const p = profile; if (!p || mode !== 'cloud') return;
+    for (const code of (p.leagues || [])) {
+      try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), card(p, code)) } catch (e) { }
+    }
+  }
+  const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
+  async function createLeague(name) {
+    if (mode !== 'cloud') throw fail('local', 'ליגות בין מחשבים יעבדו אחרי חיבור האתר לשרת (Firebase).');
+    const n = norm(name).slice(0, 30); if (n.length < 2) throw fail('input', 'כתבו שם לליגה.');
+    let code = newCode();
+    for (let i = 0; i < 5; i++) { const s = await fb.F.getDoc(fb.F.doc(fb.db, 'leagues', code)); if (!s.exists()) break; code = newCode() }
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code), { name: n, owner: uid, ownerName: profile.name, created: Date.now() }) }
+    catch (e) { throw fail('save', authMessage(e)) }
+    await joinLeague(code);
+    return code;
+  }
+  async function joinLeague(raw) {
+    if (mode !== 'cloud') throw fail('local', 'הצטרפות לליגה עם קוד תעבוד אחרי חיבור האתר לשרת (Firebase).');
+    const code = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) throw fail('input', 'קוד ליגה הוא 6 תווים, לדוגמה K7PQ2M.');
+    let s;
+    try { s = await fb.F.getDoc(fb.F.doc(fb.db, 'leagues', code)) } catch (e) { throw fail('net', authMessage(e)) }
+    if (!s.exists()) throw fail('input', 'לא מצאנו ליגה עם הקוד הזה. בדקו שהקוד נכון.');
+    const p = profile;
+    p.leagues = p.leagues || []; if (!p.leagues.includes(code)) p.leagues.push(code);
+    p.lstats = p.lstats || {}; if (!p.lstats[code]) p.lstats[code] = { lp: 0, w: 0, d: 0, l: 0 };
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), card(p, code)) } catch (e) { throw fail('save', authMessage(e)) }
+    saveProfile(p);
+    return code;
+  }
+  async function leaveLeague(code) {
+    const p = profile;
+    p.leagues = (p.leagues || []).filter(c => c !== code);
+    if (mode === 'cloud') { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
+    saveProfile(p);
+  }
+  async function getLeague(code) {
+    if (code === 'LOCAL') {
+      const acc = lsGet(LS_ACC, {});
+      const members = Object.values(acc).map(a => a.profile).filter(Boolean)
+        .map(pr => (profile && keyOf(pr.name) === keyOf(profile.name)) ? profile : pr).map(pr => {
+        const ls = (pr.lstats && pr.lstats.LOCAL) || { lp: 0, w: 0, d: 0, l: 0 };
+        return { uid: pr.uid || ('local-' + keyOf(pr.name)), name: pr.name, team: pr.team, color: pr.color, kit: pr.kit, grade: pr.grade,
+          ratings: window.teamRatings ? window.teamRatings(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
+      });
+      return { code, info: { name: 'ליגת המחשב הזה', owner: null }, members };
+    }
+    if (mode !== 'cloud') throw fail('local', 'הליגה הזו זמינה רק במצב מחובר.');
+    const info = await fb.F.getDoc(fb.F.doc(fb.db, 'leagues', code));
+    if (!info.exists()) return { code, info: null, members: [] };
+    const ms = await fb.F.getDocs(fb.F.collection(fb.db, 'leagues', code, 'members'));
+    return { code, info: info.data(), members: ms.docs.map(d => d.data()) };
+  }
+  async function removeMember(code, memberUid) {
+    if (mode !== 'cloud') return;
+    try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', memberUid)) } catch (e) { throw fail('save', authMessage(e)) }
+  }
+
+  window.addEventListener('pagehide', () => { flushAll() });
+  return {
+    init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
+    createLeague, joinLeague, leaveLeague, getLeague, removeMember,
+    recent: () => lsGet(LS_RECENT, []),
+    onMessage: f => listeners.push(f),
+    get mode() { return mode }, get uid() { return uid }, get profile() { return profile }
+  };
+})();
