@@ -302,3 +302,14 @@ canvas#pitch{display:block;width:100%;height:auto;max-width:100%}
 body.in-match{overflow:hidden}
 body.in-match #adFooter{display:none}
 .err{color:var(--bad);font-size:14px;min-height:20px}
+
+/* Hover to hear, invites, open leagues */
+.say{border-radius:4px;cursor:pointer;transition:background .12s}
+.say:hover{background:color-mix(in srgb,var(--blue) 18%,transparent);text-decoration:underline dotted;text-underline-offset:3px}
+.chance .say:hover{background:rgba(255,207,90,.2)}
+.sharebar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}
+.sharebar a.btn{text-decoration:none}
+.invite{background:color-mix(in srgb,var(--accent) 18%,var(--surface));border:2px solid var(--accent);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink-soft);width:100%;margin-top:4px}
+.check input{margin-top:3px}
+.openrow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}

@@ -62,6 +62,9 @@ const fmt=n=>Number(n||0).toLocaleString('he-IL');
 const dayStr=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const yesterday=()=>{const d=new Date();d.setDate(d.getDate()-1);return dayStr(d)};
 const initial=n=>(String(n||'?').trim()[0]||'?');
+const say=t=>`<span class="say" data-say="${esc(t)}">${esc(t)}</span>`;
+function sayWords(str){return String(str).split(/([A-Za-z][A-Za-z'’-]*)/).map((part,i)=>i%2?say(part):esc(part)).join('')}
+function optLabel(q,o,hide){return q.optLang==='en'?`<span class="en">${hide?esc(o):say(o)}</span>`:`<span>${esc(o)}</span>`}
 const safeColor=c=>/^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:'#3a3f4a';
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#fxLayer').appendChild(t);setTimeout(()=>t.remove(),2800)}
@@ -115,7 +118,7 @@ const upCost=v=>Math.round(25+(v-35)*5);
 const oppStr=(p,i)=>Math.min(95,OPP[i].str+(p.season-1)*8);
 
 /* ============ UI STATE ============ */
-const UI={view:'boot',tab:'learn',diff:1,selPlayer:'f1',modal:null,league:'ai',lcode:null,ldata:null,lloading:false,lerr:'',busy:false,authErr:'',note:''};
+const UI={open:null,openLoading:false,hoverSay:(()=>{try{return localStorage.getItem('el-hover-say')!=='0'}catch(e){return true}})(),pendingJoin:null,view:'boot',tab:'learn',diff:1,selPlayer:'f1',modal:null,league:'ai',lcode:null,ldata:null,lloading:false,lerr:'',busy:false,authErr:'',note:''};
 const LS={lesson:null};
 
 /* ============ QUESTION ENGINE ============ */
@@ -158,7 +161,7 @@ function buildQuestion(p,mode,d){
   if(mode==='review'){const k=pick(wrongKeys);const q=k&&fromKey(p,k);if(q)return q;mode='mixed'}
   if(mode==='mixed'&&wrongKeys.length&&Math.random()<.2){const q=fromKey(p,pick(wrongKeys));if(q)return q}
   let type=mode;
-  if(mode==='mixed'){const types=['en2he','he2en','spell','grammar','grammar'];if(canSpeak())types.push('listen');if(bandOf(p.grade)>0)types.push('reading','reading');type=pick(types)}
+  if(mode==='mixed'){const types=['en2he','he2en','spell','grammar','grammar'];if(canSpeak())types.push('listen');if(READING[bandOf(p.grade)].length)types.push('reading','reading');type=pick(types)}
   if(mode==='vocab')type=pick(['en2he','he2en']);
   if(type==='grammar')return makeGrammarQ(p,d);
   if(type==='reading')return makeReadingQ(p,d);
@@ -170,7 +173,7 @@ const questionPoints=(q,combo)=>DIFF[q.d].pts+TYPE_INFO[q.type].bonus+Math.min(c
 function startLesson(mode){
   const p=cur();
   if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
-  if(mode==='reading'&&bandOf(p.grade)===0){toast('הבנת הנקרא נפתחת מכיתה ו׳');return}
+  if(mode==='reading'&&!READING[bandOf(p.grade)].length){toast('אין עדיין קטעי קריאה לכיתה הזו');return}
   LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null};nextQuestion();
 }
 function nextQuestion(){
@@ -227,6 +230,7 @@ function renderLogin(){
     <div class="login-grid">
       <form class="box login" id="loginForm" novalidate>
         <h2>כניסה</h2>
+        ${UI.pendingJoin?`<div class="invite">הוזמנתם לליגה <b class="num" dir="ltr">${esc(UI.pendingJoin)}</b>. היכנסו או צרו משתמש חדש, וההצטרפות תתבצע אוטומטית.</div>`:''}
         ${recent.length?`<div class="recent">${recent.map(n=>`<button type="button" class="chip" data-act="pickRecent" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
         <div class="field"><label for="l-user">שם משתמש</label><input id="l-user" autocomplete="username" maxlength="12" required></div>
         <div class="field"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
@@ -277,7 +281,7 @@ function renderLearnHome(){
     ['listen','האזנה','שומעים מילה ובוחרים','‎+5',canSpeak()?'':'off'],
     ['spell','איות','מרכיבים את המילה מאותיות','‎+5'],
     ['grammar','דקדוק','משלימים את המשפט',''],
-    ['reading','הבנת הנקרא','קוראים קטע ועונים',b===0?'מכיתה ו׳':'‎+10',b===0?'off':''],
+    ['reading','הבנת הנקרא','קוראים קטע ועונים','‎+10',READING[b].length?'':'off'],
     ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']];
   return `
   <div class="learn-grid">
@@ -290,6 +294,8 @@ function renderLearnHome(){
           ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`).join('')}</div>
     </div>
     <aside class="side">
+      <div class="box"><h3>הקראה</h3><button class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">${canSpeak()?'עומדים עם העכבר על מילה באנגלית ושומעים אותה. בטלפון נוגעים במילה.':'הדפדפן הזה לא תומך בהקראה.'}</p></div>
       <div class="box"><h3>יעד יומי</h3><div class="ringrow"><div class="ring" style="--p:${pct}"><div>${today}/${DAILY_GOAL}</div></div>
         <div class="muted" style="font-size:14px">עונים על ${DAILY_GOAL} שאלות היום ומקבלים <b>100</b> נקודות בונוס.</div></div>
         <div class="week" title="7 הימים האחרונים">${week.map(on=>`<span class="${on?'on':''}"></span>`).join('')}</div>
@@ -308,18 +314,18 @@ function renderLearnHome(){
 function optButtons(q,L){
   return `<div class="opts">${q.options.map((o,i)=>{
     let cls='';if(L.answered){if(i===q.answer)cls='right';else if(i===L.chosen)cls='wrong'}
-    return `<button class="opt ${cls}" data-act="opt" data-i="${i}" ${L.answered?'disabled':''}><span class="k">${i+1}</span><span class="${q.optLang==='en'?'en':''}">${esc(o)}</span></button>`}).join('')}</div>`;
+    return `<button class="opt ${cls}" data-act="opt" data-i="${i}" ${L.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,q.type==='listen'&&!L.answered)}</button>`}).join('')}</div>`;
 }
 function renderLesson(){
   const L=LS.lesson,q=L.q;
   const prog=Array.from({length:ROUND},(_,i)=>`<span class="${i<L.results.length?(L.results[i]?'ok':'no'):(i===L.i?'now':'')}"></span>`).join('');
   let prompt='',inputs='';
   const sp=(t,big)=>`<button class="speak ${big?'big':''}" data-act="speak" data-t="${esc(t)}" aria-label="השמעה">${I.speaker}</button>`;
-  if(q.type==='en2he'){prompt=`<span class="qword en">${esc(q.w.en)}</span>${canSpeak()?sp(q.w.en):''}`;inputs=optButtons(q,L)}
+  if(q.type==='en2he'){prompt=`<span class="qword en">${say(q.w.en)}</span>${canSpeak()?sp(q.w.en):''}`;inputs=optButtons(q,L)}
   else if(q.type==='he2en'){prompt=`<span class="qword">${esc(q.w.he)}</span>`;inputs=optButtons(q,L)}
   else if(q.type==='listen'){prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px">${sp(q.w.en,true)}<span class="muted">לחצו כדי לשמוע שוב</span></div>`;inputs=optButtons(q,L)}
-  else if(q.type==='grammar'){const parts=q.g.s.split('___');prompt=`<span class="qsent en">${esc(parts[0])}<span class="blank"></span>${esc(parts[1]||'')}</span>`;inputs=optButtons(q,L)}
-  else if(q.type==='reading'){prompt=`<div style="width:100%"><div class="passage en"><h4>${esc(q.r.t)}</h4>${esc(q.r.p)}</div><div class="qsent en" style="text-align:left;font-size:20px;font-weight:700">${esc(q.q.q)}</div></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='grammar'){const parts=q.g.s.split('___');prompt=`<span class="qsent en">${sayWords(parts[0])}<span class="blank"></span>${sayWords(parts[1]||'')}</span>`;inputs=optButtons(q,L)}
+  else if(q.type==='reading'){prompt=`<div style="width:100%"><div class="passage en"><h4>${sayWords(q.r.t)}</h4>${sayWords(q.r.p)}</div><div class="qsent en" style="text-align:left;font-size:20px;font-weight:700">${sayWords(q.q.q)}</div></div>`;inputs=optButtons(q,L)}
   else if(q.type==='spell'){
     prompt=`<span class="qword">${esc(q.w.he)}</span>${canSpeak()?sp(q.w.en):''}`;
     const res=L.answered?(L.chosen?'right':'wrong'):'';
@@ -331,8 +337,8 @@ function renderLesson(){
   if(L.answered){
     const ok=L.results[L.results.length-1];
     let ans='';
-    if(['spell','en2he','he2en','listen'].includes(q.type))ans=`<span class="en"><b>${esc(q.w.en)}</b></span> = ${esc(q.w.he)}`;
-    else if(q.type==='grammar')ans=`<span class="en">${esc(q.g.s.replace('___',q.g.o[q.g.a]))}</span><br>${esc(q.g.h)}`;
+    if(['spell','en2he','he2en','listen'].includes(q.type))ans=`<span class="en"><b>${say(q.w.en)}</b></span> = ${esc(q.w.he)}`;
+    else if(q.type==='grammar')ans=`<span class="en">${sayWords(q.g.s.replace('___',q.g.o[q.g.a]))}</span><br>${esc(q.g.h)}`;
     else ans=`התשובה: <span class="${q.optLang==='en'?'en':''}">${esc(q.q.o[q.q.a])}</span>`;
     fb=`<div class="feedback ${ok?'ok':'no'}"><div><b>${ok?pick(['מצוין!','כל הכבוד!','גול!','בדיוק!']):'לא נורא, ממשיכים'}</b><p>${ans}</p></div>
       <button class="btn ${ok?'green':'primary'}" data-act="next">${L.i+1>=ROUND?'לסיכום':'הבא'} &larr;</button></div>`;
@@ -471,7 +477,8 @@ function renderFriends(){
   const joinBox=`<div class="box"><h3>הצטרפות לליגה</h3>
       <form id="joinForm" class="inline-form" novalidate><input id="j-code" class="codein" maxlength="8" placeholder="קוד, למשל K7PQ2M" autocomplete="off" ${cloud?'':'disabled'}><button class="btn green" type="submit" ${cloud?'':'disabled'}>הצטרפות</button></form>
       <h3 style="margin-top:16px">פתיחת ליגה חדשה</h3>
-      <form id="createForm" class="inline-form" novalidate><input id="c-name" maxlength="30" placeholder="שם הליגה, למשל כיתה ז׳2" autocomplete="off" ${cloud?'':'disabled'}><button class="btn primary" type="submit" ${cloud?'':'disabled'}>פתיחה</button></form>
+      <form id="createForm" class="inline-form" novalidate><input id="c-name" maxlength="30" placeholder="שם הליגה, למשל כיתה ז׳2" autocomplete="off" ${cloud?'':'disabled'}><button class="btn primary" type="submit" ${cloud?'':'disabled'}>פתיחה</button>
+        <label class="check"><input type="checkbox" id="c-public" ${cloud?'':'disabled'}> ליגה פתוחה: כל אחד יכול למצוא אותה ולהצטרף בלי קוד</label></form>
       <div class="err" role="alert">${esc(UI.lerr)}</div>
       ${cloud?'<p class="muted" style="font-size:13px;margin:4px 0 0">פותחים ליגה, ומשתפים את הקוד עם החברים או עם הכיתה.</p>':'<p class="muted" style="font-size:13px;margin:4px 0 0">ליגה עם קוד בין מחשבים שונים תעבוד אחרי שהאתר יחובר לשרת. בינתיים יש ליגה של כל המשתמשים במחשב הזה.</p>'}</div>`;
   let table='';
@@ -489,16 +496,47 @@ function renderFriends(){
           <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
           ${owner?`<button class="linkbtn" data-act="kick" data-u="${esc(m.uid)}" title="הסרה מהליגה">הסרה</button>`:''}</td></tr>`}).join('');
       table=`${chips}<div class="box">
-        <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)}</h2>
+        <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)} ${UI.lcode!=='LOCAL'?`<span class="status">${D.info.public?'פתוחה':'עם קוד'}</span>`:''}</h2>
           ${UI.lcode!=='LOCAL'?`<span class="codechip">קוד: <b class="num" dir="ltr">${esc(UI.lcode)}</b><button class="btn small ghost" data-act="copyCode" data-c="${esc(UI.lcode)}">העתקה</button></span>`:''}</div>
+        ${UI.lcode!=='LOCAL'?shareBar(UI.lcode,D.info.name):''}
         <div class="tscroll"><table class="ltable"><thead><tr><th>#</th><th>קבוצה</th><th>נ-ת-ה</th><th>נק׳ ליגה</th><th class="hide-sm">נק׳ לימוד</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
           <button class="btn small ghost" data-act="lrefresh">רענון</button>
+          ${UI.lcode!=='LOCAL'&&D.info.owner===Backend.uid?`<button class="btn small ghost" data-act="togglePublic" data-c="${esc(UI.lcode)}" data-v="${D.info.public?'0':'1'}">${D.info.public?'להפוך לליגה סגורה (רק עם קוד)':'להפוך לליגה פתוחה לכולם'}</button>`:''}
           ${UI.lcode!=='LOCAL'?`<button class="linkbtn" data-act="leave" data-c="${esc(UI.lcode)}">עזיבת הליגה</button>`:''}</div>
         <p class="muted" style="font-size:13px;margin:8px 0 0">מאתגרים חבר ומשחקים מול הקבוצה שלו. ניצחון 3 נקודות ליגה, תיקו נקודה אחת.</p></div>`;
     }
   }else table=`<div class="box"><h3>עוד לא בליגה</h3><p class="muted" style="margin:0">הצטרפו עם קוד שקיבלתם מהמורה או מחבר, או פתחו ליגה חדשה.</p></div>`;
-  return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
+  return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}${openBox(p)}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
+}
+function openBox(p){
+  if(Backend.mode!=='cloud')return `<div class="box"><h3>ליגות פתוחות</h3><p class="muted" style="margin:0;font-size:14px">ליגות פתוחות לכולם יופיעו כאן כשהאתר מחובר לשרת.</p></div>`;
+  if(UI.open===null&&!UI.openLoading)loadOpen();
+  const mine=new Set(p.leagues||[]);
+  const list=(UI.open||[]).filter(l=>!mine.has(l.code));
+  const rows=list.map(l=>`<div class="openrow"><div class="crest sm" style="background:var(--pitch)">${esc(initial(l.name))}</div>
+    <div style="min-width:0"><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.count!=null?l.count+' קבוצות · ':''}פתח: ${esc(l.ownerName||'')}</div></div>
+    <button class="btn small green" data-act="joinOpen" data-c="${esc(l.code)}">הצטרפות</button></div>`).join('');
+  return `<div class="box"><div class="section-title" style="margin-bottom:6px"><h3 style="margin:0">ליגות פתוחות</h3><button class="btn small ghost" data-act="openRefresh">רענון</button></div>
+    ${UI.openLoading&&UI.open===null?'<p class="muted">טוען...</p>':rows||'<p class="muted" style="margin:0;font-size:14px">אין כרגע ליגות פתוחות שלא הצטרפתם אליהן. אפשר לפתוח אחת ולסמן "ליגה פתוחה".</p>'}</div>`;
+}
+async function loadOpen(){
+  UI.openLoading=true;
+  try{UI.open=await Backend.listOpenLeagues()}catch(e){UI.open=[];toast('לא הצלחנו לטעון ליגות פתוחות. אולי צריך לעדכן את כללי Firestore.');console.error(e)}
+  UI.openLoading=false;if(UI.view==='hub'&&UI.tab==='league'&&UI.league==='friends'&&!M)render();
+}
+function inviteUrl(code){return location.origin+location.pathname+'?join='+encodeURIComponent(code)}
+function inviteText(code,name,withUrl){return 'הצטרפו לליגה "'+name+'" בליגת האנגלית! קוד הליגה: '+code+(withUrl?'\n'+inviteUrl(code):'')}
+function shareBar(code,name){const t=encodeURIComponent(inviteText(code,name,true));
+  return `<div class="sharebar"><span class="muted" style="font-size:13px">הזמנת חברים:</span>
+    ${navigator.share?`<button class="btn small green" data-act="shareNative" data-c="${esc(code)}" data-n="${esc(name)}">שיתוף</button>`:''}
+    <a class="btn small" href="https://wa.me/?text=${t}" target="_blank" rel="noopener">WhatsApp</a>
+    <a class="btn small" href="mailto:?subject=${encodeURIComponent('הזמנה לליגת האנגלית')}&amp;body=${t}">מייל</a>
+    <button class="btn small ghost" data-act="copyLink" data-c="${esc(code)}" data-n="${esc(name)}">העתקת הזמנה</button></div>`}
+async function handlePendingJoin(){
+  const code=UI.pendingJoin;UI.pendingJoin=null;try{history.replaceState(null,'',location.pathname)}catch(e){}
+  if(Backend.mode!=='cloud'){toast('ההצטרפות לליגה דורשת חיבור לשרת');return}
+  try{await Backend.joinLeague(code);UI.tab='league';UI.league='friends';UI.lcode=code;UI.ldata=null;render();toast('הצטרפתם לליגה '+code)}catch(e){toast(e.message)}
 }
 async function loadLeague(code){
   UI.lloading=true;UI.lerr='';
@@ -628,12 +666,12 @@ function renderChance(){
   const ghost='style="color:#eaf6ee;border-color:#2d5a3f"';
   if(C.phase==='q'){
     const q=C.q;let pr='';
-    if(q.type==='en2he')pr=`<div class="qword en" style="text-align:center;margin:8px 0 14px">${esc(q.w.en)}</div>`;
+    if(q.type==='en2he')pr=`<div class="qword en" style="text-align:center;margin:8px 0 14px">${say(q.w.en)}</div>`;
     else if(q.type==='he2en')pr=`<div class="qword" style="text-align:center;margin:8px 0 14px">${esc(q.w.he)}</div>`;
-    else pr=`<div class="qsent en" style="text-align:center;margin:8px 0 14px">${esc(q.g.s).replace('___','<span class="blank"></span>')}</div>`;
+    else pr=`<div class="qsent en" style="text-align:center;margin:8px 0 14px">${sayWords(q.g.s).replace('___','<span class="blank"></span>')}</div>`;
     L.innerHTML=`<div class="chance"><div class="card"><h3>הזדמנות לבעוט!</h3>
       <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה.</p>${pr}
-      <div class="opts">${q.options.map((o,i)=>{let cls='';if(C.answered){if(i===q.answer)cls='right';else if(i===C.chosen)cls='wrong'}return `<button class="opt ${cls}" data-act="copt" data-i="${i}" ${C.answered?'disabled':''}><span class="k">${i+1}</span><span class="${q.optLang==='en'?'en':''}">${esc(o)}</span></button>`}).join('')}</div>
+      <div class="opts">${q.options.map((o,i)=>{let cls='';if(C.answered){if(i===q.answer)cls='right';else if(i===C.chosen)cls='wrong'}return `<button class="opt ${cls}" data-act="copt" data-i="${i}" ${C.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,false)}</button>`}).join('')}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
         <span style="color:#ffcf5a;font-weight:700">${C.answered?(C.boost?'בונוס דיוק הופעל!':'בלי בונוס הפעם'):''}</span>
         ${C.answered?`<button class="btn primary" data-act="toShoot">לבעיטה &larr;</button>`:`<button class="btn small ghost" ${ghost} data-act="toShoot">לבעוט בלי שאלה</button>`}</div></div></div>`;
@@ -703,11 +741,13 @@ function enterHub(){
   UI.diff=bandOf(p.grade)===0?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
+  if(UI.pendingJoin)handlePendingJoin();
 }
 async function doLogout(){LS.lesson=null;await Backend.signOut();UI.view='login';render()}
 
 /* ============ EVENTS ============ */
 document.addEventListener('click',e=>{
+  const sw=e.target.closest('.say');if(sw&&!sw.closest('button')&&canSpeak())sayNow(sw.dataset.say);
   const el=e.target.closest('[data-act]');if(!el)return;
   const act=el.dataset.act;const p=cur();
   switch(act){
@@ -746,6 +786,12 @@ document.addEventListener('click',e=>{
     case 'challenge':{const m=UI.ldata&&UI.ldata.members.find(x=>x.uid===el.dataset.u);if(!m||!m.ratings)break;startMatch({kind:'friend',code:UI.lcode,uid:m.uid,name:m.team+' ('+m.name+')',c:m.color,kit:m.kit,r:m.ratings});break}
     case 'kick':Backend.removeMember(UI.lcode,el.dataset.u).then(()=>{UI.ldata=null;render()}).catch(err=>toast(err.message));break;
     case 'leave':{const c=el.dataset.c;Backend.leaveLeague(c).then(()=>{UI.lcode=null;UI.ldata=null;render();toast('יצאתם מהליגה')});break}
+    case 'joinOpen':{const c=el.dataset.c;el.disabled=true;Backend.joinLeague(c).then(code=>{UI.lcode=code;UI.ldata=null;UI.open=null;render();toast('הצטרפתם לליגה')}).catch(err=>{toast(err.message);el.disabled=false});break}
+    case 'openRefresh':UI.open=null;render();break;
+    case 'togglePublic':Backend.setLeaguePublic(el.dataset.c,el.dataset.v==='1').then(()=>{UI.ldata=null;UI.open=null;render();toast(el.dataset.v==='1'?'הליגה פתוחה עכשיו לכולם':'הליגה סגורה, מצטרפים רק עם קוד')}).catch(err=>toast(err.message));break;
+    case 'hoverSay':UI.hoverSay=!UI.hoverSay;try{localStorage.setItem('el-hover-say',UI.hoverSay?'1':'0')}catch(e){}render();break;
+    case 'shareNative':navigator.share({title:'ליגת האנגלית',text:inviteText(el.dataset.c,el.dataset.n,false),url:inviteUrl(el.dataset.c)}).catch(()=>{});break;
+    case 'copyLink':{const t=inviteText(el.dataset.c,el.dataset.n,true);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('ההזמנה הועתקה. אפשר להדביק בווטסאפ או בקבוצת הכיתה')).catch(()=>toast(inviteUrl(el.dataset.c)));break}
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
       p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{p.wrong[C.q.key]=Math.min(3,(p.wrong[C.q.key]||0)+1)}save(p);renderChance();break}
@@ -765,7 +811,7 @@ document.addEventListener('submit',e=>{
   if(id==='loginForm'){if(!UI.busy)doLogin()}
   else if(id==='sform'){if(!UI.busy)doSignup()}
   else if(id==='joinForm'){const v=$('#j-code').value;UI.lerr='';Backend.joinLeague(v).then(code=>{UI.lcode=code;UI.ldata=null;render();toast('הצטרפתם לליגה '+code)}).catch(err=>{UI.lerr=err.message;render()})}
-  else if(id==='createForm'){const v=$('#c-name').value;UI.lerr='';Backend.createLeague(v).then(code=>{UI.lcode=code;UI.ldata=null;render();toast('הליגה נפתחה. הקוד: '+code)}).catch(err=>{UI.lerr=err.message;render()})}
+  else if(id==='createForm'){const v=$('#c-name').value;UI.lerr='';Backend.createLeague(v,$('#c-public')&&$('#c-public').checked).then(code=>{UI.open=null;UI.lcode=code;UI.ldata=null;render();toast('הליגה נפתחה. הקוד: '+code)}).catch(err=>{UI.lerr=err.message;render()})}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='pname'){const p=cur();const pl=P(p,e.target.dataset.pl);const v=e.target.value.trim().slice(0,14);if(v&&pl){pl.name=v;save(p);render()}}
@@ -780,6 +826,11 @@ document.addEventListener('keydown',e=>{
   else if(!L.answered&&L.q.type==='spell'&&e.key==='Backspace'){const q=L.q;for(let i=q.slots.length-1;i>=0;i--){if(q.slots[i]!=null){q.tiles[q.slots[i]].used=false;q.slots[i]=null;break}}render()}
   else if(L.answered&&e.key==='Enter'){e.preventDefault();L.i++;nextQuestion()}
 });
+/* hover to hear an English word */
+let sayTimer=null,lastSaid='',lastSaidT=0;
+function sayNow(t){if(!t)return;if(t===lastSaid&&Date.now()-lastSaidT<1200)return;lastSaid=t;lastSaidT=Date.now();speak(t)}
+document.addEventListener('mouseover',e=>{const el=e.target.closest&&e.target.closest('.say');if(!el||!UI.hoverSay||!canSpeak())return;clearTimeout(sayTimer);sayTimer=setTimeout(()=>sayNow(el.dataset.say),250)});
+document.addEventListener('mouseout',e=>{const el=e.target.closest&&e.target.closest('.say');if(el&&!el.contains(e.relatedTarget))clearTimeout(sayTimer)});
 window.addEventListener('resize',()=>{if(M)draw()});
 
 /* ============ ADS ============ */
@@ -790,6 +841,7 @@ function setupAds(){
 }
 
 /* ============ BOOT ============ */
+try{const pj=(new URLSearchParams(location.search).get('join')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(pj.length===6)UI.pendingJoin=pj}catch(e){}
 Backend.onMessage(msg=>{UI.note=msg;toast(msg)});
 render();
 Backend.init().then(r=>{

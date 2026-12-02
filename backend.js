@@ -175,12 +175,12 @@ const Backend = (() => {
   }
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const newCode = () => Array.from(crypto.getRandomValues(new Uint32Array(6)), n => CODE_CHARS[n % CODE_CHARS.length]).join('');
-  async function createLeague(name) {
+  async function createLeague(name, isPublic) {
     if (mode !== 'cloud') throw fail('local', 'ליגות בין מחשבים יעבדו אחרי חיבור האתר לשרת (Firebase).');
     const n = norm(name).slice(0, 30); if (n.length < 2) throw fail('input', 'כתבו שם לליגה.');
     let code = newCode();
     for (let i = 0; i < 5; i++) { const s = await fb.F.getDoc(fb.F.doc(fb.db, 'leagues', code)); if (!s.exists()) break; code = newCode() }
-    try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code), { name: n, owner: uid, ownerName: profile.name, created: Date.now() }) }
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code), { name: n, owner: uid, ownerName: profile.name, created: Date.now(), public: !!isPublic }) }
     catch (e) { throw fail('save', authMessage(e)) }
     await joinLeague(code);
     return code;
@@ -222,6 +222,20 @@ const Backend = (() => {
     const ms = await fb.F.getDocs(fb.F.collection(fb.db, 'leagues', code, 'members'));
     return { code, info: info.data(), members: ms.docs.map(d => d.data()) };
   }
+  async function listOpenLeagues() {
+    if (mode !== 'cloud') return [];
+    const F = fb.F;
+    const snap = await F.getDocs(F.query(F.collection(fb.db, 'leagues'), F.where('public', '==', true), F.limit(60)));
+    const list = snap.docs.map(d => ({ code: d.id, ...d.data() }));
+    await Promise.all(list.map(async l => {
+      try { const c = await F.getCountFromServer(F.collection(fb.db, 'leagues', l.code, 'members')); l.count = c.data().count } catch (e) { l.count = null }
+    }));
+    return list.sort((a, b) => (b.count || 0) - (a.count || 0) || (b.created || 0) - (a.created || 0));
+  }
+  async function setLeaguePublic(code, isPublic) {
+    if (mode !== 'cloud') return;
+    try { await fb.F.updateDoc(fb.F.doc(fb.db, 'leagues', code), { public: !!isPublic }) } catch (e) { throw fail('save', authMessage(e)) }
+  }
   async function removeMember(code, memberUid) {
     if (mode !== 'cloud') return;
     try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', memberUid)) } catch (e) { throw fail('save', authMessage(e)) }
@@ -230,7 +244,7 @@ const Backend = (() => {
   window.addEventListener('pagehide', () => { flushAll() });
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
-    createLeague, joinLeague, leaveLeague, getLeague, removeMember,
+    createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),
     get mode() { return mode }, get uid() { return uid }, get profile() { return profile }
