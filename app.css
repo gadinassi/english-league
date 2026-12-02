@@ -313,3 +313,9 @@ body.in-match #adFooter{display:none}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink-soft);width:100%;margin-top:4px}
 .check input{margin-top:3px}
 .openrow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+
+/* Shot screen striker */
+.goal .shooter{position:absolute;left:50%;top:150px;width:52px;height:80px;margin-left:-70px;z-index:1}
+.goal .shooter .leg{transform-origin:34px 56px;transition:transform .2s ease-out}
+.goal .shooter.kick .leg{transform:rotate(-55deg)}
+.goal .ballx{z-index:2}
