@@ -119,6 +119,7 @@ const Backend = (() => {
   }
   async function signOut() {
     await flushAll();
+    await goOffline();
     if (mode === 'cloud' && fb) { try { await fb.A.signOut(fb.auth) } catch (e) { } }
     uid = null; profile = null;
   }
@@ -164,7 +165,43 @@ const Backend = (() => {
     const ls = (p.lstats && p.lstats[code]) || { lp: 0, w: 0, d: 0, l: 0 };
     return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade,
       ratings: window.teamRatings ? window.teamRatings(p) : null, xp: p.earned || 0, correct: p.correct || 0,
-      streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now() };
+      streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now(),
+      lastSeen: Date.now(), act: presence.act };
+  }
+
+  /* ---------- presence: "who is online" ---------- */
+  // Each signed-in student stamps lastSeen + current activity on their row in every league they belong to,
+  // once a minute while the tab is visible. A row seen in the last 2.5 minutes counts as online.
+  const presence = { act: 'menu', timer: null, last: 0 };
+  async function ping(act, force) {
+    const changed = !!act && act !== presence.act;
+    if (act) presence.act = act;
+    if (mode !== 'cloud' || !profile || !uid) return;
+    const now = Date.now();
+    if (!force && !changed && now - presence.last < 20000) return;
+    presence.last = now;
+    for (const code of (profile.leagues || [])) {
+      fb.F.updateDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), { lastSeen: now, act: presence.act }).catch(() => { });
+    }
+  }
+  function startPresence() {
+    stopPresence();
+    ping('menu', true);
+    presence.timer = setInterval(() => { if (document.visibilityState === 'visible') ping(null, true) }, 60000);
+  }
+  function stopPresence() { clearInterval(presence.timer); presence.timer = null }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && presence.timer) ping(null, true) });
+  async function goOffline() {
+    stopPresence();
+    if (mode !== 'cloud' || !profile || !uid) return;
+    await Promise.all((profile.leagues || []).map(code =>
+      fb.F.updateDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), { lastSeen: 0, act: 'off' }).catch(() => { })));
+  }
+  // Live league table: calls back with the members every time any row changes.
+  function watchLeague(code, cb, onErr) {
+    if (mode !== 'cloud' || code === 'LOCAL') return () => { };
+    return fb.F.onSnapshot(fb.F.collection(fb.db, 'leagues', code, 'members'),
+      snap => cb(snap.docs.map(d => d.data())), e => { if (onErr) onErr(e) });
   }
   async function publishCards() {
     clearTimeout(timers.c); timers.c = null;
@@ -211,7 +248,9 @@ const Backend = (() => {
       const members = Object.values(acc).map(a => a.profile).filter(Boolean)
         .map(pr => (profile && keyOf(pr.name) === keyOf(profile.name)) ? profile : pr).map(pr => {
         const ls = (pr.lstats && pr.lstats.LOCAL) || { lp: 0, w: 0, d: 0, l: 0 };
+        const isMe = profile && keyOf(pr.name) === keyOf(profile.name);
         return { uid: pr.uid || ('local-' + keyOf(pr.name)), name: pr.name, team: pr.team, color: pr.color, kit: pr.kit, grade: pr.grade,
+          lastSeen: isMe ? Date.now() : 0, act: isMe ? presence.act : 'off',
           ratings: window.teamRatings ? window.teamRatings(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
       });
       return { code, info: { name: 'ליגת המחשב הזה', owner: null }, members };
@@ -245,6 +284,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
+    ping, startPresence, stopPresence, watchLeague,
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),
     get mode() { return mode }, get uid() { return uid }, get profile() { return profile }

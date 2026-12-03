@@ -174,7 +174,7 @@ function startLesson(mode){
   const p=cur();
   if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
   if(mode==='reading'&&!READING[bandOf(p.grade)].length){toast('אין עדיין קטעי קריאה לכיתה הזו');return}
-  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null};nextQuestion();
+  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null};Backend.ping('learn');nextQuestion();
 }
 function nextQuestion(){
   const L=LS.lesson,p=cur();
@@ -205,7 +205,7 @@ function finishLesson(){
   if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
   if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
   L.ticket=false;if(ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;L.ticket=true}
-  L.done=true;save(p);render();if(ok>=8)confetti();
+  L.done=true;save(p);render();Backend.ping('menu');if(ok>=8)confetti();
 }
 
 /* ============ RENDER ============ */
@@ -247,6 +247,7 @@ function renderLogin(){
   </main>`;
 }
 function renderHub(){
+  if(!(UI.tab==='league'&&UI.league==='friends'))detachWatch();
   const p=cur();
   const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy]];
   let body='';
@@ -489,9 +490,9 @@ function renderFriends(){
     else if(!D.info)table=`${chips}<div class="box"><p>הליגה ${esc(UI.lcode)} כבר לא קיימת.</p><button class="btn small" data-act="leave" data-c="${esc(UI.lcode)}">הסרה מהרשימה</button></div>`;
     else{
       const me=Backend.uid;
-      const rows=D.members.slice().sort((a,b)=>(b.lp-a.lp)||(b.xp-a.xp)).map((m,i)=>{const isMe=m.uid===me;const owner=D.info.owner&&D.info.owner===me&&!isMe;
+      const rows=D.members.slice().sort((a,b)=>(b.lp-a.lp)||(b.xp-a.xp)).map((m,i)=>{const isMe=m.uid===me;const owner=D.info.owner&&D.info.owner===me&&!isMe;const on=isOnline(m);
         return `<tr class="${isMe?'me':''}"><td class="num">${i+1}</td>
-          <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${esc(initial(m.name))}</span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div></div></div></td>
+          <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${esc(initial(m.name))}<i class="pdot ${on?'on':''}" title="${on?'מחובר עכשיו':'לא מחובר'}"></i></span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div><div class="pres ${on?'on':''}">${presenceText(m,on)}</div></div></div></td>
           <td class="num">${m.w||0}-${m.d||0}-${m.l||0}</td><td class="num"><b>${m.lp||0}</b></td><td class="num hide-sm">${fmt(m.xp)}</td>
           <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
           ${owner?`<button class="linkbtn" data-act="kick" data-u="${esc(m.uid)}" title="הסרה מהליגה">הסרה</button>`:''}</td></tr>`}).join('');
@@ -499,6 +500,7 @@ function renderFriends(){
         <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)} ${UI.lcode!=='LOCAL'?`<span class="status">${D.info.public?'פתוחה':'עם קוד'}</span>`:''}</h2>
           ${UI.lcode!=='LOCAL'?`<span class="codechip">קוד: <b class="num" dir="ltr">${esc(UI.lcode)}</b><button class="btn small ghost" data-act="copyCode" data-c="${esc(UI.lcode)}">העתקה</button></span>`:''}</div>
         ${UI.lcode!=='LOCAL'?shareBar(UI.lcode,D.info.name):''}
+        ${onlineBar(D.members)}
         <div class="tscroll"><table class="ltable"><thead><tr><th>#</th><th>קבוצה</th><th>נ-ת-ה</th><th>נק׳ ליגה</th><th class="hide-sm">נק׳ לימוד</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
         <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px">
           <button class="btn small ghost" data-act="lrefresh">רענון</button>
@@ -540,9 +542,35 @@ async function handlePendingJoin(){
 }
 async function loadLeague(code){
   UI.lloading=true;UI.lerr='';
-  try{UI.ldata=await Backend.getLeague(code)}catch(e){UI.ldata=null;UI.lerr=e.message||'הטעינה נכשלה'}
+  try{UI.ldata=await Backend.getLeague(code);if(UI.ldata&&UI.ldata.info)attachWatch(code)}catch(e){UI.ldata=null;UI.lerr=e.message||'הטעינה נכשלה'}
   UI.lloading=false;if(UI.view==='hub'&&UI.tab==='league'&&!M)render();
 }
+
+/* ============ WHO IS ONLINE ============ */
+const ONLINE_MS=150000;
+const ACT_HE={learn:'לומד עכשיו',match:'משחק עכשיו',menu:'באתר'};
+const isOnline=m=>!!m&&(m.uid===Backend.uid||(m.act!=='off'&&m.lastSeen>0&&Date.now()-m.lastSeen<ONLINE_MS));
+function ago(ts){const mins=Math.max(1,Math.round((Date.now()-ts)/60000));if(mins<60)return 'לפני '+mins+' דק׳';const h=Math.round(mins/60);if(h<24)return 'לפני '+h+' שע׳';return 'לפני '+Math.round(h/24)+' ימים'}
+function presenceText(m,on){
+  if(on){const a=m.uid===Backend.uid?(M?'match':LS.lesson&&!LS.lesson.done?'learn':'menu'):m.act;return 'מחובר'+(a&&a!=='menu'&&ACT_HE[a]?' · '+ACT_HE[a]:'')}
+  return m.lastSeen>0?'נראה '+ago(m.lastSeen):'';
+}
+function onlineBar(members){
+  const on=members.filter(isOnline);
+  return `<div class="onlinebar"><i class="pdot on inline"></i><b>מחוברים עכשיו: <span class="num">${on.length}</span></b>${on.map(m=>`<span class="chip">${esc(m.name)}${m.uid===Backend.uid?' (אתם)':m.act==='match'?' · במשחק':m.act==='learn'?' · לומד':''}</span>`).join('')}</div>`;
+}
+let LW={code:null,off:null};
+function attachWatch(code){
+  if(LW.code===code)return;detachWatch();LW.code=code;
+  LW.off=Backend.watchLeague(code,members=>{if(UI.ldata&&UI.ldata.code===code){UI.ldata.members=members;softRender()}},()=>{});
+}
+function detachWatch(){if(LW.off)LW.off();LW={code:null,off:null}}
+function softRender(){
+  if(UI.view!=='hub'||UI.tab!=='league'||UI.league!=='friends'||M||UI.modal)return;
+  const a=document.activeElement;if(a&&a.tagName==='INPUT')return;
+  render();
+}
+setInterval(()=>{if(LW.code||(UI.ldata&&UI.ldata.code==='LOCAL'))softRender()},30000);
 
 /* ============ MODALS ============ */
 function renderModal(){
@@ -588,7 +616,7 @@ function startMatch(opp){
     ...look(side?opp.name+k:p.players[k].name+p.name+k)}));
   M={opp,me,energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
      mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit};
-  renderMatch();M.raf=requestAnimationFrame(loop);
+  renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
 }
 function shotP(side){
   const p=cur(),o=M.opp.r;
@@ -802,7 +830,7 @@ function endMatch(early){
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">חזרה לליגה</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
   if(res==='win')confetti();
 }
-function closeMatch(tab){if(M)cancelAnimationFrame(M.raf);M=null;renderMatch();UI.tab=tab;render()}
+function closeMatch(tab){if(M)cancelAnimationFrame(M.raf);M=null;renderMatch();UI.tab=tab;render();Backend.ping('menu')}
 
 /* ============ AUTH ACTIONS ============ */
 async function doLogin(){
@@ -826,9 +854,10 @@ function enterHub(){
   UI.diff=bandOf(p.grade)===0?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
+  Backend.startPresence();
   if(UI.pendingJoin)handlePendingJoin();
 }
-async function doLogout(){LS.lesson=null;await Backend.signOut();UI.view='login';render()}
+async function doLogout(){LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}
 
 /* ============ EVENTS ============ */
 document.addEventListener('click',e=>{
@@ -849,7 +878,7 @@ document.addEventListener('click',e=>{
     case 'diff':UI.diff=+el.dataset.d;render();break;
     case 'start':startLesson(el.dataset.mode);break;
     case 'again':{const m=LS.lesson.mode;LS.lesson=null;startLesson(m);break}
-    case 'quitLesson':LS.lesson=null;render();break;
+    case 'quitLesson':LS.lesson=null;render();Backend.ping('menu');break;
     case 'speak':speak(el.dataset.t);break;
     case 'opt':{const L=LS.lesson;if(!L||L.answered)break;const i=+el.dataset.i;answer(i===L.q.answer,i);break}
     case 'tile':{const q=LS.lesson.q;const t=q.tiles[+el.dataset.i];if(t.used||q.slots.filter(s=>s!=null).length>=q.answer.length)break;
