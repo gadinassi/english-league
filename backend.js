@@ -55,6 +55,10 @@ const Backend = (() => {
       fb = { auth: auth.getAuth(a), A: auth, db: fs.getFirestore(a), F: fs };
       await auth.setPersistence(fb.auth, auth.browserSessionPersistence);
       mode = 'cloud';
+      // Questions the admin uploaded from Excel. Public, read once per visit, merged in the background.
+      fs.getDoc(fs.doc(fb.db, 'content', 'custom')).then(s => {
+        if (s.exists() && window.CustomContent) { const rep = CustomContent.apply((s.data() || {}).data || {}); console.info('custom content', rep.added) }
+      }).catch(e => console.warn('custom content not loaded', e && e.code));
       const user = await new Promise(res => { const off = auth.onAuthStateChanged(fb.auth, u => { off(); res(u) }) });
       if (user) {
         uid = user.uid;

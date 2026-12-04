@@ -46,6 +46,18 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
+    // Questions and exercises the site owner uploads from Excel (admin.html).
+    // Everyone may read them; only the owner's verified Google account may write.
+    match /content/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.email == 'gnassi@gmail.com'
+                   && request.auth.token.email_verified == true
+                   && doc == 'custom'
+                   && (request.method == 'delete'
+                       || request.resource.data.keys().hasOnly(['data', 'counts', 'updated', 'by']));
+    }
+
     // Site counter: one tiny document per student holding only the last-seen time (no name, nothing else).
     // Anyone may count them, so the home page can show "N students, M online now".
     match /presence/{uid} {
