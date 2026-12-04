@@ -1,7 +1,8 @@
 "use strict";
 /* ============ GAME CONFIG ============ */
 const DIFF={1:{name:'קל',pts:10},2:{name:'בינוני',pts:20},3:{name:'קשה',pts:30}};
-const TYPE_INFO={en2he:{name:'תרגום לעברית',bonus:0},he2en:{name:'תרגום לאנגלית',bonus:0},listen:{name:'האזנה',bonus:5},spell:{name:'איות',bonus:5},grammar:{name:'דקדוק',bonus:0},reading:{name:'הבנת הנקרא',bonus:10}};
+const TYPE_INFO={en2he:{name:'תרגום לעברית',bonus:0},he2en:{name:'תרגום לאנגלית',bonus:0},listen:{name:'האזנה',bonus:5},spell:{name:'איות',bonus:5},grammar:{name:'דקדוק',bonus:0},reading:{name:'הבנת הנקרא',bonus:10},
+ type:{name:'הקלדה',bonus:10},missing:{name:'אות חסרה',bonus:0},tf:{name:'נכון או לא?',bonus:0},build:{name:'בניית משפט',bonus:5},opp:{name:'הפכים',bonus:5},odd:{name:'מה לא שייך?',bonus:5}};
 const ROUND=10, DAILY_GOAL=20, MAX_TICKETS=5;
 const COLORS=['#d4413f','#2c5bd6','#1c9a52','#e07b16','#7b3fc4','#0e8f8f','#c2338a','#3a3f4a'];
 const HE_NAMES=['איתי','נועם','עומר','ליאור','יואב','אורי','תמר','מאיה','שירה','רוני','אדם','יונתן','דניאל','נוי','גיל','אלון','הילה','עדי','רז','בן'];
@@ -119,7 +120,7 @@ const oppStr=(p,i)=>Math.min(95,OPP[i].str+(p.season-1)*8);
 
 /* ============ UI STATE ============ */
 const UI={open:null,openLoading:false,hoverSay:(()=>{try{return localStorage.getItem('el-hover-say')!=='0'}catch(e){return true}})(),pendingJoin:null,view:'boot',tab:'learn',diff:1,selPlayer:'f1',modal:null,league:'ai',lcode:null,ldata:null,lloading:false,lerr:'',busy:false,authErr:'',note:''};
-const LS={lesson:null};
+const LS={lesson:null,flash:null};
 
 /* ============ QUESTION ENGINE ============ */
 function vocabPool(p,d){const b=bandOf(p.grade);let pool=VOCAB[b].filter(w=>w.d===d);if(pool.length<4)pool=VOCAB[b];return pool}
@@ -131,6 +132,17 @@ function makeVocabQ(p,type,d,w){
     if(w.en.includes(' ')||w.en.length>11){type='en2he'}
     else{const letters=w.en.split('');let extra=[];if(d===3){extra=shuffle('abcdefghilmnoprstu'.split('')).slice(0,2)}
       return{type,d:w.d,key,w,answer:w.en,tiles:shuffle(letters.concat(extra)).map((ch,i)=>({ch,i,used:false})),slots:[]}}
+  }
+  if((type==='missing'||type==='type')&&(w.en.includes(' ')||w.en.length<3))type='he2en';
+  if(type==='missing'){
+    const idx=shuffle(w.en.split('').map((c,i)=>i).filter(i=>/[a-z]/i.test(w.en[i])))[0];const ch=w.en[idx].toLowerCase();
+    const opts=shuffle([ch].concat(shuffle('abcdefghijklmnoprstuwy'.split('').filter(c=>c!==ch)).slice(0,3)));
+    return{type,d:w.d,key,w,idx,options:opts,answer:opts.indexOf(ch),optLang:'en',hideSay:true};
+  }
+  if(type==='type')return{type,d:w.d,key,w,answer:w.en,typed:''};
+  if(type==='tf'){
+    const ok=Math.random()<.5;const shown=ok?w.he:(distractors(p,w,'he',1)[0]||w.he);
+    return{type,d:w.d,key,w,shown,options:['נכון','לא נכון'],answer:shown===w.he?0:1,optLang:'he'};
   }
   if(type==='listen'&&!canSpeak())type='he2en';
   if(type==='en2he'){const opts=shuffle([w.he].concat(distractors(p,w,'he',3)));return{type,d:w.d,key,w,options:opts,answer:opts.indexOf(w.he),optLang:'he'}}
@@ -149,9 +161,34 @@ function makeReadingQ(p,d,pi,qi){
   const r=list[pi],q=r.q[qi];const order=shuffle(q.o.map((o,i)=>i));
   return{type:'reading',d:q.d,key:'r:'+b+':'+pi+':'+qi,r,q,options:order.map(i=>q.o[i]),answer:order.indexOf(q.a),optLang:/[֐-׿]/.test(q.o[0])?'he':'en'};
 }
+function makeBuildQ(p,d,idx){
+  const b=bandOf(p.grade);const list=SENTENCES[b];
+  if(idx==null){let cand=list.map((s,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((s,i)=>i);idx=pick(cand)}
+  const s=list[idx];const words=s.en.split(' ');let pool=words.slice();
+  if(s.d>=3||d===3){const extra=['is','are','the','a','did','was','do','to'].filter(x=>!words.map(y=>y.toLowerCase()).includes(x));pool.push(pick(extra))}
+  return{type:'build',d:s.d,key:'s:'+b+':'+idx,s,words,answer:words.join(' '),tiles:shuffle(pool).map((w,i)=>({w,i,used:false})),slots:[]};
+}
+function makeOppQ(p,d,idx){
+  const b=bandOf(p.grade);const list=OPPOSITES[b];
+  if(idx==null){let cand=list.map((o,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((o,i)=>i);idx=pick(cand)}
+  const it=list[idx];const flip=Math.random()<.5;const word=flip?it.o:it.a,right=flip?it.a:it.o;
+  const wrong=shuffle(list.filter((x,i)=>i!==idx).map(x=>pick([x.a,x.o]))).slice(0,3);
+  const opts=shuffle([right].concat(wrong));
+  return{type:'opp',d:it.d,key:'o:'+b+':'+idx,it,word,right,options:opts,answer:opts.indexOf(right),optLang:'en'};
+}
+function makeOddQ(p,d,ci){
+  const b=bandOf(p.grade);const cats=CATEGORIES[b];if(ci==null)ci=rnd(cats.length);
+  const cat=cats[ci];const other=pick(cats.filter((c,i)=>i!==ci));
+  const three=shuffle(cat.w).slice(0,3),odd=pick(other.w);const opts=shuffle(three.concat(odd));
+  return{type:'odd',d:d||2,key:'c:'+b+':'+ci,cat,other,odd,options:opts,answer:opts.indexOf(odd),optLang:'en'};
+}
 function fromKey(p,key){
   const parts=key.split(':');
-  if(parts[0]==='v'){const w=VOCAB.flat().find(x=>x.en===parts[1]);if(!w)return null;return makeVocabQ(p,pick(['en2he','he2en','spell']),w.d,w)}
+  if(parts[0]==='v'){const w=VOCAB.flat().find(x=>x.en===parts[1]);if(!w)return null;return makeVocabQ(p,pick(['en2he','he2en','spell','type','missing']),w.d,w)}
+  if(['s','o','c'].includes(parts[0])&&+parts[1]!==bandOf(p.grade))return null;
+  if(parts[0]==='s')return SENTENCES[+parts[1]][+parts[2]]?makeBuildQ(p,null,+parts[2]):null;
+  if(parts[0]==='o')return OPPOSITES[+parts[1]][+parts[2]]?makeOppQ(p,null,+parts[2]):null;
+  if(parts[0]==='c')return CATEGORIES[+parts[1]][+parts[2]]?makeOddQ(p,null,+parts[2]):null;
   if(parts[0]==='g'){if(+parts[1]!==bandOf(p.grade))return null;return makeGrammarQ(p,null,+parts[2])}
   if(parts[0]==='r'){if(+parts[1]!==bandOf(p.grade))return null;return makeReadingQ(p,null,+parts[2],+parts[3])}
   return null;
@@ -161,8 +198,12 @@ function buildQuestion(p,mode,d){
   if(mode==='review'){const k=pick(wrongKeys);const q=k&&fromKey(p,k);if(q)return q;mode='mixed'}
   if(mode==='mixed'&&wrongKeys.length&&Math.random()<.2){const q=fromKey(p,pick(wrongKeys));if(q)return q}
   let type=mode;
-  if(mode==='mixed'){const types=['en2he','he2en','spell','grammar','grammar'];if(canSpeak())types.push('listen');if(READING[bandOf(p.grade)].length)types.push('reading','reading');type=pick(types)}
+  if(mode==='mixed'){const types=['en2he','he2en','spell','grammar','grammar','type','missing','tf','build','build','opp','odd'];if(canSpeak())types.push('listen');if(READING[bandOf(p.grade)].length)types.push('reading','reading');type=pick(types)}
   if(mode==='vocab')type=pick(['en2he','he2en']);
+  if(mode==='words')type=pick(['en2he','he2en','missing','tf','opp','odd']);
+  if(type==='build')return makeBuildQ(p,d);
+  if(type==='opp')return makeOppQ(p,d);
+  if(type==='odd')return makeOddQ(p,d);
   if(type==='grammar')return makeGrammarQ(p,d);
   if(type==='reading')return makeReadingQ(p,d);
   return makeVocabQ(p,type,d);
@@ -183,6 +224,7 @@ function nextQuestion(){
   L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;
   render();
   if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
+  if(q.type==='type')setTimeout(()=>{const i=$('#typeIn');if(i)i.focus()},60);
 }
 function answer(correct,chosen){
   const L=LS.lesson,p=cur(),q=L.q;if(L.answered)return;
@@ -196,7 +238,8 @@ function answer(correct,chosen){
   L.results.push(correct);
   if(p.todayCount>=DAILY_GOAL&&p.goalDay!==dayStr()){p.goalDay=dayStr();addCoins(p,100);L.goalBonus=100;setTimeout(()=>toast('יעד יומי הושלם! ‎+100 נקודות'),300)}
   save(p);render();
-  if(correct&&(q.type==='en2he'||q.type==='spell'))setTimeout(()=>speak(q.w.en),150);
+  if(correct&&['en2he','spell','type','missing'].includes(q.type))setTimeout(()=>speak(q.w.en),150);
+  if(correct&&q.type==='build')setTimeout(()=>speak(q.s.en),150);
 }
 function finishLesson(){
   const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;
@@ -251,7 +294,7 @@ function renderHub(){
   const p=cur();
   const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy]];
   let body='';
-  if(UI.tab==='learn')body=LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
+  if(UI.tab==='learn')body=LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
   else if(UI.tab==='team')body=renderTeam();
   else if(UI.tab==='shop')body=renderShop();
   else body=renderLeague();
@@ -276,23 +319,33 @@ function renderLearnHome(){
   const p=cur();const b=bandOf(p.grade);const wrongN=Object.keys(p.wrong||{}).length;
   const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
   const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
-  const modes=[
-    ['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],
+  const groups=[
+   ['',[['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature']]],
+   ['מילים',[
     ['vocab','אוצר מילים','מאנגלית לעברית ובחזרה',''],
+    ['flash','כרטיסיות','לומדים מילים חדשות, בלי לחץ','לימוד'],
     ['listen','האזנה','שומעים מילה ובוחרים','‎+5',canSpeak()?'':'off'],
     ['spell','איות','מרכיבים את המילה מאותיות','‎+5'],
+    ['type','הקלדה','כותבים את המילה באנגלית','‎+10'],
+    ['missing','אות חסרה','משלימים את האות שחסרה',''],
+    ['tf','נכון או לא?','האם התרגום נכון? מהר!',''],
+    ['opp','הפכים','מוצאים את המילה ההפוכה','‎+5'],
+    ['odd','מה לא שייך?','איזו מילה לא מתאימה לקבוצה','‎+5']]],
+   ['משפטים וקריאה',[
+    ['build','בניית משפט','מסדרים מילים למשפט באנגלית','‎+5'],
     ['grammar','דקדוק','משלימים את המשפט',''],
     ['reading','הבנת הנקרא','קוראים קטע ועונים','‎+10',READING[b].length?'':'off'],
-    ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']];
+    ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']]]];
+  const modeBtn=m=>`
+        <button class="mode ${m[4]==='feature'?'feature':''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
+          ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`;
   return `
   <div class="learn-grid">
     <div>
       <div class="section-title"><h2>מה לומדים היום?</h2><span class="muted">${BAND_NAMES[b]} · ${ROUND} שאלות בסבב</span></div>
       <div class="muted" style="font-size:14px">רמת קושי</div>
       <div class="diff">${[1,2,3].map(d=>`<button class="chip" aria-pressed="${UI.diff===d}" data-act="diff" data-d="${d}">${DIFF[d].name}<span class="num">${DIFF[d].pts} נק׳</span></button>`).join('')}</div>
-      <div class="modes">${modes.map(m=>`
-        <button class="mode ${m[4]==='feature'?'feature':''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
-          ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`).join('')}</div>
+      ${groups.map(g=>`${g[0]?`<h3 class="modegroup">${g[0]}</h3>`:''}<div class="modes">${g[1].map(modeBtn).join('')}</div>`).join('')}
     </div>
     <aside class="side">
       <div class="box"><h3>הקראה</h3><button class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
@@ -315,7 +368,7 @@ function renderLearnHome(){
 function optButtons(q,L){
   return `<div class="opts">${q.options.map((o,i)=>{
     let cls='';if(L.answered){if(i===q.answer)cls='right';else if(i===L.chosen)cls='wrong'}
-    return `<button class="opt ${cls}" data-act="opt" data-i="${i}" ${L.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,q.type==='listen'&&!L.answered)}</button>`}).join('')}</div>`;
+    return `<button class="opt ${cls}" data-act="opt" data-i="${i}" ${L.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,(q.type==='listen'&&!L.answered)||q.hideSay)}</button>`}).join('')}</div>`;
 }
 function renderLesson(){
   const L=LS.lesson,q=L.q;
@@ -327,6 +380,26 @@ function renderLesson(){
   else if(q.type==='listen'){prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px">${sp(q.w.en,true)}<span class="muted">לחצו כדי לשמוע שוב</span></div>`;inputs=optButtons(q,L)}
   else if(q.type==='grammar'){const parts=q.g.s.split('___');prompt=`<span class="qsent en">${sayWords(parts[0])}<span class="blank"></span>${sayWords(parts[1]||'')}</span>`;inputs=optButtons(q,L)}
   else if(q.type==='reading'){prompt=`<div style="width:100%"><div class="passage en"><h4>${sayWords(q.r.t)}</h4>${sayWords(q.r.p)}</div><div class="qsent en" style="text-align:left;font-size:20px;font-weight:700">${sayWords(q.q.q)}</div></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='missing'){const wd=q.w.en.split('').map((c,i)=>i===q.idx?(L.answered?`<u>${esc(c)}</u>`:'<span class="gap">_</span>'):esc(c)).join('');
+    prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><span class="qword en" dir="ltr">${wd}</span><span class="muted">${esc(q.w.he)}</span></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='tf'){prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:8px"><span class="qword en">${say(q.w.en)}</span><span class="muted">פירושו</span><span class="qword" style="font-size:clamp(24px,5vw,36px)">${esc(q.shown)}</span><span class="muted">נכון או לא?</span></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='opp'){prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><span class="muted">מה ההפך של</span><span class="qword en">${say(q.word)}</span></div>`;inputs=optButtons(q,L)}
+  else if(q.type==='odd'){prompt=`<div class="muted" style="font-size:18px">איזו מילה לא שייכת לשאר?</div>`;inputs=optButtons(q,L)}
+  else if(q.type==='type'){
+    const res=L.answered?(L.results[L.results.length-1]?'right':'wrong'):'';
+    prompt=`<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><span class="qword">${esc(q.w.he)}</span>${canSpeak()&&q.d<3?sp(q.w.en):''}<span class="muted num" dir="ltr">${q.w.en.length} letters</span></div>`;
+    inputs=`<form id="typeForm" class="typeform" novalidate><input id="typeIn" class="typein ${res}" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="30" value="${esc(L.answered?q.typed:'')}" placeholder="type in English" ${L.answered?'disabled':''}>
+      ${L.answered?'':`<button class="btn primary" type="submit">בדיקה</button>`}</form>
+      ${L.answered||q.hint?'':`<div style="text-align:center;margin-top:8px"><button class="btn small ghost" type="button" data-act="typeHint">רמז: האות הראשונה</button></div>`}
+      ${q.hint&&!L.answered?`<div class="muted" style="text-align:center;margin-top:8px">מתחילה ב-<b class="en" dir="ltr">${esc(q.w.en[0])}</b></div>`:''}`;
+  }
+  else if(q.type==='build'){
+    const res=L.answered?(L.chosen?'right':'wrong'):'';
+    prompt=`<span class="qsent" style="font-weight:700">${esc(q.s.he)}</span>`;
+    inputs=`<div class="wline ${res}">${q.slots.length?q.slots.map((t,k)=>`<button class="wtile placed" data-act="bunslot" data-k="${k}" ${L.answered?'disabled':''}>${esc(q.tiles[t].w)}</button>`).join(''):'<span class="muted">לחצו על המילים לפי הסדר</span>'}</div>
+      <div class="wtiles">${q.tiles.map((t,i)=>`<button class="wtile" data-act="btile" data-i="${i}" ${t.used||L.answered?'disabled':''}>${esc(t.w)}</button>`).join('')}</div>
+      ${!L.answered?`<div style="text-align:center;margin-top:12px"><button class="btn small ghost" data-act="bclear">ניקוי</button></div>`:''}`;
+  }
   else if(q.type==='spell'){
     prompt=`<span class="qword">${esc(q.w.he)}</span>${canSpeak()?sp(q.w.en):''}`;
     const res=L.answered?(L.chosen?'right':'wrong'):'';
@@ -338,7 +411,10 @@ function renderLesson(){
   if(L.answered){
     const ok=L.results[L.results.length-1];
     let ans='';
-    if(['spell','en2he','he2en','listen'].includes(q.type))ans=`<span class="en"><b>${say(q.w.en)}</b></span> = ${esc(q.w.he)}`;
+    if(['spell','en2he','he2en','listen','type','missing','tf'].includes(q.type))ans=`<span class="en"><b>${say(q.w.en)}</b></span> = ${esc(q.w.he)}${q.type==='type'&&!ok&&q.typed?` <span class="muted">(כתבתם: <span class="en">${esc(q.typed)}</span>)</span>`:''}`;
+    else if(q.type==='build')ans=`<span class="en"><b>${sayWords(q.s.en)}</b></span><br>${esc(q.s.he)}`;
+    else if(q.type==='opp')ans=`<span class="en"><b>${say(q.it.a)}</b> &harr; <b>${say(q.it.o)}</b></span>`;
+    else if(q.type==='odd')ans=`<span class="en"><b>${say(q.odd)}</b></span> שייכת ל${esc(q.other.he)}. השאר הן ${esc(q.cat.he)}.`;
     else if(q.type==='grammar')ans=`<span class="en">${sayWords(q.g.s.replace('___',q.g.o[q.g.a]))}</span><br>${esc(q.g.h)}`;
     else ans=`התשובה: <span class="${q.optLang==='en'?'en':''}">${esc(q.q.o[q.q.a])}</span>`;
     fb=`<div class="feedback ${ok?'ok':'no'}"><div><b>${ok?pick(['מצוין!','כל הכבוד!','גול!','בדיוק!']):'לא נורא, ממשיכים'}</b><p>${ans}</p></div>
@@ -353,6 +429,34 @@ function renderLesson(){
       ${L.answered&&L.gain?`<div class="float">+${L.gain}</div>`:''}
     </div>
     <p class="muted" style="text-align:center;font-size:13px;margin-top:10px">אפשר לענות גם במקשים 1 עד 4, ולהמשיך ב-Enter.</p>
+  </div>`;
+}
+function startFlash(){
+  const p=cur();const b=bandOf(p.grade);let list=VOCAB[b].filter(w=>w.d===UI.diff);if(list.length<5)list=VOCAB[b];
+  LS.flash={list:shuffle(list),i:0,flip:false,known:0,learn:0};Backend.ping('learn');render();
+  setTimeout(()=>{if(LS.flash)speak(LS.flash.list[0].en)},300);
+}
+function flashMove(dir){const F=LS.flash;F.i=clamp(F.i+dir,0,F.list.length);F.flip=false;render();if(F.i<F.list.length)speak(F.list[F.i].en)}
+function renderFlash(){
+  const F=LS.flash;const n=F.list.length;
+  if(F.i>=n)return `<div class="summary"><h2 style="font-size:28px">סיימתם את כל ${n} הכרטיסיות!</h2>
+    <p class="muted">ידעתם ${F.known} · ${F.learn} מילים נוספו לחזרה על טעויות</p>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn green" data-act="flashAgain">עוד סבב כרטיסיות</button><button class="btn primary" data-act="start" data-mode="words">לתרגל את המילים</button><button class="btn ghost" data-act="flashQuit">חזרה</button></div></div>`;
+  const w=F.list[F.i];
+  return `<div class="lesson">
+    <div class="lhead"><button class="btn small ghost" data-act="flashQuit">יציאה</button><div class="muted num">${F.i+1}/${n}</div><span class="combo off">כרטיסיות</span></div>
+    <button class="flashcard ${F.flip?'flip':''}" data-act="flashFlip" aria-label="הפיכת הכרטיס">
+      <span class="fc-front"><span class="qword en">${esc(w.en)}</span><span class="muted">לחצו כדי לראות את הפירוש</span></span>
+      <span class="fc-back"><span class="qword">${esc(w.he)}</span><span class="en muted">${esc(w.en)}</span></span></button>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+      ${canSpeak()?`<button class="btn ghost" data-act="speak" data-t="${esc(w.en)}">${I.speaker}השמעה</button>`:''}
+      <button class="btn green" data-act="flashKnow">ידעתי ✓</button>
+      <button class="btn primary" data-act="flashLearn">עוד לא, לחזרה</button>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
+      <button class="btn small ghost" data-act="flashPrev" ${F.i?'':'disabled'}>&rarr; הקודם</button>
+      <button class="btn small ghost" data-act="flashNext">דילוג &larr;</button></div>
+    <p class="muted" style="text-align:center;font-size:13px;margin-top:10px">רווח הופך את הכרטיס, חיצים מעבירים. מילים ש"עוד לא" יופיעו ב"חזרה על טעויות".</p>
   </div>`;
 }
 function renderSummary(){
@@ -876,7 +980,19 @@ document.addEventListener('click',e=>{
     case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
     case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';render();break;
     case 'diff':UI.diff=+el.dataset.d;render();break;
-    case 'start':startLesson(el.dataset.mode);break;
+    case 'start':if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
+    case 'flashFlip':LS.flash.flip=!LS.flash.flip;render();break;
+    case 'flashNext':flashMove(1);break;
+    case 'flashPrev':flashMove(-1);break;
+    case 'flashKnow':{const F=LS.flash;F.known++;const k='v:'+F.list[F.i].en;if(p.wrong[k]){delete p.wrong[k];save(p)}flashMove(1);break}
+    case 'flashLearn':{const F=LS.flash;F.learn++;const k='v:'+F.list[F.i].en;p.wrong[k]=Math.max(1,p.wrong[k]||0);save(p);flashMove(1);break}
+    case 'flashAgain':startFlash();break;
+    case 'flashQuit':LS.flash=null;render();Backend.ping('menu');break;
+    case 'typeHint':LS.lesson.q.hint=true;render();setTimeout(()=>{const i=$('#typeIn');if(i)i.focus()},30);break;
+    case 'btile':{const q=LS.lesson.q;const t=q.tiles[+el.dataset.i];if(t.used||q.slots.length>=q.words.length)break;q.slots.push(t.i);t.used=true;
+      if(q.slots.length===q.words.length){const s=q.slots.map(i=>q.tiles[i].w).join(' ');answer(s===q.answer,s===q.answer)}else render();break}
+    case 'bunslot':{const q=LS.lesson.q;const k=+el.dataset.k;const t=q.slots[k];if(t==null)break;q.tiles[t].used=false;q.slots.splice(k,1);render();break}
+    case 'bclear':{const q=LS.lesson.q;q.tiles.forEach(t=>t.used=false);q.slots=[];render();break}
     case 'again':{const m=LS.lesson.mode;LS.lesson=null;startLesson(m);break}
     case 'quitLesson':LS.lesson=null;render();Backend.ping('menu');break;
     case 'speak':speak(el.dataset.t);break;
@@ -922,6 +1038,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const id=e.target.id;
+  if(id==='typeForm'){const L=LS.lesson;if(!L||L.answered)return;const norm=s=>String(s).toLowerCase().replace(/[’`]/g,"'").replace(/\s+/g,' ').trim();
+    const v=$('#typeIn').value;if(!norm(v))return;L.q.typed=v.trim();answer(norm(v)===norm(L.q.answer),v);return}
   if(id==='loginForm'){if(!UI.busy)doLogin()}
   else if(id==='sform'){if(!UI.busy)doSignup()}
   else if(id==='joinForm'){const v=$('#j-code').value;UI.lerr='';Backend.joinLeague(v).then(code=>{UI.lcode=code;UI.ldata=null;render();toast('הצטרפתם לליגה '+code)}).catch(err=>{UI.lerr=err.message;render()})}
@@ -934,7 +1052,11 @@ document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
   if(M&&M.chance){const C=M.chance;if(C.phase==='q'&&!C.answered&&/^[1-4]$/.test(e.key)){const b=document.querySelector(`[data-act="copt"][data-i="${+e.key-1}"]`);if(b)b.click()}return}
   if(UI.modal&&e.key==='Escape'){UI.modal=null;renderModal();return}
+  if(LS.flash&&UI.tab==='learn'&&UI.view==='hub'&&LS.flash.i<LS.flash.list.length){
+    if(e.key===' '){e.preventDefault();LS.flash.flip=!LS.flash.flip;render()}
+    else if(e.key==='ArrowLeft')flashMove(1);else if(e.key==='ArrowRight')flashMove(-1);return}
   const L=LS.lesson;if(!L||L.done||UI.tab!=='learn'||UI.view!=='hub')return;
+  if(!L.answered&&L.q.type==='build'&&e.key==='Backspace'){if(L.q.slots.length){const t=L.q.slots.pop();L.q.tiles[t].used=false;render()}return}
   if(!L.answered&&L.q.options&&/^[1-4]$/.test(e.key)){const i=+e.key-1;if(i<L.q.options.length)answer(i===L.q.answer,i)}
   else if(!L.answered&&L.q.type==='spell'&&/^[a-z]$/i.test(e.key)){const t=L.q.tiles.find(t=>!t.used&&t.ch===e.key.toLowerCase());if(t){const b=document.querySelector(`[data-act="tile"][data-i="${L.q.tiles.indexOf(t)}"]`);if(b)b.click()}}
   else if(!L.answered&&L.q.type==='spell'&&e.key==='Backspace'){const q=L.q;for(let i=q.slots.length-1;i>=0;i--){if(q.slots[i]!=null){q.tiles[q.slots[i]].used=false;q.slots[i]=null;break}}render()}
