@@ -258,6 +258,18 @@ function render(){
   if(UI.view==='hub'&&cur())app.innerHTML=renderHub();else{UI.view='login';app.innerHTML=renderLogin()}
   renderModal();
 }
+/* ---------- site counter ---------- */
+UI.stats=null;
+function statsInner(){const s=UI.stats;if(!s)return '';
+  return `<span class="st"><b class="num">${fmt(s.total)}</b> משתמשים</span><span class="st on"><i class="pdot on inline"></i><b class="num">${fmt(s.online)}</b> מחוברים עכשיו</span>`}
+function statsChip(where){return `<div class="sitestats ${where}" ${UI.stats?'':'hidden'}>${statsInner()}</div>`}
+async function refreshStats(){
+  if(document.visibilityState!=='visible')return;
+  try{const s=await Backend.siteStats(ONLINE_MS);if(!s)return;UI.stats=s}catch(e){return}
+  document.querySelectorAll('.sitestats').forEach(el=>{el.innerHTML=statsInner();el.hidden=false});
+}
+setInterval(refreshStats,60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshStats()});
 function modeNote(){
   const cloud=Backend.mode==='cloud';
   return `<div class="note"><span class="dot ${cloud?'':'warn'}"></span>${esc(UI.note||(cloud?'מחובר לשרת: אפשר להיכנס מכל מחשב ולשחק בליגה עם חברים.':'מצב מקומי: המשתמשים והליגה שמורים במחשב הזה בלבד.'))}</div>`;
@@ -266,7 +278,7 @@ function renderLogin(){
   const recent=Backend.recent();
   return `
   <header class="grass hero"><div class="wrap">
-    <div><h1>ליגת האנגלית</h1><p>לומדים אנגלית לכיתות ד׳ עד ט׳, צוברים נקודות, ובונים קבוצת כדורגל שמשחקת בליגה מול החברים.</p></div>
+    <div><h1>ליגת האנגלית</h1><p>לומדים אנגלית לכיתות ד׳ עד ט׳, צוברים נקודות, ובונים קבוצת כדורגל שמשחקת בליגה מול החברים.</p>${statsChip('hero')}</div>
     <div class="chalk-circle" aria-hidden="true"><span></span></div>
   </div></header>
   <main class="wrap">
@@ -312,7 +324,7 @@ function renderHub(){
   <main class="wrap" style="padding-top:0">
     <nav class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${UI.tab===t[0]}" data-act="tab" data-tab="${t[0]}">${t[2]}${t[1]}</button>`).join('')}</nav>
     <section class="panel">${body}</section>
-    <div class="hubfoot">${modeNote()}<button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></div>
+    <div class="hubfoot">${statsChip('foot')}${modeNote()}<button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></div>
   </main>`;
 }
 function renderLearnHome(){
@@ -959,7 +971,7 @@ function enterHub(){
   UI.diff=bandOf(p.grade)===0?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
-  Backend.startPresence();duelListen();
+  Backend.startPresence();duelListen();setTimeout(refreshStats,1500);
   if(UI.pendingJoin)handlePendingJoin();
 }
 async function doLogout(){if(LS.duel)duelExit(true);duelUnlisten();LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}
@@ -1084,5 +1096,5 @@ render();
 Backend.init().then(r=>{
   if(r.error)UI.note=r.error;
   if(r.profile)enterHub();else{UI.view='login';render()}
-  setupAds();
+  setupAds();refreshStats();
 });

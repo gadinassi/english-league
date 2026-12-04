@@ -129,6 +129,7 @@ const Backend = (() => {
     if (mode === 'cloud') {
       for (const code of (p.leagues || [])) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'students', uid)) } catch (e) { }
+      try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'presence', uid)) } catch (e) { }
       try { await fb.A.deleteUser(fb.auth.currentUser) } catch (e) {
         throw fail('auth', 'הנתונים נמחקו, אבל מחיקת שם המשתמש דורשת כניסה מחדש. התחברו שוב ומחקו שוב.');
       }
@@ -184,6 +185,7 @@ const Backend = (() => {
     for (const code of (profile.leagues || [])) {
       fb.F.updateDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), { lastSeen: now, act: presence.act }).catch(() => { });
     }
+    fb.F.setDoc(fb.F.doc(fb.db, 'presence', uid), { t: now }).catch(() => { });
   }
   function startPresence() {
     stopPresence();
@@ -195,6 +197,7 @@ const Backend = (() => {
   async function goOffline() {
     stopPresence();
     if (mode !== 'cloud' || !profile || !uid) return;
+    fb.F.setDoc(fb.F.doc(fb.db, 'presence', uid), { t: 0 }).catch(() => { });
     await Promise.all((profile.leagues || []).map(code =>
       fb.F.updateDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), { lastSeen: 0, act: 'off' }).catch(() => { })));
   }
@@ -307,6 +310,18 @@ const Backend = (() => {
       s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error('invite watch', e); if (onErr) onErr(e) });
   }
 
+  /* ---------- site counter: how many students, how many online ---------- */
+  // presence/{uid} = { t: last seen } and nothing else, so it can be counted without exposing anyone.
+  async function siteStats(onlineMs) {
+    if (mode === 'local') {
+      return { total: Object.keys(lsGet(LS_ACC, {})).length, online: profile ? 1 : 0 };
+    }
+    if (!fb) return null;
+    const F = fb.F, col = F.collection(fb.db, 'presence');
+    const [all, on] = await Promise.all([F.getCountFromServer(col), F.getCountFromServer(F.query(col, F.where('t', '>', Date.now() - onlineMs)))]);
+    return { total: all.data().count, online: on.data().count };
+  }
+
   /* ---------- duel lobby: students who asked to be found by anyone ---------- */
   // lobby/{uid} exists only while that student has "looking for an opponent" switched on (heartbeat every 30 s).
   const lobby = { on: false, timer: null };
@@ -346,7 +361,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),

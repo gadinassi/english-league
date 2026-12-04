@@ -32,6 +32,16 @@ service cloud.firestore {
       }
     }
 
+    // Site counter: one tiny document per student holding only the last-seen time (no name, nothing else).
+    // Anyone may count them, so the home page can show "N students, M online now".
+    match /presence/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+                            && request.resource.data.keys().hasOnly(['t'])
+                            && request.resource.data.t is number;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Duel lobby: a student appears here only while "looking for an opponent" is on.
     // Everyone signed in can see the list; each student writes or removes only their own card.
     match /lobby/{uid} {

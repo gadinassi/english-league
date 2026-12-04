@@ -382,6 +382,11 @@ body.in-match #adFooter{display:none}
 .dtimer{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:4px 0 10px}
 .dtimer i{display:block;height:100%;background:linear-gradient(90deg,var(--bad),var(--accent),var(--good));animation-name:dTime;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes dTime{from{width:100%}to{width:0}}
+.sitestats{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.sitestats .st{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border-radius:999px;padding:4px 12px;color:var(--ink)}
+.sitestats.hero{margin-top:12px}
+.sitestats.hero .st{background:rgba(255,255,255,.16);color:var(--chalk)}
+.sitestats[hidden]{display:none}
 .donline{grid-column:1/-1}
 .dchat{position:relative;margin-top:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:10px 12px}
 .clog{display:flex;flex-direction:column;gap:6px;min-height:34px;margin-bottom:8px}
