@@ -26,9 +26,12 @@ function duelOver(res){
   if(a.length!==b.length)return false;
   return sa!==sb||a.length>=DUEL_MAX;
 }
-function duelQ(grade,round){
+function duelQ(grade,round,used){
   const d=round<2?1:round<4?2:3;
-  return buildQuestion({grade,wrong:{}},pick(duelTypes()),d);
+  Q_USED=used;let q,tries=0;
+  try{do{q=buildQuestion({grade,wrong:{}},pick(duelTypes()),d);tries++}while(used&&used.has(qid(q))&&tries<12)}finally{Q_USED=null}
+  if(used)markUsed(used,q);
+  return q;
 }
 
 /* ---------- flow ---------- */
@@ -69,7 +72,7 @@ function duelNext(){
   if(duelOver(D.res)){duelFinish();return}
   const k=duelTurn(D);
   if(D.mode==='online'&&D.res[k].length>D.res[1-k].length){D.status='wait';D.q=null;render();return}
-  D.status='play';D.k=k;D.q=duelQ(D.P[k].grade,D.res[k].length);D.answered=false;D.chosen=null;D.t0=Date.now();D.last=null;
+  D.status='play';D.k=k;D.q=duelQ(D.P[k].grade,D.res[k].length,D.used||(D.used=new Set()));D.answered=false;D.chosen=null;D.t0=Date.now();D.last=null;
   render();
   if(D.q.type==='listen')setTimeout(()=>{if(LS.duel===D&&!D.answered)speak(D.q.w.en)},350);
   DZ.timer=setTimeout(()=>duelAnswer(-1),DUEL_SECS*1000);

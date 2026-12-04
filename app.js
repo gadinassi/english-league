@@ -123,10 +123,22 @@ const UI={open:null,openLoading:false,hoverSay:(()=>{try{return localStorage.get
 const LS={lesson:null,flash:null};
 
 /* ============ QUESTION ENGINE ============ */
+// Keys already asked in the current lesson / duel. Generators prefer items not in it, so nothing repeats in one round.
+let Q_USED=null;
+const fresh=k=>!Q_USED||!Q_USED.has(k);
+// The identity of one concrete question: a category can come back in odd-one-out, but with a different odd word.
+const qid=q=>q.uid||q.key;
+const markUsed=(set,q)=>{set.add(q.key);set.add(qid(q))};
+// Pick from items of difficulty d that were not asked yet; widen to any difficulty, then allow repeats only as a last resort.
+function freshPick(items,d,keyOf,dOf){
+  const ok=items.filter(x=>fresh(keyOf(x)));
+  const same=ok.filter(x=>dOf(x)===d);
+  return pick(same.length?same:ok.length?ok:items.filter(x=>dOf(x)===d).length?items.filter(x=>dOf(x)===d):items);
+}
 function vocabPool(p,d){const b=bandOf(p.grade);let pool=VOCAB[b].filter(w=>w.d===d);if(pool.length<4)pool=VOCAB[b];return pool}
 function distractors(p,w,field,n){const b=bandOf(p.grade);return shuffle(VOCAB[b].filter(x=>x[field]!==w[field]&&x.en!==w.en)).slice(0,n).map(x=>x[field])}
 function makeVocabQ(p,type,d,w){
-  w=w||pick(vocabPool(p,d));
+  w=w||freshPick(VOCAB[bandOf(p.grade)],d,x=>'v:'+x.en,x=>x.d);
   const key='v:'+w.en;
   if(type==='spell'){
     if(w.en.includes(' ')||w.en.length>11){type='en2he'}
@@ -151,36 +163,36 @@ function makeVocabQ(p,type,d,w){
 }
 function makeGrammarQ(p,d,idx){
   const b=bandOf(p.grade);const list=GRAMMAR[b];
-  if(idx==null){let cand=list.map((g,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((g,i)=>i);idx=pick(cand)}
+  if(idx==null)idx=freshPick(list.map((g,i)=>i),d,i=>'g:'+b+':'+i,i=>list[i].d);
   const g=list[idx];const order=shuffle(g.o.map((o,i)=>i));
   return{type:'grammar',d:g.d,key:'g:'+b+':'+idx,g,options:order.map(i=>g.o[i]),answer:order.indexOf(g.a),optLang:'en'};
 }
 function makeReadingQ(p,d,pi,qi){
   const b=bandOf(p.grade);const list=READING[b];if(!list.length)return makeGrammarQ(p,d);
-  if(pi==null){const cand=[];list.forEach((r,i)=>r.q.forEach((q,j)=>{if(q.d===d)cand.push([i,j])}));const c=cand.length?pick(cand):[rnd(list.length),0];pi=c[0];qi=c[1]}
+  if(pi==null){const all=[];list.forEach((r,i)=>r.q.forEach((q,j)=>all.push([i,j])));const c=freshPick(all,d,c=>'r:'+b+':'+c[0]+':'+c[1],c=>list[c[0]].q[c[1]].d);pi=c[0];qi=c[1]}
   const r=list[pi],q=r.q[qi];const order=shuffle(q.o.map((o,i)=>i));
   return{type:'reading',d:q.d,key:'r:'+b+':'+pi+':'+qi,r,q,options:order.map(i=>q.o[i]),answer:order.indexOf(q.a),optLang:/[֐-׿]/.test(q.o[0])?'he':'en'};
 }
 function makeBuildQ(p,d,idx){
   const b=bandOf(p.grade);const list=SENTENCES[b];
-  if(idx==null){let cand=list.map((s,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((s,i)=>i);idx=pick(cand)}
+  if(idx==null)idx=freshPick(list.map((s,i)=>i),d,i=>'s:'+b+':'+i,i=>list[i].d);
   const s=list[idx];const words=s.en.split(' ');let pool=words.slice();
   if(s.d>=3||d===3){const extra=['is','are','the','a','did','was','do','to'].filter(x=>!words.map(y=>y.toLowerCase()).includes(x));pool.push(pick(extra))}
   return{type:'build',d:s.d,key:'s:'+b+':'+idx,s,words,answer:words.join(' '),tiles:shuffle(pool).map((w,i)=>({w,i,used:false})),slots:[]};
 }
 function makeOppQ(p,d,idx){
   const b=bandOf(p.grade);const list=OPPOSITES[b];
-  if(idx==null){let cand=list.map((o,i)=>i).filter(i=>list[i].d===d);if(!cand.length)cand=list.map((o,i)=>i);idx=pick(cand)}
+  if(idx==null)idx=freshPick(list.map((o,i)=>i),d,i=>'o:'+b+':'+i,i=>list[i].d);
   const it=list[idx];const flip=Math.random()<.5;const word=flip?it.o:it.a,right=flip?it.a:it.o;
   const wrong=shuffle(list.filter((x,i)=>i!==idx).map(x=>pick([x.a,x.o]))).slice(0,3);
   const opts=shuffle([right].concat(wrong));
   return{type:'opp',d:it.d,key:'o:'+b+':'+idx,it,word,right,options:opts,answer:opts.indexOf(right),optLang:'en'};
 }
 function makeOddQ(p,d,ci){
-  const b=bandOf(p.grade);const cats=CATEGORIES[b];if(ci==null)ci=rnd(cats.length);
+  const b=bandOf(p.grade);const cats=CATEGORIES[b];if(ci==null)ci=freshPick(cats.map((c,i)=>i),0,i=>'c:'+b+':'+i,()=>0);
   const cat=cats[ci];const other=pick(cats.filter((c,i)=>i!==ci));
   const three=shuffle(cat.w).slice(0,3),odd=pick(other.w);const opts=shuffle(three.concat(odd));
-  return{type:'odd',d:d||2,key:'c:'+b+':'+ci,cat,other,odd,options:opts,answer:opts.indexOf(odd),optLang:'en'};
+  return{type:'odd',d:d||2,key:'c:'+b+':'+ci,uid:'c:'+b+':'+ci+':'+odd,cat,other,odd,options:opts,answer:opts.indexOf(odd),optLang:'en'};
 }
 function fromKey(p,key){
   const parts=key.split(':');
@@ -194,7 +206,7 @@ function fromKey(p,key){
   return null;
 }
 function buildQuestion(p,mode,d){
-  const wrongKeys=Object.keys(p.wrong||{});
+  const wrongKeys=Object.keys(p.wrong||{}).filter(fresh);
   if(mode==='review'){const k=pick(wrongKeys);const q=k&&fromKey(p,k);if(q)return q;mode='mixed'}
   if(mode==='mixed'&&wrongKeys.length&&Math.random()<.2){const q=fromKey(p,pick(wrongKeys));if(q)return q}
   let type=mode;
@@ -215,13 +227,15 @@ function startLesson(mode){
   const p=cur();
   if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
   if(mode==='reading'&&!READING[bandOf(p.grade)].length){toast('אין עדיין קטעי קריאה לכיתה הזו');return}
-  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null};Backend.ping('learn');nextQuestion();
+  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null,used:new Set()};Backend.ping('learn');nextQuestion();
 }
 function nextQuestion(){
   const L=LS.lesson,p=cur();
   if(L.i>=ROUND){finishLesson();return}
-  let q,tries=0;do{q=buildQuestion(p,L.mode,UI.diff);tries++}while(q.key===L.lastKey&&tries<6);
-  L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;
+  // A word may come back as a different exercise type, but never twice in the same round.
+  Q_USED=L.used;let q,tries=0;
+  try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey)&&tries<12)}finally{Q_USED=null}
+  markUsed(L.used,q);L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;
   render();
   if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
   if(q.type==='type')setTimeout(()=>{const i=$('#typeIn');if(i)i.focus()},60);
