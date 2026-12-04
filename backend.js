@@ -118,6 +118,7 @@ const Backend = (() => {
     return profile;
   }
   async function signOut() {
+    await leaveLobby();
     await flushAll();
     await goOffline();
     if (mode === 'cloud' && fb) { try { await fb.A.signOut(fb.auth) } catch (e) { } }
@@ -306,11 +307,47 @@ const Backend = (() => {
       s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.error('invite watch', e));
   }
 
-  window.addEventListener('pagehide', () => { flushAll() });
+  /* ---------- duel lobby: students who asked to be found by anyone ---------- */
+  // lobby/{uid} exists only while that student has "looking for an opponent" switched on (heartbeat every 30 s).
+  const lobby = { on: false, timer: null };
+  function lobbyCard() { const p = profile; return { uid, name: p.name, team: p.team || '', color: p.color || '#3a3f4a', grade: p.grade, lastSeen: Date.now() } }
+  async function enterLobby() {
+    if (mode !== 'cloud' || !profile) throw fail('mode', 'חיפוש יריב דורש חיבור לשרת.');
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'lobby', uid), lobbyCard()) } catch (e) { throw fail('save', authMessage(e)) }
+    lobby.on = true; clearInterval(lobby.timer);
+    lobby.timer = setInterval(() => { if (lobby.on) fb.F.setDoc(fb.F.doc(fb.db, 'lobby', uid), lobbyCard()).catch(() => { }) }, 30000);
+  }
+  async function leaveLobby() {
+    clearInterval(lobby.timer); lobby.timer = null;
+    if (!lobby.on || mode !== 'cloud' || !uid) { lobby.on = false; return }
+    lobby.on = false;
+    try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)) } catch (e) { }
+  }
+  function watchLobby(cb) {
+    if (mode !== 'cloud' || !uid) return () => { };
+    const F = fb.F;
+    return F.onSnapshot(F.query(F.collection(fb.db, 'lobby'), F.where('lastSeen', '>', Date.now() - 600000)),
+      s => cb(s.docs.map(d => d.data())), e => console.error('lobby watch', e));
+  }
+  // Online classmates across all of my leagues (one read per league).
+  async function onlineFriends(maxAgeMs) {
+    if (mode !== 'cloud' || !profile) return [];
+    const seen = new Map(), now = Date.now();
+    await Promise.all((profile.leagues || []).map(async code => {
+      try {
+        const ms = await fb.F.getDocs(fb.F.collection(fb.db, 'leagues', code, 'members'));
+        ms.docs.forEach(d => { const m = d.data(); if (m.uid !== uid && m.act !== 'off' && m.lastSeen > 0 && now - m.lastSeen < maxAgeMs) seen.set(m.uid, m) });
+      } catch (e) { }
+    }));
+    return [...seen.values()];
+  }
+
+  window.addEventListener('pagehide', () => { flushAll(); if (lobby.on && mode === 'cloud' && uid) fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)).catch(() => { }) });
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends,
+    get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),
     get mode() { return mode }, get uid() { return uid }, get profile() { return profile }

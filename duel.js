@@ -6,7 +6,8 @@
    - local : two players on the same computer, taking turns
    - online: two students from the same league, live, through Backend duels */
 const DUEL_ROUNDS=5, DUEL_MAX=10, DUEL_SECS=20, DUEL_WIN=40, DUEL_DRAW=15, DUEL_DAILY=5;
-const DZ={off:null,invOff:null,invites:[],seen:new Set(),timer:null,invT:null};
+const DZ={off:null,invOff:null,invites:[],seen:new Set(),timer:null,invT:null,lobOff:null,lobby:[],friends:[],fT:null,fLoading:false};
+const LOBBY_MS=90000,FRIEND_MS=150000;
 const duelTypes=()=>{const t=['en2he','he2en','grammar','grammar','missing','opp','odd'];if(canSpeak())t.push('listen');return t};
 const duelScore=r=>r.filter(Boolean).length;
 function duelOver(res){
@@ -24,8 +25,32 @@ function duelQ(grade,round){
 }
 
 /* ---------- flow ---------- */
-function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade};render()}
+function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade};render();duelOnlineStart()}
+/* ---------- who can I duel right now ---------- */
+function duelOnlineStart(){
+  if(Backend.mode!=='cloud')return;
+  duelOnlineStop();
+  DZ.lobOff=Backend.watchLobby(list=>{DZ.lobby=list;duelSoftRender()});
+  const pull=async()=>{if(!LS.duel||LS.duel.status!=='setup'){duelOnlineStop();return}
+    DZ.fLoading=true;try{DZ.friends=await Backend.onlineFriends(FRIEND_MS)}catch(e){}DZ.fLoading=false;duelSoftRender()};
+  pull();DZ.fT=setInterval(pull,20000);
+}
+function duelOnlineStop(){if(DZ.lobOff)DZ.lobOff();DZ.lobOff=null;clearInterval(DZ.fT);DZ.fT=null}
+function duelSoftRender(){
+  const D=LS.duel;if(!D||D.status!=='setup'||UI.view!=='hub'||UI.tab!=='learn'||UI.modal||M)return;
+  const a=document.activeElement;if(a&&a.id==='d-name')return;render();
+}
+function duelCandidates(){
+  const me=Backend.uid,now=Date.now(),map=new Map();
+  DZ.friends.forEach(m=>{if(m.uid!==me)map.set(m.uid,{...m,src:'friend'})});
+  DZ.lobby.forEach(m=>{if(m.uid!==me&&now-(m.lastSeen||0)<LOBBY_MS){const f=map.get(m.uid);map.set(m.uid,f?{...f,src:'both'}:{...m,src:'lobby'})}});
+  return [...map.values()].sort((a,b)=>(a.src==='lobby')-(b.src==='lobby')||String(a.name).localeCompare(String(b.name)));
+}
+async function duelToggleLobby(){
+  try{if(Backend.inLobby)await Backend.leaveLobby();else await Backend.enterLobby()}catch(e){toast(e.message)}render();
+}
 function duelStartLocal(){
+  duelOnlineStop();Backend.leaveLobby();
   const p=cur(),D=LS.duel;const nm=($('#d-name')&&$('#d-name').value.trim().slice(0,12))||'אורח';
   const other=COLORS.find(c=>c!==p.color)||'#2c5bd6';
   LS.duel={mode:'local',P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:nm,team:'',color:other,grade:D.grade}],res:[[],[]],status:'ready',coins:0};
@@ -77,13 +102,14 @@ function duelExit(silent){
     else if(D.status!=='done')Backend.updateDuel(D.id,{status:'done',quit:Backend.uid}).catch(()=>{});
   }
   if(DZ.off){DZ.off();DZ.off=null}
+  duelOnlineStop();Backend.leaveLobby();
   LS.duel=null;if(!silent){Backend.ping('menu');render()}
 }
 
 /* ---------- online: invite, accept, live updates ---------- */
 async function duelInvite(uid){
-  const m=UI.ldata&&UI.ldata.members.find(x=>x.uid===uid);if(!m)return;
-  const p=cur();
+  const m=(LS.duel&&LS.duel.status==='setup'&&duelCandidates().find(x=>x.uid===uid))||(UI.ldata&&UI.ldata.members.find(x=>x.uid===uid));if(!m)return;
+  const p=cur();duelOnlineStop();Backend.leaveLobby();
   try{
     const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade});
     LS.lesson=null;LS.flash=null;UI.tab='learn';
@@ -114,7 +140,7 @@ function showInvite(){
   DZ.invites=DZ.invites.filter(d=>Date.now()-(d.created||0)<180000&&!DZ.seen.has(d.id));
   const d=DZ.invites[0];
   if(!d){L.innerHTML='';return}
-  if(LS.duel||M||UI.view!=='hub'){L.innerHTML='';DZ.invT=setTimeout(showInvite,4000);return}
+  if((LS.duel&&LS.duel.status!=='setup')||M||UI.view!=='hub'){L.innerHTML='';DZ.invT=setTimeout(showInvite,4000);return}
   L.innerHTML=`<div class="modal-bg"><div class="modal duelinv">
     <div class="dinv-ball">${I.ball}</div>
     <h2>הזמנה לדו קרב!</h2>
@@ -125,6 +151,7 @@ function showInvite(){
 async function duelAccept(id){
   const d=DZ.invites.find(x=>x.id===id);DZ.seen.add(id);showInvite();if(!d)return;
   try{await Backend.updateDuel(id,{status:'live'})}catch(e){toast(e.message);return}
+  duelOnlineStop();Backend.leaveLobby();
   const p=cur();LS.lesson=null;LS.flash=null;UI.tab='learn';
   LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade},{name:p.name,team:p.team,color:p.color,grade:p.grade}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0};
   DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');duelNext();window.scrollTo(0,0);
@@ -181,6 +208,7 @@ function renderDuelSetup(){
     <div class="section-title"><h2>דו קרב פנדלים</h2><button class="btn small ghost" data-act="d_exit">חזרה</button></div>
     <p class="muted" style="margin-top:0">כל שחקן בועט ${DUEL_ROUNDS} פנדלים. כל בעיטה היא שאלה באנגלית ברמה של הכיתה שלו: תשובה נכונה תוך ${DUEL_SECS} שניות היא גול. בתיקו ממשיכים לבעיטות הכרעה. השאלות נעשות קשות יותר מבעיטה לבעיטה.</p>
     <div class="duelopts">
+      ${duelOnlineBox()}
       <form class="box" id="duelForm" novalidate>
         <h3>על המחשב הזה</h3>
         <p class="muted" style="font-size:14px;margin:0 0 10px">שני שחקנים מול מסך אחד, כל אחד בתורו.</p>
@@ -195,6 +223,20 @@ function renderDuelSetup(){
         ${cloud?`<button class="btn green" data-act="d_toLeague">לליגה עם החברים</button>`:''}
       </div>
     </div></div>`;
+}
+function duelOnlineBox(){
+  if(Backend.mode!=='cloud')return `<div class="box donline"><h3>דו קרב מול מי שמחובר</h3><p class="muted" style="margin:0;font-size:14px">כשהאתר מחובר לשרת יופיעו כאן כל מי שמחובר עכשיו.</p></div>`;
+  const list=duelCandidates(),inL=Backend.inLobby;
+  const tag=c=>c.src==='lobby'?'<span class="status">מחפש יריב</span>':c.src==='both'?'<span class="status">מהליגה · מחפש יריב</span>':'<span class="status">מהליגה</span>';
+  const rows=list.map(c=>`<div class="openrow"><span class="crest sm" style="background:${safeColor(c.color)}">${esc(initial(c.name))}<i class="pdot on"></i></span>
+      <div style="min-width:0"><b>${esc(c.name)}</b> ${tag(c)}<div class="muted" style="font-size:12px">${c.team?esc(c.team)+' · ':''}כיתה ${GRADES[c.grade]||''}${c.act==='duel'?' · בדו קרב':c.act==='match'?' · במשחק':''}</div></div>
+      <button class="btn small green" data-act="d_invite" data-u="${esc(c.uid)}">דו קרב</button></div>`).join('');
+  return `<div class="box donline">
+    <div class="section-title" style="margin-bottom:6px"><h3 style="margin:0">דו קרב מול מי שמחובר <span class="num muted" style="font-size:14px">(${list.length})</span></h3>
+      <button class="btn small ${inL?'green':'primary'}" data-act="d_lobby" aria-pressed="${inL}">${inL?'מחפש יריב… (לחצו להפסקה)':'אני מחפש יריב'}</button></div>
+    <p class="muted" style="font-size:13px;margin:0 0 8px">${inL?'כל מי שנכנס עכשיו לדו קרב רואה אתכם ברשימה ויכול להזמין. ההזמנה תקפוץ אצלכם על המסך.':'מופיעים כאן חברים מהליגות שלכם שמחוברים, וכל מי שלחץ "אני מחפש יריב". לחצו גם אתם כדי שיוכלו למצוא אתכם.'}</p>
+    ${rows||`<p class="muted" style="margin:0;font-size:14px">${DZ.fLoading&&!DZ.friends.length?'מחפשים מי מחובר...':'אין כרגע אף אחד מחובר. לחצו "אני מחפש יריב" וחכו להזמנה, או שלחו לחבר את הקישור לאתר.'}</p>`}
+  </div>`;
 }
 function renderDuel(){
   const D=LS.duel;
@@ -247,11 +289,13 @@ document.addEventListener('click',e=>{
     case 'd_grade':D.grade=+el.dataset.g;D.name=($('#d-name')||{}).value||D.name;render();break;
     case 'd_toLeague':duelExit(true);UI.tab='league';UI.league='friends';render();break;
     case 'd_invite':duelInvite(el.dataset.u);break;
+    case 'd_lobby':duelToggleLobby();break;
     case 'd_accept':duelAccept(el.dataset.id);break;
     case 'd_decline':duelDecline(el.dataset.id);break;
   }
 });
 document.addEventListener('submit',e=>{if(e.target.id==='duelForm'){e.preventDefault();duelStartLocal()}});
+document.addEventListener('input',e=>{if(e.target.id==='d-name'&&LS.duel&&LS.duel.status==='setup')LS.duel.name=e.target.value});
 document.addEventListener('keydown',e=>{
   const D=LS.duel;if(!D||UI.tab!=='learn'||UI.view!=='hub'||e.target.tagName==='INPUT'||D.status!=='play')return;
   if(!D.answered&&/^[1-4]$/.test(e.key)){const i=+e.key-1;if(i<D.q.options.length)duelAnswer(i)}

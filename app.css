@@ -382,6 +382,8 @@ body.in-match #adFooter{display:none}
 .dtimer{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:4px 0 10px}
 .dtimer i{display:block;height:100%;background:linear-gradient(90deg,var(--bad),var(--accent),var(--good));animation-name:dTime;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes dTime{from{width:100%}to{width:0}}
+.donline{grid-column:1/-1}
+.donline .openrow .crest{position:relative}
 .duelopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .dinv-ball svg{width:64px;height:64px}
 .dinv-ball{text-align:center}
