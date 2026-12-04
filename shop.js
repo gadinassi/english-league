@@ -1,0 +1,84 @@
+"use strict";
+/* ============ SHOP: extra categories (coaches, stadium, boosters, match balls) ============
+   Loaded after app.js. Effects are applied in app.js:
+   coaches -> ratings(), stadium -> shotP() and endMatch(), boosters -> startLesson()/answer(), balls -> draw(). */
+const SHOP_ICONS={
+ whistle:'<svg class="ico" viewBox="0 0 24 24"><circle cx="9" cy="14" r="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 10l8-4v4l-6 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="9" cy="14" r="1.6" fill="currentColor"/></svg>',
+ board:'<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4M7 13l3-4 3 3 4-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ fans:'<svg class="ico" viewBox="0 0 24 24"><circle cx="7" cy="8" r="2.5" fill="currentColor"/><circle cx="17" cy="8" r="2.5" fill="currentColor"/><circle cx="12" cy="6" r="2.5" fill="currentColor"/><path d="M2 20c0-4 2-7 5-7s5 3 5 7M12 20c0-4 2-7 5-7s5 3 5 7M7 14c1-3 3-5 5-5s4 2 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ drum:'<svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 9v7c0 1.7 3.6 3 8 3s8-1.3 8-3V9M6 3l4 5M18 3l-4 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ money:'<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 9v6M18 9v6" stroke="currentColor" stroke-width="2"/></svg>',
+ x2:'<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor" opacity=".18"/><text x="12" y="16.5" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="11" fill="currentColor">x2</text></svg>',
+ ticket2:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v6M9 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
+
+// One-time purchases stored in p.items[k] = true
+const SHOP_ONCE={
+ coaches:{title:'מאמנים',note:'כל מאמן מחזק תחום אחד בקבוצה לתמיד.',items:[
+  {k:'attcoach',name:'מאמן התקפה',desc:'‎+4 לדירוג ההתקפה.',cost:500,icon:'whistle'},
+  {k:'midcoach',name:'מאמן קישור',desc:'‎+4 לדירוג הקישור, כלומר יותר הזדמנויות במשחק.',cost:500,icon:'board'},
+  {k:'defcoach',name:'מאמן הגנה',desc:'‎+4 לדירוג ההגנה.',cost:450,icon:'shield'},
+  {k:'gkcoach',name:'מאמן שוערים',desc:'‎+4 לדירוג השער.',cost:450,icon:'glove'}]},
+ stadium:{title:'אצטדיון ואוהדים',note:'משדרגים את הבית של הקבוצה.',items:[
+  {k:'fans',name:'יציע אוהדים',desc:'האוהדים דוחפים קדימה: ‎+4% לסיכוי לגול שלכם.',cost:400,icon:'fans'},
+  {k:'drums',name:'תופי אוהדים',desc:'הרעש מלחיץ את היריב: ‎-4% לסיכויי היריב.',cost:400,icon:'drum'},
+  {k:'sponsor',name:'נותן חסות',desc:'‎+25% נקודות על כל משחק בליגה.',cost:700,icon:'money'}]}};
+
+// Consumables
+const BOOSTS=[
+ {k:'double',name:'בוסטר נקודות x2',desc:'סבב הלימוד הבא שווה פי 2 נקודות. נכנס לפעולה לבד. עד 3 במלאי.',cost:150,icon:'x2'},
+ {k:'ticket',name:'כרטיס למשחק',desc:'כרטיס נוסף למשחק בליגה, בלי לחכות לסבב לימוד.',cost:180,icon:'ticket2'}];
+const MAX_BOOSTS=3;
+
+// Match balls (cosmetic). draw(g,r) paints the ball centred at 0,0.
+const BALLS={
+ classic:{name:'כדור קלאסי',cost:0,sw:'radial-gradient(#fff 55%,#ddd)'},
+ gold:{name:'כדור זהב',cost:150,sw:'radial-gradient(#fff3b0,#d4a017)'},
+ fire:{name:'כדור אש',cost:200,sw:'radial-gradient(#ffe066,#ff6a00 60%,#b3200e)'},
+ rainbow:{name:'כדור קשת',cost:250,sw:'conic-gradient(#e53935,#fb8c00,#fdd835,#43a047,#1e88e5,#8e24aa,#e53935)'},
+ ice:{name:'כדור קרח',cost:200,sw:'radial-gradient(#ffffff,#9fd8ff 60%,#3d8fd1)'}};
+function ballFill(g,kind,r){
+  if(kind==='gold'){const gr=g.createRadialGradient(-r*.3,-r*.3,1,0,0,r);gr.addColorStop(0,'#fff3b0');gr.addColorStop(1,'#d4a017');return gr}
+  if(kind==='fire'){const gr=g.createRadialGradient(-r*.2,-r*.2,1,0,0,r);gr.addColorStop(0,'#ffe066');gr.addColorStop(.6,'#ff6a00');gr.addColorStop(1,'#b3200e');return gr}
+  if(kind==='ice'){const gr=g.createRadialGradient(-r*.3,-r*.3,1,0,0,r);gr.addColorStop(0,'#ffffff');gr.addColorStop(.6,'#9fd8ff');gr.addColorStop(1,'#3d8fd1');return gr}
+  if(kind==='rainbow'&&g.createConicGradient){const gr=g.createConicGradient(0,0,0);['#e53935','#fb8c00','#fdd835','#43a047','#1e88e5','#8e24aa','#e53935'].forEach((c,i)=>gr.addColorStop(i/6,c));return gr}
+  return '#fff';
+}
+
+const shopIcon=k=>SHOP_ICONS[k]||I[k]||'';
+const owns=(p,k)=>!!(p.items&&p.items[k]);
+function priceTag(cost){return `<div class="price">${cost?I.coin+`<span class="num">${cost}</span>`:'חינם'}</div>`}
+function buyBtn(p,act,k,cost,label){const can=p.coins>=cost;return `<button class="btn small ${can?'green':''}" data-act="${act}" data-k="${k}" ${can?'':'disabled'}>${label||'קנייה'}</button>`}
+
+function shopExtra(p){
+  const once=Object.values(SHOP_ONCE).map(sec=>`<h3 class="shop-group">${sec.title}</h3><p class="muted shop-note">${sec.note}</p><div class="shop-grid">${sec.items.map(it=>
+    `<div class="item"><div class="ihead"><div class="iicon">${shopIcon(it.icon)}</div><div><b>${it.name}</b>${priceTag(it.cost)}</div></div>
+     <p>${it.desc}</p><div class="buyrow">${owns(p,it.k)?'<span class="badge on">נרכש</span>':buyBtn(p,'buyItem',it.k,it.cost)}</div></div>`).join('')}</div>`).join('');
+  const boosts=BOOSTS.map(b=>{
+    const have=b.k==='double'?(p.boosts||0):p.tickets;const max=b.k==='double'?MAX_BOOSTS:MAX_TICKETS;
+    return `<div class="item"><div class="ihead"><div class="iicon">${shopIcon(b.icon)}</div><div><b>${b.name}</b>${priceTag(b.cost)}</div></div>
+     <p>${b.desc}</p><p style="font-size:13px">במלאי: <b class="num">${have}</b> מתוך <span class="num">${max}</span></p>
+     <div class="buyrow">${have>=max?'<span class="badge on">המלאי מלא</span>':buyBtn(p,'buyBoost',b.k,b.cost)}</div></div>`}).join('');
+  const balls=Object.entries(BALLS).map(([k,b])=>{const own=k==='classic'||(p.balls||[]).includes(k);const on=(p.ball||'classic')===k;
+    return `<div class="item"><div class="ihead"><div class="iicon ballsw" style="background:${b.sw}"></div><div><b>${b.name}</b>${priceTag(b.cost)}</div></div>
+     <div class="buyrow">${on?'<span class="badge on">במשחק עכשיו</span>':own?`<button class="btn small" data-act="useBall" data-k="${k}">לשחק איתו</button>`:buyBtn(p,'buyBall',k,b.cost)}</div></div>`}).join('');
+  return `${once}
+   <h3 class="shop-group">בוסטרים</h3><p class="muted shop-note">חד-פעמיים: משתמשים, ואפשר לקנות שוב.</p><div class="shop-grid">${boosts}</div>
+   <h3 class="shop-group">כדורים</h3><p class="muted shop-note">הכדור שמופיע במשחקים שלכם.</p><div class="shop-grid">${balls}</div>`;
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act="buyItem"],[data-act="buyBoost"],[data-act="buyBall"],[data-act="useBall"]');if(!el)return;
+  const p=cur();if(!p)return;const k=el.dataset.k;
+  switch(el.dataset.act){
+    case 'buyItem':{const it=Object.values(SHOP_ONCE).flatMap(s=>s.items).find(x=>x.k===k);if(!it||owns(p,k)||p.coins<it.cost)return;
+      p.coins-=it.cost;p.items=Object.assign({},p.items,{[k]:true});toast(it.name+' הצטרף לקבוצה');break}
+    case 'buyBoost':{const b=BOOSTS.find(x=>x.k===k);if(!b||p.coins<b.cost)return;
+      if(k==='double'){if((p.boosts||0)>=MAX_BOOSTS)return;p.boosts=(p.boosts||0)+1;toast('בוסטר x2 נוסף. הוא יופעל בסבב הלימוד הבא')}
+      else{if(p.tickets>=MAX_TICKETS)return;p.tickets++;toast('כרטיס נוסף למשחק')}
+      p.coins-=b.cost;break}
+    case 'buyBall':{const b=BALLS[k];if(!b||p.coins<b.cost||(p.balls||[]).includes(k))return;
+      p.coins-=b.cost;p.balls=(p.balls||[]).concat(k);p.ball=k;toast(b.name+' נרכש');break}
+    case 'useBall':if(!BALLS[k])return;p.ball=k;break;
+  }
+  save(p);render();
+});

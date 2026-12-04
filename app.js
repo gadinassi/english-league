@@ -110,6 +110,7 @@ const P=(p,id)=>p.players.find(x=>x.id===id);
 function ratings(p){
   const g=P(p,'gk').st,d1=P(p,'d1').st,d2=P(p,'d2').st,m=P(p,'m1').st,f=P(p,'f1').st;
   let r={ATT:.6*f.sht+.2*f.spd+.2*m.sht,MID:.6*m.pas+.2*m.spd+.1*d1.pas+.1*d2.pas,DEF:.4*(d1.def+d2.def)+.1*(d1.spd+d2.spd),GK:.85*g.gk+.15*g.spd};
+  const it=p.items||{};r.ATT+=it.attcoach?4:0;r.MID+=it.midcoach?4:0;r.DEF+=it.defcoach?4:0;r.GK+=it.gkcoach?4:0;
   for(const k in r){r[k]=Math.round(r[k]+(p.captain?3:0))}
   return r;
 }
@@ -227,7 +228,8 @@ function startLesson(mode){
   const p=cur();
   if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
   if(mode==='reading'&&!READING[bandOf(p.grade)].length){toast('אין עדיין קטעי קריאה לכיתה הזו');return}
-  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null,used:new Set()};Backend.ping('learn');nextQuestion();
+  const boost=(p.boosts||0)>0;if(boost){p.boosts--;save(p);setTimeout(()=>toast('בוסטר x2 פעיל: כל תשובה נכונה שווה פי 2!'),400)}
+  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null,used:new Set(),boost};Backend.ping('learn');nextQuestion();
 }
 function nextQuestion(){
   const L=LS.lesson,p=cur();
@@ -245,7 +247,7 @@ function answer(correct,chosen){
   L.answered=true;L.chosen=chosen;
   touchDay(p);p.answered++;p.todayCount++;
   if(correct){
-    const g=questionPoints(q,L.combo);L.gain=g;L.earned+=g;addCoins(p,g);
+    const g=questionPoints(q,L.combo)*(L.boost?2:1);L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
     if(p.wrong[q.key]){p.wrong[q.key]--;if(p.wrong[q.key]<=0)delete p.wrong[q.key]}
   }else{L.combo=0;p.wrong[q.key]=Math.min(3,(p.wrong[q.key]||0)+1)}
@@ -257,7 +259,7 @@ function answer(correct,chosen){
 }
 function finishLesson(){
   const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;
-  L.rewards=[['נקודות מתשובות',L.earned]];
+  L.rewards=[[L.boost?'נקודות מתשובות (כולל בוסטר x2)':'נקודות מתשובות',L.earned]];
   if(ok===ROUND){addCoins(p,50);p.perfect++;L.rewards.push(['בונוס סבב מושלם',50])}
   if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
   if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
@@ -570,7 +572,8 @@ function renderShop(){
    <p class="muted" style="margin-top:0">מרוויחים נקודות בלימוד ומשקיעים אותן בקבוצה. שדרוגי יכולות רגילים נמצאים בלשונית "הקבוצה".</p>
    <h3 class="shop-group">יכולות מיוחדות לשחקנים</h3><div class="shop-grid">${abil}</div>
    <h3 class="shop-group">לכל הקבוצה</h3><div class="shop-grid">${teamHtml}</div>
-   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>`;
+   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>
+   ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
   const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button></div>`;
@@ -748,13 +751,14 @@ function startMatch(opp){
     name:side?OPP_NAMES[(k+opp.name.length)%OPP_NAMES.length]:p.players[k].name,gk:k===0,phase:Math.random()*6,face:side?-1:1,spd:0,
     ...look(side?opp.name+k:p.players[k].name+p.name+k)}));
   M={opp,me,energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
-     mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit};
+     mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit,ballKind:p.ball||'classic'};
   renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
 }
 function shotP(side){
   const p=cur(),o=M.opp.r;
-  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0),.12,.88);
-  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0),.08,.85);
+  const it=p.items||{};
+  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0),.12,.88);
+  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0),.08,.85);
 }
 function pickHolder(){
   if(Math.random()<.25)M.poss=Math.random()<(M.me.MID/(M.me.MID+M.opp.r.MID))?0:1;
@@ -868,7 +872,7 @@ function draw(){
   // ball with spin
   const bx=X(M.ball.x),by=Y(M.ball.y),br=u*.75;
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(bx,by+br*.7,br,br*.4,0,0,7);g.fill();
-  g.save();g.translate(bx,by-br*.3);g.rotate(M.ballRot||0);g.fillStyle='#fff';g.beginPath();g.arc(0,0,br,0,7);g.fill();g.lineWidth=1.2;g.strokeStyle='#111';g.stroke();
+  g.save();g.translate(bx,by-br*.3);g.rotate(M.ballRot||0);g.fillStyle=typeof ballFill==='function'?ballFill(g,M.ballKind,br):'#fff';g.beginPath();g.arc(0,0,br,0,7);g.fill();g.lineWidth=1.2;g.strokeStyle='#111';g.stroke();
   g.fillStyle='#111';g.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.lineTo(Math.cos(a)*br*.42,Math.sin(a)*br*.42)}g.closePath();g.fill();g.restore();
 }
 function renderMatch(){
@@ -951,6 +955,7 @@ function endMatch(early){
     tip=res==='win'?'‎+3 נקודות בטבלת הליגה.':res==='draw'?'‎+1 נקודה בטבלת הליגה.':'נסו שוב אחרי שדרוג.';
     UI.ldata=null;
   }
+  if(p.items&&p.items.sponsor)reward=Math.round(reward*1.25);
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();

@@ -218,6 +218,8 @@ main{padding-block:24px 60px}
 .item p{margin:0;font-size:14px;color:var(--ink-soft)}
 .item .price{font-family:var(--f-score);font-weight:800;display:flex;align-items:center;gap:6px}
 .item .buyrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.shop-note{margin:-4px 0 10px;font-size:14px}
+.item .iicon.ballsw{border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.15)}
 .shop-group{margin:22px 0 10px;font-size:20px}
 
 /* League */
