@@ -43,11 +43,11 @@ const SHEETS=[
   row:(c,r)=>({b:c[2]-1,d:c[3],a:c[0],o:c[1],r}),
   check:(c)=>[!c[0]&&'חסרה מילה',!c[1]&&'חסר ההפך',c[0]&&c[1]&&c[0].toLowerCase()===c[1].toLowerCase()&&'המילה וההפך זהים'],
   out:it=>[it.a,it.o,it.b+1,it.d]},
- {key:'categories',name:'קטגוריות',head:['שם הקטגוריה בעברית','מילים באנגלית, מופרדות בפסיק (לפחות 4)',LEVEL_COL],width:[24,70,11],
-  help:'לתרגיל "מה לא שייך?". שם של קטגוריה קיימת מוסיף לה מילים. מילה ששייכת כבר לקטגוריה אחרת תדולג.',
+ {key:'categories',name:'קטגוריות',head:['שם הקטגוריה בעברית','מילים באנגלית, מופרדות בפסיק',LEVEL_COL],width:[24,70,11],
+  help:'לתרגיל "מה לא שייך?". קטגוריה חדשה צריכה לפחות 4 מילים. שם של קטגוריה קיימת מוסיף לה מילים, ואז אפשר גם מילה אחת. מילה ששייכת כבר לקטגוריה אחרת תדולג.',
   ex:[['פירות','grape, mango, pear, peach, cherry, lemon',1],['כלי מטבח','spoon, fork, knife, plate, bowl, pan',2]],
   row:(c,r)=>({b:c[2]-1,h:c[0],w:[...new Set(String(c[1]).split(/[,،;]/).map(x=>x.trim()).filter(Boolean))],r}),
-  check:(c)=>[!c[0]&&'חסר שם קטגוריה',String(c[1]).split(/[,،;]/).map(x=>x.trim()).filter(Boolean).length<4&&'צריך לפחות 4 מילים'],
+  check:(c)=>[!c[0]&&'חסר שם קטגוריה',String(c[1]).split(/[,،;]/).map(x=>x.trim()).filter(Boolean).length<1&&'חסרות מילים'],
   out:it=>[it.h,it.w.join(', '),it.b+1]}];
 
 function instructionsSheet(){
@@ -58,7 +58,7 @@ function instructionsSheet(){
    ['2. שורה 1 בכל גיליון היא הכותרות. לא משנים אותה ולא מזיזים עמודות.'],
    ['3. השורות שמתחת לכותרת הן דוגמאות. אפשר להשאיר אותן (הן ייכנסו לאתר) או למחוק.'],
    ['4. שומרים את הקובץ ומעלים אותו בדף הניהול. הדף בודק כל שורה ומראה שגיאות לפני הפרסום.'],
-   ['5. פרסום מחליף את כל מה שהועלה קודם. כדי להוסיף לתוכן שכבר הועלה: מורידים בדף הניהול את "התוכן הנוכחי", מוסיפים שורות ומעלים מחדש.'],[''],
+   ['5. פרסום מוסיף רק שורות חדשות. מה שכבר הועלה נשאר, ושורה שכבר קיימת לא תיכנס פעמיים. לתיקון או מחיקה: מורידים את "התוכן הנוכחי", עורכים, ומעלים עם הסימון "להחליף את כל מה שהועלה".'],[''],
    ['עמודות שחוזרות בכל הגיליונות'],
    ['רמה: 1 = כיתות ד׳–ה׳, 2 = כיתות ו׳–ז׳, 3 = כיתות ח׳–ט׳'],
    ['קושי: 1 = קל, 2 = בינוני, 3 = קשה (כמו כפתורי הקושי באתר). קושי גבוה שווה יותר נקודות.'],[''],
@@ -106,9 +106,41 @@ function parseWorkbook(buf){
   });
   return {data,errors,counts};
 }
-// What would actually be added on top of the built-in content
-function previewMerge(data){const rep=CustomContent.apply(data);CustomContent.reset();return rep}
-const stripRows=data=>{const o={};for(const k in data)o[k]=data[k].map(it=>{const x=Object.assign({},it);delete x.r;return x});return o};
+const stripRows=data=>{const o={};for(const k in data)o[k]=(data[k]||[]).map(it=>{const x=Object.assign({},it);delete x.r;return x});return o};
+// Identity of a row: the same item uploaded twice is recognised and not added again.
+const low=s=>String(s||'').trim().toLowerCase();
+const IDENT={vocab:it=>it.b+'|'+low(it.e),grammar:it=>it.b+'|'+low(it.s),reading:it=>it.b+'|'+low(it.t)+'|'+low(it.q),
+  sentences:it=>it.b+'|'+low(it.e),opposites:it=>it.b+'|'+[low(it.a),low(it.o)].sort().join('|'),categories:it=>it.b+'|'+String(it.h).trim()};
+// Publishing ADDS: the new rows are appended to what is already uploaded; rows already there are skipped.
+// replace=true keeps only the new file (used to fix or remove rows).
+function combine(cur,add,replace){
+  const out={},dup=[];
+  SHEETS.forEach(s=>{
+    const k=s.key,id=IDENT[k];const list=replace?[]:(cur[k]||[]).map(x=>Object.assign({},x,{r:undefined}));
+    const seen=new Map(list.map((x,i)=>[id(x),i]));
+    (add[k]||[]).forEach(it=>{
+      const key=id(it);
+      if(!seen.has(key)){seen.set(key,list.length);list.push(Object.assign({},it));return}
+      if(k==='categories'){ // same category again: add only its new words
+        const c=list[seen.get(key)];const have=new Set(c.w.map(low));const extra=it.w.filter(w=>!have.has(low(w)));
+        if(extra.length){c.w=c.w.concat(extra);return}
+      }
+      dup.push({sheet:k,row:it.r,why:'כבר הועלה קודם'});
+    });
+    out[k]=list;
+  });
+  return {data:out,dup};
+}
+// What the upload would change, measured against built-in content plus what is already uploaded.
+function previewMerge(add,replace){
+  const cur=replace?{}:((S.current&&S.current.data)||{});
+  const {data,dup}=combine(cur,add,replace);
+  const before=CustomContent.apply(cur).added;const after=CustomContent.apply(data);CustomContent.reset();
+  const added={};SHEETS.forEach(s=>added[s.key]=Math.max(0,after.added[s.key]-(replace?0:before[s.key])));
+  // categories are counted in words, since a new upload often only adds words to an existing category
+  const words=d=>(d.categories||[]).reduce((n,c)=>n+c.w.length,0);added.categories=Math.max(0,words(data)-words(cur));
+  return {data,added,skipped:dup.concat(after.skipped.filter(x=>x.row))};
+}
 
 /* ---------- Firebase ---------- */
 async function initFb(){
@@ -142,14 +174,15 @@ async function signIn(){
 }
 async function publish(clear){
   if(S.busy)return;
-  const data=clear?{}:stripRows(S.parsed.data);
+  const data=clear?{}:stripRows(S.report.data);
   const counts={};SHEETS.forEach(s=>counts[s.key]=(data[s.key]||[]).length);
   const total=Object.values(counts).reduce((a,b)=>a+b,0);
-  if(!confirm(clear?'למחוק את כל התוכן שהועלה מאקסל? התוכן המובנה באתר נשאר.':`לפרסם ${total} שורות לאתר? זה מחליף את כל מה שהועלה קודם.`))return;
+  const n=clear?0:Object.values(S.report.added).reduce((a,b)=>a+b,0);
+  if(!confirm(clear?'למחוק את כל התוכן שהועלה מאקסל? התוכן המובנה באתר נשאר.':S.replace?`להחליף את כל מה שהועלה קודם בקובץ הזה (${total} שורות)?`:`להוסיף לאתר ${n} פריטים חדשים? מה שכבר הועלה נשאר.`))return;
   S.busy=true;S.err='';render();
   try{
     await S.fb.F.setDoc(S.fb.F.doc(S.fb.db,'content','custom'),{data,counts,updated:Date.now(),by:S.user.email});
-    await loadCurrent();S.parsed=null;S.report=null;S.msg=clear?'התוכן שהועלה נמחק.':'פורסם! התלמידים יקבלו את התוכן החדש בכניסה הבאה לאתר.';
+    await loadCurrent();S.parsed=null;S.report=null;S.replace=false;S.msg=clear?'התוכן שהועלה נמחק.':'פורסם! התלמידים יקבלו את התוכן החדש בכניסה הבאה לאתר.';
   }catch(e){S.err='הפרסום נכשל: '+fbMsg(e)}
   S.busy=false;render();
 }
@@ -172,21 +205,22 @@ function render(){
     :'<p class="muted">עדיין לא הועלה תוכן מאקסל. האתר משתמש רק בתוכן המובנה.</p>';
   let up='';
   if(S.parsed){
-    const P=S.parsed,R=S.report;const total=Object.values(P.counts).reduce((a,c)=>a+c.ok,0);
+    const P=S.parsed,R=S.report;const total=R?Object.values(R.added).reduce((a,b)=>a+b,0):0;
     const errs=P.errors.length?`<h3>שגיאות (${P.errors.length}) – יש לתקן באקסל ולהעלות שוב</h3><ul class="alist">${P.errors.slice(0,200).map(e=>`<li><b>${esc(e.sheet)}</b>, שורה ${e.row}: ${esc(e.msg)}</li>`).join('')}</ul>`:'';
-    const sk=R&&R.skipped.length?`<h3>ידולגו (${R.skipped.length})</h3><p class="muted">השורות האלה תקינות, אבל היו יוצרות שאלה עם שתי תשובות נכונות או חוזרות על תוכן קיים.</p><ul class="alist">${R.skipped.slice(0,200).map(s=>`<li><b>${esc(SHEET_HE[s.sheet]||s.sheet)}</b>${s.row?`, שורה ${s.row}`:''}: ${esc(s.why)}</li>`).join('')}</ul>`:'';
+    const sk=R&&R.skipped.length?`<h3>ידולגו (${R.skipped.length})</h3><p class="muted">השורות האלה תקינות, אבל כבר הועלו, חוזרות על תוכן קיים באתר, או היו יוצרות שאלה עם שתי תשובות נכונות.</p><ul class="alist">${R.skipped.slice(0,200).map(s=>`<li><b>${esc(SHEET_HE[s.sheet]||s.sheet)}</b>${s.row?`, שורה ${s.row}`:''}: ${esc(s.why)}</li>`).join('')}</ul>`:'';
     up=`<div class="acard"><h2>בדיקת הקובץ: ${esc(P.file)}</h2>
       <table class="atable"><thead><tr><th>גיליון</th><th>שורות</th><th>תקינות</th><th>ייכנסו לאתר</th></tr></thead><tbody>
       ${SHEETS.map(s=>`<tr><td>${s.name}</td><td class="num">${P.counts[s.key].rows}</td><td class="num">${P.counts[s.key].ok}</td><td class="num">${R?R.added[s.key]:'-'}</td></tr>`).join('')}</tbody></table>
-      <p class="muted" style="font-size:13px">בקטעי קריאה הספירה היא של שאלות. בקטגוריות: קטגוריות חדשות או קיימות שקיבלו מילים.</p>
+      <p class="muted" style="font-size:13px">בקטעי קריאה הספירה היא של שאלות. בקטגוריות: מילים חדשות.</p>
       ${errs}${sk}
-      <div class="arow"><button class="btn primary" id="aPublish" ${P.errors.length||!total||S.busy?'disabled':''}>${S.busy?'מפרסם...':'פרסום לאתר'}</button><button class="btn ghost" id="aCancel">ביטול</button></div>
-      ${P.errors.length?'<p class="muted" style="font-size:13px">אי אפשר לפרסם כל עוד יש שגיאות.</p>':''}</div>`;
+      <label class="arow" style="font-size:14px"><input type="checkbox" id="aReplace" ${S.replace?'checked':''}> להחליף את כל מה שהועלה קודם בקובץ הזה (לתיקון או מחיקה של שורות)</label>
+      <div class="arow"><button class="btn primary" id="aPublish" ${P.errors.length||(!total&&!S.replace)||S.busy?'disabled':''}>${S.busy?'מפרסם...':S.replace?'החלפה ופרסום':`הוספה לאתר (${total})`}</button><button class="btn ghost" id="aCancel">ביטול</button></div>
+      ${P.errors.length?'<p class="muted" style="font-size:13px">אי אפשר לפרסם כל עוד יש שגיאות.</p>':!total&&!S.replace?'<p class="muted" style="font-size:13px">אין בקובץ שום דבר חדש להוסיף.</p>':''}</div>`;
   }
   A.innerHTML=`${err}${msg}
    <div class="acard"><div class="arow" style="justify-content:space-between"><span>מחובר: <b dir="ltr">${esc(S.user.email)}</b></span><button class="btn small ghost" id="aOut">יציאה</button></div></div>
    <div class="acard"><h2>1. הורדת הטמפלט</h2><p>קובץ אקסל עם גיליון הוראות, גיליון לכל סוג תרגיל ושורות דוגמה.</p><button class="btn green" id="aTpl">הורדת טמפלט אקסל</button></div>
-   <div class="acard"><h2>2. העלאת הקובץ המלא</h2><p>הדף בודק כל שורה לפני הפרסום. שום דבר לא עולה לאתר בלי לחיצה על "פרסום".</p>
+   <div class="acard"><h2>2. העלאת הקובץ</h2><p>הדף בודק כל שורה. בפרסום נוספות רק השורות החדשות, ומה שכבר הועלה נשאר. שום דבר לא עולה לאתר בלי לחיצה על הכפתור.</p>
      <label class="btn primary" for="aFile">בחירת קובץ אקסל</label><input type="file" id="aFile" accept=".xlsx,.xls" hidden></div>
    ${up}
    <div class="acard"><h2>התוכן שהועלה כרגע</h2>${curHtml}</div>`;
@@ -202,9 +236,10 @@ document.addEventListener('click',e=>{
   if(id==='aCancel'){S.parsed=null;S.report=null;render()}
 });
 document.addEventListener('change',async e=>{
+  if(e.target.id==='aReplace'){S.replace=e.target.checked;if(S.parsed&&!S.parsed.errors.length)S.report=previewMerge(S.parsed.data,S.replace);render();return}
   if(e.target.id!=='aFile'||!e.target.files[0])return;
   const f=e.target.files[0];S.msg='';S.err='';
-  try{const P=parseWorkbook(await f.arrayBuffer());P.file=f.name;S.parsed=P;S.report=P.errors.length?null:previewMerge(P.data)}
+  try{const P=parseWorkbook(await f.arrayBuffer());P.file=f.name;S.parsed=P;S.report=P.errors.length?null:previewMerge(P.data,S.replace)}
   catch(err){console.error(err);S.err='לא הצלחתי לקרוא את הקובץ. ודאו שזה קובץ אקסל (xlsx) שנבנה מהטמפלט.'}
   e.target.value='';render();
 });
