@@ -31,5 +31,27 @@ service cloud.firestore {
                       || get(/databases/$(database)/documents/leagues/$(code)).data.owner == request.auth.uid);
       }
     }
+
+    // Penalty duels: only the two players can see a duel. The inviter creates it;
+    // each player may only add their own shots (a writes ra, b writes rb).
+    match /duels/{id} {
+      allow read: if request.auth != null
+                  && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+      allow create: if request.auth != null
+                    && request.resource.data.a == request.auth.uid
+                    && request.resource.data.b is string
+                    && request.resource.data.b != request.auth.uid
+                    && request.resource.data.status == 'invite'
+                    && request.resource.data.ra.size() == 0
+                    && request.resource.data.rb.size() == 0;
+      allow update: if request.auth != null
+                    && request.resource.data.a == resource.data.a
+                    && request.resource.data.b == resource.data.b
+                    && request.resource.data.status in ['invite', 'live', 'done', 'declined', 'cancelled']
+                    && request.resource.data.ra.size() <= 12
+                    && request.resource.data.rb.size() <= 12
+                    && ((request.auth.uid == resource.data.a && request.resource.data.rb == resource.data.rb)
+                     || (request.auth.uid == resource.data.b && request.resource.data.ra == resource.data.ra));
+    }
   }
 }

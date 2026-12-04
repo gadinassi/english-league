@@ -352,3 +352,40 @@ body.in-match #adFooter{display:none}
 .pres.on{color:var(--good);font-weight:700}
 .onlinebar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 10px;font-size:14px}
 .onlinebar .chip{padding:3px 10px;font-size:13px}
+/* penalty duel */
+.mode.duelcard{background:linear-gradient(135deg,#1d3f8f,#2c5bd6)}
+.dboard{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.dside{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;transition:background .2s}
+.dside.active{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.dname{display:flex;gap:8px;align-items:center;min-width:0}
+.dname b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshots{display:flex;gap:5px;flex-wrap:wrap}
+.dshots i{width:22px;height:22px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:#fff}
+.dshots i.g{background:var(--good);border:0}
+.dshots i.m{background:var(--bad);border:0}
+.dshots i.now{border:2px solid var(--accent);animation:pulse 1.2s infinite}
+.dscore{font-size:clamp(30px,6vw,44px);font-weight:800;padding:0 6px}
+.dscene{position:relative;max-width:380px;margin:0 auto 10px;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.dscene svg{display:block;width:100%;height:auto}
+.dscene .dball,.dscene .dkeeper{transform-box:fill-box;transform-origin:center}
+.dscene.goal .dball{animation:dGoal .7s ease-out forwards}
+.dscene.goal .dkeeper{animation:dDive .6s ease-out forwards}
+.dscene.save .dball{animation:dSaved .55s ease-out forwards}
+.dscene.save .dkeeper{animation:dJump .5s ease-out forwards}
+@keyframes dGoal{to{transform:translate(calc(var(--dir)*-62px),-92px) scale(.62)}}
+@keyframes dDive{to{transform:translate(calc(var(--dir)*48px),14px) rotate(calc(var(--dir)*75deg))}}
+@keyframes dSaved{to{transform:translate(0,-62px) scale(.72)}}
+@keyframes dJump{50%{transform:translateY(-14px)}to{transform:translateY(-6px)}}
+.dbig{position:absolute;inset:auto 0 12px;text-align:center;font-size:clamp(26px,6vw,40px);font-weight:900;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);animation:pop .4s .35s both}
+.dbig.no{color:#ffd9d9}
+.dturn{text-align:center;font-size:18px;margin:0 0 10px;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--c) 18%,var(--surface));border:2px solid var(--c)}
+.dtimer{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:4px 0 10px}
+.dtimer i{display:block;height:100%;background:linear-gradient(90deg,var(--bad),var(--accent),var(--good));animation-name:dTime;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes dTime{from{width:100%}to{width:0}}
+.duelopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.dinv-ball svg{width:64px;height:64px}
+.dinv-ball{text-align:center}
+.dinv-ball.spin svg{animation:spin 1.6s linear infinite}
+.duelinv{text-align:center}
+@media (max-width:560px){.dboard{grid-template-columns:1fr 1fr}.dscore{grid-column:1/-1;grid-row:1;text-align:center}}
+@media (prefers-reduced-motion: reduce){.dscene *,.dbig,.dinv-ball svg{animation:none!important}}

@@ -280,11 +280,37 @@ const Backend = (() => {
     try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', memberUid)) } catch (e) { throw fail('save', authMessage(e)) }
   }
 
+  /* ---------- penalty duels between two online students ---------- */
+  // duels/{id}: a = inviter, b = invited; ra / rb = each side's shots (true = goal).
+  // status: invite -> live -> done (or declined / cancelled). Each side writes only its own shots.
+  async function createDuel(o) {
+    if (mode !== 'cloud' || !profile) throw fail('mode', 'דו קרב עם חבר מרחוק דורש חיבור לשרת.');
+    const p = profile, now = Date.now();
+    const data = { a: uid, an: p.name, at: p.team || '', ac: p.color || '#3a3f4a', ag: p.grade,
+      b: o.b, bn: o.bn || '', bt: o.bt || '', bc: o.bc || '#3a3f4a', bg: o.bg || p.grade,
+      status: 'invite', ra: [], rb: [], created: now, updated: now };
+    try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'duels'), data); return ref.id } catch (e) { throw fail('save', authMessage(e)) }
+  }
+  async function updateDuel(id, data) {
+    if (mode !== 'cloud') return;
+    try { await fb.F.updateDoc(fb.F.doc(fb.db, 'duels', id), { ...data, updated: Date.now() }) } catch (e) { throw fail('save', authMessage(e)) }
+  }
+  function watchDuel(id, cb) {
+    if (mode !== 'cloud') return () => { };
+    return fb.F.onSnapshot(fb.F.doc(fb.db, 'duels', id), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => console.error('duel watch', e));
+  }
+  function watchInvites(cb) {
+    if (mode !== 'cloud' || !uid) return () => { };
+    const F = fb.F;
+    return F.onSnapshot(F.query(F.collection(fb.db, 'duels'), F.where('b', '==', uid), F.where('status', '==', 'invite')),
+      s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.error('invite watch', e));
+  }
+
   window.addEventListener('pagehide', () => { flushAll() });
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites,
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),
     get mode() { return mode }, get uid() { return uid }, get profile() { return profile }

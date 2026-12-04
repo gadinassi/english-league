@@ -294,7 +294,7 @@ function renderHub(){
   const p=cur();
   const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy]];
   let body='';
-  if(UI.tab==='learn')body=LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
+  if(UI.tab==='learn')body=LS.duel?renderDuel():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
   else if(UI.tab==='team')body=renderTeam();
   else if(UI.tab==='shop')body=renderShop();
   else body=renderLeague();
@@ -320,7 +320,7 @@ function renderLearnHome(){
   const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
   const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
   const groups=[
-   ['',[['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature']]],
+   ['',[['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],['duel','דו קרב פנדלים','שני שחקנים: כל תשובה נכונה היא בעיטה לשער','חדש','feature duelcard']]],
    ['מילים',[
     ['vocab','אוצר מילים','מאנגלית לעברית ובחזרה',''],
     ['flash','כרטיסיות','לומדים מילים חדשות, בלי לחץ','לימוד'],
@@ -337,7 +337,7 @@ function renderLearnHome(){
     ['reading','הבנת הנקרא','קוראים קטע ועונים','‎+10',READING[b].length?'':'off'],
     ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']]]];
   const modeBtn=m=>`
-        <button class="mode ${m[4]==='feature'?'feature':''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
+        <button class="mode ${m[4]&&m[4]!=='off'?m[4]:''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
           ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`;
   return `
   <div class="learn-grid">
@@ -599,6 +599,7 @@ function renderFriends(){
           <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${esc(initial(m.name))}<i class="pdot ${on?'on':''}" title="${on?'מחובר עכשיו':'לא מחובר'}"></i></span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div><div class="pres ${on?'on':''}">${presenceText(m,on)}</div></div></div></td>
           <td class="num">${m.w||0}-${m.d||0}-${m.l||0}</td><td class="num"><b>${m.lp||0}</b></td><td class="num hide-sm">${fmt(m.xp)}</td>
           <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
+          ${!isMe&&on&&cloud&&UI.lcode!=='LOCAL'?`<button class="btn small green" data-act="d_invite" data-u="${esc(m.uid)}" title="דו קרב פנדלים בזמן אמת">דו קרב</button>`:''}
           ${owner?`<button class="linkbtn" data-act="kick" data-u="${esc(m.uid)}" title="הסרה מהליגה">הסרה</button>`:''}</td></tr>`}).join('');
       table=`${chips}<div class="box">
         <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)} ${UI.lcode!=='LOCAL'?`<span class="status">${D.info.public?'פתוחה':'עם קוד'}</span>`:''}</h2>
@@ -610,7 +611,7 @@ function renderFriends(){
           <button class="btn small ghost" data-act="lrefresh">רענון</button>
           ${UI.lcode!=='LOCAL'&&D.info.owner===Backend.uid?`<button class="btn small ghost" data-act="togglePublic" data-c="${esc(UI.lcode)}" data-v="${D.info.public?'0':'1'}">${D.info.public?'להפוך לליגה סגורה (רק עם קוד)':'להפוך לליגה פתוחה לכולם'}</button>`:''}
           ${UI.lcode!=='LOCAL'?`<button class="linkbtn" data-act="leave" data-c="${esc(UI.lcode)}">עזיבת הליגה</button>`:''}</div>
-        <p class="muted" style="font-size:13px;margin:8px 0 0">מאתגרים חבר ומשחקים מול הקבוצה שלו. ניצחון 3 נקודות ליגה, תיקו נקודה אחת.</p></div>`;
+        <p class="muted" style="font-size:13px;margin:8px 0 0">מאתגרים חבר ומשחקים מול הקבוצה שלו. ניצחון 3 נקודות ליגה, תיקו נקודה אחת. ליד חבר מחובר יש גם כפתור דו קרב: פנדלים בזמן אמת, כל בעיטה היא שאלה.</p></div>`;
     }
   }else table=`<div class="box"><h3>עוד לא בליגה</h3><p class="muted" style="margin:0">הצטרפו עם קוד שקיבלתם מהמורה או מחבר, או פתחו ליגה חדשה.</p></div>`;
   return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}${openBox(p)}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
@@ -652,11 +653,11 @@ async function loadLeague(code){
 
 /* ============ WHO IS ONLINE ============ */
 const ONLINE_MS=150000;
-const ACT_HE={learn:'לומד עכשיו',match:'משחק עכשיו',menu:'באתר'};
+const ACT_HE={learn:'לומד עכשיו',match:'משחק עכשיו',duel:'בדו קרב',menu:'באתר'};
 const isOnline=m=>!!m&&(m.uid===Backend.uid||(m.act!=='off'&&m.lastSeen>0&&Date.now()-m.lastSeen<ONLINE_MS));
 function ago(ts){const mins=Math.max(1,Math.round((Date.now()-ts)/60000));if(mins<60)return 'לפני '+mins+' דק׳';const h=Math.round(mins/60);if(h<24)return 'לפני '+h+' שע׳';return 'לפני '+Math.round(h/24)+' ימים'}
 function presenceText(m,on){
-  if(on){const a=m.uid===Backend.uid?(M?'match':LS.lesson&&!LS.lesson.done?'learn':'menu'):m.act;return 'מחובר'+(a&&a!=='menu'&&ACT_HE[a]?' · '+ACT_HE[a]:'')}
+  if(on){const a=m.uid===Backend.uid?(M?'match':LS.duel?'duel':LS.lesson&&!LS.lesson.done?'learn':'menu'):m.act;return 'מחובר'+(a&&a!=='menu'&&ACT_HE[a]?' · '+ACT_HE[a]:'')}
   return m.lastSeen>0?'נראה '+ago(m.lastSeen):'';
 }
 function onlineBar(members){
@@ -958,10 +959,10 @@ function enterHub(){
   UI.diff=bandOf(p.grade)===0?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
-  Backend.startPresence();
+  Backend.startPresence();duelListen();
   if(UI.pendingJoin)handlePendingJoin();
 }
-async function doLogout(){LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}
+async function doLogout(){if(LS.duel)duelExit(true);duelUnlisten();LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}
 
 /* ============ EVENTS ============ */
 document.addEventListener('click',e=>{
@@ -980,7 +981,7 @@ document.addEventListener('click',e=>{
     case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
     case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';render();break;
     case 'diff':UI.diff=+el.dataset.d;render();break;
-    case 'start':if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
+    case 'start':if(el.dataset.mode==='duel'){duelSetup();break}if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
     case 'flashFlip':LS.flash.flip=!LS.flash.flip;render();break;
     case 'flashNext':flashMove(1);break;
     case 'flashPrev':flashMove(-1);break;
