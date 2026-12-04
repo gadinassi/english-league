@@ -45,7 +45,8 @@ service cloud.firestore {
     }
 
     // Penalty duels: only the two players can see a duel. The inviter creates it;
-    // each player may only add their own shots (a writes ra, b writes rb).
+    // each player may only add their own shots (a writes ra, b writes rb) and their own chat (ca / cb).
+    // Chat entries are only numbers pointing at fixed phrases in the app, never free text.
     match /duels/{id} {
       allow read: if request.auth != null
                   && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
@@ -62,8 +63,12 @@ service cloud.firestore {
                     && request.resource.data.status in ['invite', 'live', 'done', 'declined', 'cancelled']
                     && request.resource.data.ra.size() <= 12
                     && request.resource.data.rb.size() <= 12
-                    && ((request.auth.uid == resource.data.a && request.resource.data.rb == resource.data.rb)
-                     || (request.auth.uid == resource.data.b && request.resource.data.ra == resource.data.ra));
+                    && request.resource.data.get('ca', []).size() <= 40
+                    && request.resource.data.get('cb', []).size() <= 40
+                    && ((request.auth.uid == resource.data.a && request.resource.data.rb == resource.data.rb
+                         && request.resource.data.get('cb', []) == resource.data.get('cb', []))
+                     || (request.auth.uid == resource.data.b && request.resource.data.ra == resource.data.ra
+                         && request.resource.data.get('ca', []) == resource.data.get('ca', [])));
     }
   }
 }

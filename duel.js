@@ -11,6 +11,12 @@ const LOBBY_MS=90000,FRIEND_MS=150000,INVITE_MS=180000;
 DZ.first=new Map();DZ.retry=null;   // invite id -> when THIS device first saw it (phone and PC clocks may differ)
 const duelTypes=()=>{const t=['en2he','he2en','grammar','grammar','missing','opp','odd'];if(canSpeak())t.push('listen');return t};
 const duelScore=r=>r.filter(Boolean).length;
+/* Quick chat: fixed phrases only (no free text). Stored as {m: phrase index, t: time} in ca / cb. */
+const CHAT=[
+ ['Good luck!','בהצלחה!','🍀'],['Nice shot!','בעיטה יפה!','⚽'],['Great save!','הצלה יפה!','🧤'],['Wow!','וואו!','😮'],
+ ['Oops!','אופס!','😅'],['That was hard!','זה היה קשה!','🤯'],['You are good!','אתה טוב!','👏'],["Let's go!",'יאללה!','🔥'],
+ ['Well played!','שיחקת יפה!','🤝'],['Thank you!','תודה!','😊'],['Good game!','משחק טוב!','🏆'],['Rematch?','עוד משחק?','🔄']];
+const CHAT_KEEP=30,CHAT_GAP=1500;
 function duelOver(res){
   const [a,b]=res,sa=duelScore(a),sb=duelScore(b);
   if(a.length<DUEL_ROUNDS||b.length<DUEL_ROUNDS){
@@ -114,7 +120,7 @@ async function duelInvite(uid){
   try{
     const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade});
     LS.lesson=null;LS.flash=null;UI.tab='learn';
-    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid};
+    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid,chat:[[],[]]};
     DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');render();window.scrollTo(0,0);
   }catch(e){toast(e.message)}
 }
@@ -126,6 +132,7 @@ function duelOnSnap(d){
     if(d.status==='declined'||d.status==='cancelled'){toast(D.P[1].name+' לא יכול לשחק עכשיו');duelExit();return}
     return;
   }
+  duelChatIn(D,(D.me?d.ca:d.cb)||[]);
   if(D.status==='done')return;
   if(d.status==='cancelled'){toast('ההזמנה בוטלה');duelExit();return}
   D.res[1-D.me]=(D.me?d.ra:d.rb)||[];
@@ -133,6 +140,33 @@ function duelOnSnap(d){
   if(D.status==='wait'){duelNext();return}
   if(duelOver(D.res)&&!(D.status==='play'&&D.answered)){duelFinish();return}
   const b=$('#duelBoard');if(b)b.outerHTML=duelBoard(D);
+}
+/* ---------- quick chat ---------- */
+function duelChatIn(D,theirs){
+  if(!D.chat)D.chat=[[],[]];const k=1-D.me,before=D.chat[k].length;D.chat[k]=theirs.slice(-CHAT_KEEP);
+  if(theirs.length>before&&before>=0){const last=theirs[theirs.length-1];if(last&&CHAT[last.m]){D.pop={k,m:last.m,t:Date.now()};setTimeout(duelChatRefresh,3600)}}
+  if(theirs.length!==before)duelChatRefresh();
+}
+function duelSay(m){
+  const D=LS.duel;if(!D||D.mode!=='online'||!CHAT[m]||['inviting','setup'].includes(D.status))return;
+  const now=Date.now();if(now-(D.lastSay||0)<CHAT_GAP)return;D.lastSay=now;
+  if(!D.chat)D.chat=[[],[]];D.chat[D.me]=D.chat[D.me].concat({m,t:now}).slice(-CHAT_KEEP);
+  D.pop={k:D.me,m,t:now};
+  Backend.updateDuel(D.id,{[D.me?'cb':'ca']:D.chat[D.me]}).catch(e=>toast(e.message));
+  duelChatRefresh();
+}
+function duelChatRefresh(){const c=$('#duelChat');if(c&&LS.duel)c.outerHTML=duelChat(LS.duel)}
+function duelChat(D){
+  if(D.mode!=='online'||['inviting','setup'].includes(D.status))return '';
+  const all=[];(D.chat||[[],[]]).forEach((arr,k)=>arr.forEach(e=>{if(CHAT[e.m])all.push({k,m:e.m,t:e.t||0})}));
+  all.sort((a,b)=>a.t-b.t);
+  const recent=all.slice(-5).map(e=>{const c=CHAT[e.m],mine=e.k===D.me;
+    return `<div class="cmsg ${mine?'mine':''}"><small>${esc(mine?'אתם':D.P[e.k].name)}</small><span class="cbub">${c[2]} <span class="en">${say(c[0])}</span> <span class="che">${esc(c[1])}</span></span></div>`}).join('');
+  const fresh=D.pop&&Date.now()-D.pop.t<3500&&D.pop.k!==D.me;
+  return `<div class="dchat" id="duelChat">
+    ${fresh?`<div class="cpop" style="--c:${safeColor(D.P[D.pop.k].color)}">${esc(D.P[D.pop.k].name)}: ${CHAT[D.pop.m][2]} <span class="en">${esc(CHAT[D.pop.m][0])}</span></div>`:''}
+    <div class="clog">${recent||'<span class="muted" style="font-size:13px">שלחו הודעה ליריב. ההודעות באנגלית, עם תרגום.</span>'}</div>
+    <div class="cbtns">${CHAT.map((c,i)=>`<button class="cbtn" data-act="d_say" data-m="${i}" title="${esc(c[1])}">${c[2]} <span class="en">${esc(c[0])}</span></button>`).join('')}</div></div>`;
 }
 function duelListen(){
   duelUnlisten();clearTimeout(DZ.retry);
@@ -169,7 +203,7 @@ async function duelAccept(id){
   const O=LS.duel;if(O&&O.mode==='online'&&O.status==='inviting'){Backend.updateDuel(O.id,{status:'cancelled'}).catch(()=>{});if(DZ.off){DZ.off();DZ.off=null}}
   duelOnlineStop();Backend.leaveLobby();
   const p=cur();LS.lesson=null;LS.flash=null;UI.tab='learn';
-  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade},{name:p.name,team:p.team,color:p.color,grade:p.grade}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0};
+  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade},{name:p.name,team:p.team,color:p.color,grade:p.grade}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0,chat:[d.ca||[],d.cb||[]]};
   DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');duelNext();window.scrollTo(0,0);
 }
 function duelDecline(id){DZ.seen.add(id);showInvite();Backend.updateDuel(id,{status:'declined'}).catch(()=>{})}
@@ -290,7 +324,7 @@ function renderDuel(){
       ${D.answered?'':`<div class="dtimer"><i style="animation-duration:${DUEL_SECS}s;animation-delay:-${el.toFixed(2)}s"></i></div>`}
       <div class="qprompt">${duelPrompt(q)}</div>${opts}${fb}</div>`;
   }
-  return `<div class="lesson duel">${head}${duelBoard(D)}${D.status==='play'||D.status==='done'?duelScene(D):''}${main}</div>`;
+  return `<div class="lesson duel">${head}${duelBoard(D)}${D.status==='play'||D.status==='done'?duelScene(D):''}${main}${duelChat(D)}</div>`;
 }
 
 /* ---------- events ---------- */
@@ -306,6 +340,7 @@ document.addEventListener('click',e=>{
     case 'd_toLeague':duelExit(true);UI.tab='league';UI.league='friends';render();break;
     case 'd_invite':duelInvite(el.dataset.u);break;
     case 'd_lobby':duelToggleLobby();break;
+    case 'd_say':duelSay(+el.dataset.m);break;
     case 'd_accept':duelAccept(el.dataset.id);break;
     case 'd_decline':duelDecline(el.dataset.id);break;
   }

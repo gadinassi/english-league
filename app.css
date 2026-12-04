@@ -383,6 +383,18 @@ body.in-match #adFooter{display:none}
 .dtimer i{display:block;height:100%;background:linear-gradient(90deg,var(--bad),var(--accent),var(--good));animation-name:dTime;animation-timing-function:linear;animation-fill-mode:forwards}
 @keyframes dTime{from{width:100%}to{width:0}}
 .donline{grid-column:1/-1}
+.dchat{position:relative;margin-top:12px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:10px 12px}
+.clog{display:flex;flex-direction:column;gap:6px;min-height:34px;margin-bottom:8px}
+.cmsg{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.cmsg.mine{align-items:flex-start}
+.cmsg small{font-size:11px;color:var(--ink-soft)}
+.cbub{background:var(--surface-2);border-radius:14px;padding:6px 12px;font-size:15px}
+.cmsg.mine .cbub{background:color-mix(in srgb,var(--blue) 18%,var(--surface))}
+.che{font-size:12px;color:var(--ink-soft)}
+.cbtns{display:flex;flex-wrap:wrap;gap:6px}
+.cbtn{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer}
+.cbtn:hover{border-color:var(--blue)}
+.cpop{position:fixed;top:14px;left:0;right:0;margin:0 auto;width:max-content;max-width:90vw;z-index:60;font-size:17px;background:var(--c);color:#fff;font-weight:700;border-radius:14px;padding:6px 12px;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:pop .3s both}
 .donline .openrow .crest{position:relative}
 .duelopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .dinv-ball svg{width:64px;height:64px}
