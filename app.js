@@ -291,6 +291,7 @@ function renderLogin(){
         <div class="field"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
         <div class="err" id="l-err" role="alert">${esc(UI.authErr)}</div>
         <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>${I.lock}כניסה</button><button class="btn ghost" type="button" data-act="signupOpen">משתמש חדש</button></div>
+        <button type="button" class="linkbtn" data-act="ac_forgot" style="margin-top:8px">שכחתי את הסיסמה</button>
         ${modeNote()}
       </form>
       <div class="howto" style="margin-top:0">
@@ -324,7 +325,7 @@ function renderHub(){
   <main class="wrap" style="padding-top:0">
     <nav class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${UI.tab===t[0]}" data-act="tab" data-tab="${t[0]}">${t[2]}${t[1]}</button>`).join('')}</nav>
     <section class="panel">${body}</section>
-    <div class="hubfoot">${statsChip('foot')}${modeNote()}<button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></div>
+    <div class="hubfoot">${statsChip('foot')}${modeNote()}<span class="acctlinks"><button class="linkbtn" data-act="ac_pw">שינוי סיסמה</button><button class="linkbtn" data-act="ac_rc">קוד שחזור</button><button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></span></div>
   </main>`;
 }
 function renderLearnHome(){
@@ -707,6 +708,7 @@ function renderModal(){
       <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>יצירה והתחלה</button><button class="btn ghost" type="button" data-act="closeModal">ביטול</button></div>
     </form></div>`;
     const n=$('#f-name');if(n&&!m.focused){n.focus();m.focused=true}
+  }else if(typeof renderAccountModal==='function'&&renderAccountModal(L,m)){
   }else if(m.type==='deleteAccount'){
     L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><div class="modal"><h2>למחוק את החשבון?</h2>
       <p>כל הנקודות, הקבוצה וההתקדמות של ${esc(cur()?.name)} יימחקו, והקבוצה תוסר מכל הליגות. אי אפשר לשחזר.</p>
@@ -963,6 +965,7 @@ async function doSignup(){
     const team=(m.team||'').trim().slice(0,22);
     await Backend.signUp(m.name,m.pass,(name,uid)=>newProfile(name,uid,m.grade,team||('הקבוצה של '+name),m.color));
     UI.modal=null;enterHub();toast('ברוכים הבאים! קיבלתם 60 נקודות וכרטיס למשחק');
+    const pw=m.pass;Backend.createRecovery(pw).then(code=>{UI.modal={type:'recovery',code,why:'signup'};renderModal()}).catch(e=>{console.error(e);toast(e.message)});
   }catch(e){m.err=e.message;UI.busy=false;renderModal();return}
   UI.busy=false;
 }

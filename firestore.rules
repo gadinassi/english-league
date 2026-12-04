@@ -32,6 +32,20 @@ service cloud.firestore {
       }
     }
 
+    // Password recovery: the password sealed (AES-GCM) under a key derived from the student's recovery code.
+    // Anyone may fetch one record by its id (needed before signing in); it is useless without the code.
+    // Listing is not allowed, and only the owner can write or delete it.
+    match /recovery/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.ct is string && request.resource.data.ct.size() < 400;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.ct is string && request.resource.data.ct.size() < 400;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
     // Site counter: one tiny document per student holding only the last-seen time (no name, nothing else).
     // Anyone may count them, so the home page can show "N students, M online now".
     match /presence/{uid} {

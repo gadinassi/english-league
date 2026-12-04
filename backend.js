@@ -124,9 +124,88 @@ const Backend = (() => {
     if (mode === 'cloud' && fb) { try { await fb.A.signOut(fb.auth) } catch (e) { } }
     uid = null; profile = null;
   }
+  /* ---------- password change and recovery code ----------
+     These accounts have no real e-mail, so "reset by e-mail" is impossible. Instead the student keeps a
+     12-character recovery code, shown once. Cloud: the password is sealed with AES-GCM under a key derived
+     from the code (PBKDF2-SHA256, 200,000 rounds) and stored at recovery/{id}; without the code it cannot
+     be opened. Local: a PBKDF2 hash of the code is kept with the account. */
+  const RC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const enc8 = s => new TextEncoder().encode(s);
+  const b64 = u8 => btoa(String.fromCharCode(...u8));
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const recId = u => emailOf(u).split('@')[0];
+  function newRecoveryCode() { const s = [...crypto.getRandomValues(new Uint32Array(12))].map(n => RC[n % 32]).join(''); return s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8) }
+  async function codeKey(code, salt) {
+    const k = await crypto.subtle.importKey('raw', enc8(normCode(code)), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(code, pw) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await codeKey(code, salt), enc8(pw)));
+    return { salt: b64(salt), iv: b64(iv), ct: b64(ct) };
+  }
+  async function unseal(code, r) {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, await codeKey(code, unb64(r.salt)), unb64(r.ct));
+    return new TextDecoder().decode(pt);
+  }
+  const newSalt = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+  async function cloudSealTo(name, ownerUid, code, pw) {
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'recovery', recId(name)), { uid: ownerUid, v: 1, updated: Date.now(), ...(await seal(code, pw)) }) }
+    catch (e) { throw fail('save', 'קוד השחזור לא נשמר: ' + authMessage(e)) }
+  }
+  async function storeRecovery(code, password) {
+    if (!profile) throw fail('auth', 'צריך להיות מחוברים.');
+    if (mode === 'cloud') return cloudSealTo(profile.name, uid, code, password);
+    const acc = lsGet(LS_ACC, {}), a = acc[keyOf(profile.name)]; if (!a) return;
+    a.rsalt = newSalt(); a.rhash = await pbkdf2(normCode(code), a.rsalt);
+    if (!lsSet(LS_ACC, acc)) throw fail('save', 'הדפדפן לא מאפשר לשמור נתונים.');
+  }
+  async function createRecovery(password) { const code = newRecoveryCode(); await storeRecovery(code, password); return code }
+  async function checkPassword(password) {
+    if (!profile) throw fail('auth', 'צריך להיות מחוברים.');
+    if (!password) throw fail('input', 'כתבו את הסיסמה הנוכחית.');
+    if (mode === 'cloud') {
+      try { await fb.A.reauthenticateWithCredential(fb.auth.currentUser, fb.A.EmailAuthProvider.credential(emailOf(profile.name), password)) }
+      catch (e) { throw fail('auth', String(e.code || '').includes('too-many') ? authMessage(e) : 'הסיסמה הנוכחית לא נכונה.') }
+    } else {
+      const a = lsGet(LS_ACC, {})[keyOf(profile.name)];
+      if (!a || await pbkdf2(password, a.salt) !== a.hash) throw fail('auth', 'הסיסמה הנוכחית לא נכונה.');
+    }
+  }
+  function checkNew(pw) { if (String(pw || '').length < 6) throw fail('input', 'הסיסמה החדשה צריכה לפחות 6 תווים.') }
+  async function changePassword(current, newPw) {
+    checkNew(newPw); await checkPassword(current);
+    if (mode === 'cloud') { try { await fb.A.updatePassword(fb.auth.currentUser, newPw) } catch (e) { throw fail('auth', authMessage(e)) } }
+    else { const acc = lsGet(LS_ACC, {}), a = acc[keyOf(profile.name)]; a.salt = newSalt(); a.hash = await pbkdf2(newPw, a.salt); lsSet(LS_ACC, acc) }
+    return createRecovery(newPw);            // the old code sealed the old password, so issue a new one
+  }
+  async function renewRecovery(current) { await checkPassword(current); return createRecovery(current) }
+  async function recoverPassword(username, code, newPw) {
+    const u = norm(username);
+    if (!u) throw fail('input', 'כתבו שם משתמש.');
+    if (normCode(code).length !== 12) throw fail('input', 'קוד השחזור הוא 12 אותיות ומספרים, למשל ABCD-EFGH-JK23.');
+    checkNew(newPw);
+    if (mode === 'cloud') {
+      let r; try { r = await fb.F.getDoc(fb.F.doc(fb.db, 'recovery', recId(u))) } catch (e) { throw fail('save', authMessage(e)) }
+      if (!r.exists()) throw fail('auth', 'לשם המשתמש הזה אין קוד שחזור.');
+      let oldPw; try { oldPw = await unseal(code, r.data()) } catch (e) { throw fail('auth', 'קוד השחזור לא נכון.') }
+      try { await fb.A.signInWithEmailAndPassword(fb.auth, emailOf(u), oldPw) }
+      catch (e) { throw fail('auth', String(e.code || '').includes('too-many') ? authMessage(e) : 'הקוד נכון, אבל הסיסמה כבר שונתה מאז שהוא נוצר. נסו את הסיסמה האחרונה שבחרתם.') }
+      try { await fb.A.updatePassword(fb.auth.currentUser, newPw) } catch (e) { throw fail('auth', authMessage(e)) }
+      await cloudSealTo(u, fb.auth.currentUser.uid, code, newPw).catch(() => { });   // the same code keeps working
+      return signIn(u, newPw);
+    }
+    const acc = lsGet(LS_ACC, {}), a = acc[keyOf(u)];
+    if (!a || !a.rhash || await pbkdf2(normCode(code), a.rsalt) !== a.rhash) throw fail('auth', 'שם המשתמש או קוד השחזור לא נכונים.');
+    a.salt = newSalt(); a.hash = await pbkdf2(newPw, a.salt); lsSet(LS_ACC, acc);
+    return signIn(u, newPw);
+  }
+
   async function deleteAccount() {
     const p = profile; if (!p) return;
     if (mode === 'cloud') {
+      try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'recovery', recId(p.name))) } catch (e) { }
       for (const code of (p.leagues || [])) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'students', uid)) } catch (e) { }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'presence', uid)) } catch (e) { }
@@ -362,6 +441,7 @@ const Backend = (() => {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
     ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats,
+    createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
     onMessage: f => listeners.push(f),
