@@ -300,11 +300,11 @@ const Backend = (() => {
     if (mode !== 'cloud') return () => { };
     return fb.F.onSnapshot(fb.F.doc(fb.db, 'duels', id), s => cb(s.exists() ? { id: s.id, ...s.data() } : null), e => console.error('duel watch', e));
   }
-  function watchInvites(cb) {
+  function watchInvites(cb, onErr) {
     if (mode !== 'cloud' || !uid) return () => { };
     const F = fb.F;
     return F.onSnapshot(F.query(F.collection(fb.db, 'duels'), F.where('b', '==', uid), F.where('status', '==', 'invite')),
-      s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.error('invite watch', e));
+      s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error('invite watch', e); if (onErr) onErr(e) });
   }
 
   /* ---------- duel lobby: students who asked to be found by anyone ---------- */

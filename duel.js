@@ -7,7 +7,8 @@
    - online: two students from the same league, live, through Backend duels */
 const DUEL_ROUNDS=5, DUEL_MAX=10, DUEL_SECS=20, DUEL_WIN=40, DUEL_DRAW=15, DUEL_DAILY=5;
 const DZ={off:null,invOff:null,invites:[],seen:new Set(),timer:null,invT:null,lobOff:null,lobby:[],friends:[],fT:null,fLoading:false};
-const LOBBY_MS=90000,FRIEND_MS=150000;
+const LOBBY_MS=90000,FRIEND_MS=150000,INVITE_MS=180000;
+DZ.first=new Map();DZ.retry=null;   // invite id -> when THIS device first saw it (phone and PC clocks may differ)
 const duelTypes=()=>{const t=['en2he','he2en','grammar','grammar','missing','opp','odd'];if(canSpeak())t.push('listen');return t};
 const duelScore=r=>r.filter(Boolean).length;
 function duelOver(res){
@@ -25,7 +26,7 @@ function duelQ(grade,round){
 }
 
 /* ---------- flow ---------- */
-function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade};render();duelOnlineStart()}
+function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade};render();duelOnlineStart();if(!DZ.invOff)duelListen()}
 /* ---------- who can I duel right now ---------- */
 function duelOnlineStart(){
   if(Backend.mode!=='cloud')return;
@@ -113,12 +114,13 @@ async function duelInvite(uid){
   try{
     const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade});
     LS.lesson=null;LS.flash=null;UI.tab='learn';
-    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade}],res:[[],[]],status:'inviting',coins:0,t0:Date.now()};
+    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid};
     DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');render();window.scrollTo(0,0);
   }catch(e){toast(e.message)}
 }
 function duelOnSnap(d){
   const D=LS.duel;if(!D||D.mode!=='online'||!d||d.id!==D.id)return;
+  if(D.status==='inviting'&&d.status==='invite'&&Date.now()-D.t0>5000&&!DZ.invOff)duelListen();
   if(D.status==='inviting'){
     if(d.status==='live'){D.status='ready';duelNext();return}
     if(d.status==='declined'||d.status==='cancelled'){toast(D.P[1].name+' לא יכול לשחק עכשיו');duelExit();return}
@@ -132,15 +134,28 @@ function duelOnSnap(d){
   if(duelOver(D.res)&&!(D.status==='play'&&D.answered)){duelFinish();return}
   const b=$('#duelBoard');if(b)b.outerHTML=duelBoard(D);
 }
-function duelListen(){duelUnlisten();DZ.invOff=Backend.watchInvites(list=>{DZ.invites=list.filter(d=>Date.now()-(d.created||0)<180000&&!DZ.seen.has(d.id));showInvite()})}
-function duelUnlisten(){if(DZ.invOff)DZ.invOff();DZ.invOff=null;DZ.invites=[];showInvite()}
+function duelListen(){
+  duelUnlisten();clearTimeout(DZ.retry);
+  if(Backend.mode!=='cloud'||!cur())return;
+  DZ.invOff=Backend.watchInvites(list=>{
+    const now=Date.now();list.forEach(d=>{if(!DZ.first.has(d.id))DZ.first.set(d.id,now)});
+    // ignore invites left over from long ago (generous window, the two clocks may differ)
+    DZ.invites=list.filter(d=>!DZ.seen.has(d.id)&&now-(d.created||now)<1800000);
+    // both pressed "duel" on each other: one side (smaller id) accepts the other's invite, the other just waits
+    const D=LS.duel;
+    if(D&&D.status==='inviting'&&D.ouid){const mutual=DZ.invites.find(d=>d.a===D.ouid);if(mutual&&String(Backend.uid)<String(D.ouid)){duelAccept(mutual.id);return}}
+    showInvite();
+  },()=>{DZ.invOff=null;DZ.retry=setTimeout(duelListen,15000)});   // a failed listener is dead: start a new one
+}
+const inviteFresh=d=>!DZ.seen.has(d.id)&&Date.now()-(DZ.first.get(d.id)||Date.now())<INVITE_MS;
+function duelUnlisten(){clearTimeout(DZ.retry);if(DZ.invOff)DZ.invOff();DZ.invOff=null;DZ.invites=[];showInvite()}
 function showInvite(){
   let L=document.getElementById('duelLayer');if(!L){L=document.createElement('div');L.id='duelLayer';document.body.appendChild(L)}
   clearTimeout(DZ.invT);
-  DZ.invites=DZ.invites.filter(d=>Date.now()-(d.created||0)<180000&&!DZ.seen.has(d.id));
+  DZ.invites=DZ.invites.filter(inviteFresh);
   const d=DZ.invites[0];
   if(!d){L.innerHTML='';return}
-  if((LS.duel&&LS.duel.status!=='setup')||M||UI.view!=='hub'){L.innerHTML='';DZ.invT=setTimeout(showInvite,4000);return}
+  if((LS.duel&&!['setup','inviting'].includes(LS.duel.status))||M||UI.view!=='hub'){L.innerHTML='';DZ.invT=setTimeout(showInvite,4000);return}
   L.innerHTML=`<div class="modal-bg"><div class="modal duelinv">
     <div class="dinv-ball">${I.ball}</div>
     <h2>הזמנה לדו קרב!</h2>
@@ -151,6 +166,7 @@ function showInvite(){
 async function duelAccept(id){
   const d=DZ.invites.find(x=>x.id===id);DZ.seen.add(id);showInvite();if(!d)return;
   try{await Backend.updateDuel(id,{status:'live'})}catch(e){toast(e.message);return}
+  const O=LS.duel;if(O&&O.mode==='online'&&O.status==='inviting'){Backend.updateDuel(O.id,{status:'cancelled'}).catch(()=>{});if(DZ.off){DZ.off();DZ.off=null}}
   duelOnlineStop();Backend.leaveLobby();
   const p=cur();LS.lesson=null;LS.flash=null;UI.tab='learn';
   LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade},{name:p.name,team:p.team,color:p.color,grade:p.grade}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0};
@@ -244,7 +260,7 @@ function renderDuel(){
   const head=`<div class="lhead"><button class="btn small ghost" data-act="d_exit">${D.status==='done'?'סיום':'יציאה'}</button><b>דו קרב פנדלים</b><span class="combo off">${D.mode==='online'?'בזמן אמת':'על מחשב אחד'}</span></div>`;
   if(D.status==='inviting'){
     return `<div class="lesson">${head}<div class="qcard" style="text-align:center"><div class="dinv-ball spin">${I.ball}</div>
-      <h2>מחכים ש${esc(D.P[1].name)} יקבל את ההזמנה...</h2><p class="muted">ההזמנה מופיעה אצלו על המסך. אם הוא לא עונה תוך כמה דקות, אפשר לבטל ולנסות שוב.</p>
+      <h2>מחכים ש${esc(D.P[1].name)} יקבל את ההזמנה...</h2><p class="muted">ההזמנה קופצת אצלו על המסך (גם אם הוא באמצע תרגול). אם שניכם הזמנתם זה את זה, המשחק יתחיל לבד. אם אין תגובה, בטלו ונסו שוב.</p>
       <button class="btn ghost" data-act="d_exit">ביטול ההזמנה</button></div></div>`;
   }
   let main='';
