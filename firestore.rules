@@ -58,6 +58,19 @@ service cloud.firestore {
                        || request.resource.data.keys().hasOnly(['data', 'counts', 'updated', 'by']));
     }
 
+    // Leaderboard: one public card per student (name, team, colour, grade, avatar) plus the points of
+    // today (field d<date>), this week (w<date of Sunday>) and all time (all). Only the owner writes it.
+    match /scores/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+                            && request.resource.data.uid == uid
+                            && request.resource.data.n is string && request.resource.data.n.size() <= 12
+                            && request.resource.data.all is number
+                            && request.resource.data.keys().size() <= 12
+                            && (!('av' in request.resource.data) || (request.resource.data.av is string && request.resource.data.av.size() <= 24000));
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Site counter: one tiny document per student holding only the last-seen time (no name, nothing else).
     // Anyone may count them, so the home page can show "N students, M online now".
     match /presence/{uid} {

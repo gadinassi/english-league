@@ -63,7 +63,7 @@ function duelStartLocal(){
   duelOnlineStop();Backend.leaveLobby();
   const p=cur(),D=LS.duel;const nm=($('#d-name')&&$('#d-name').value.trim().slice(0,12))||'אורח';
   const other=COLORS.find(c=>c!==p.color)||'#2c5bd6';
-  LS.duel={mode:'local',P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:nm,team:'',color:other,grade:D.grade}],res:[[],[]],status:'ready',coins:0};
+  LS.duel={mode:'local',P:[{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''},{name:nm,team:'',color:other,grade:D.grade}],res:[[],[]],status:'ready',coins:0};
   Backend.ping('duel');duelNext();
 }
 function duelTurn(D){return D.mode==='local'?(D.res[0].length<=D.res[1].length?0:1):D.me}
@@ -121,9 +121,9 @@ async function duelInvite(uid){
   const m=(LS.duel&&LS.duel.status==='setup'&&duelCandidates().find(x=>x.uid===uid))||(UI.ldata&&UI.ldata.members.find(x=>x.uid===uid));if(!m)return;
   const p=cur();duelOnlineStop();Backend.leaveLobby();
   try{
-    const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade});
+    const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade,ba:m.av||''});
     LS.lesson=null;LS.flash=null;UI.tab='learn';
-    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid,chat:[[],[]]};
+    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade,av:m.av||''}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid,chat:[[],[]]};
     DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');render();window.scrollTo(0,0);
   }catch(e){toast(e.message)}
 }
@@ -147,25 +147,26 @@ function duelOnSnap(d){
 /* ---------- quick chat ---------- */
 function duelChatIn(D,theirs){
   if(!D.chat)D.chat=[[],[]];const k=1-D.me,before=D.chat[k].length;D.chat[k]=theirs.slice(-CHAT_KEEP);
-  if(theirs.length>before&&before>=0){const last=theirs[theirs.length-1];if(last&&CHAT[last.m]){D.pop={k,m:last.m,t:Date.now()};setTimeout(duelChatRefresh,3600)}}
+  if(theirs.length>before&&before>=0){const last=theirs[theirs.length-1];if(last&&CHAT[last.m]){D.pop={k,m:last.m,t:Date.now()};D.seen=D.seen||{};D.seenAt=D.seenAt||{};D.seen[k]=last.t;D.seenAt[k]=Date.now();setTimeout(duelChatRefresh,BUBBLE_MS+100)}}
   if(theirs.length!==before)duelChatRefresh();
 }
 function duelSay(m){
   const D=LS.duel;if(!D||D.mode!=='online'||!CHAT[m]||['inviting','setup'].includes(D.status))return;
   const now=Date.now();if(now-(D.lastSay||0)<CHAT_GAP)return;D.lastSay=now;
   if(!D.chat)D.chat=[[],[]];D.chat[D.me]=D.chat[D.me].concat({m,t:now}).slice(-CHAT_KEEP);
-  D.pop={k:D.me,m,t:now};
+  D.pop={k:D.me,m,t:now};setTimeout(duelChatRefresh,BUBBLE_MS+100);
   Backend.updateDuel(D.id,{[D.me?'cb':'ca']:D.chat[D.me]}).catch(e=>toast(e.message));
   duelChatRefresh();
 }
-function duelChatRefresh(){const c=$('#duelChat');if(c&&LS.duel)c.outerHTML=duelChat(LS.duel)}
+function duelChatRefresh(){const c=$('#duelChat');if(c&&LS.duel)c.outerHTML=duelChat(LS.duel);duelBoardRefresh()}
 function duelChat(D){
   if(D.mode!=='online'||['inviting','setup'].includes(D.status))return '';
   const all=[];(D.chat||[[],[]]).forEach((arr,k)=>arr.forEach(e=>{if(CHAT[e.m])all.push({k,m:e.m,t:e.t||0})}));
   all.sort((a,b)=>a.t-b.t);
   const recent=all.slice(-5).map(e=>{const c=CHAT[e.m],mine=e.k===D.me;
     return `<div class="cmsg ${mine?'mine':''}"><small>${esc(mine?'אתם':D.P[e.k].name)}</small><span class="cbub">${c[2]} <span class="en">${say(c[0])}</span> <span class="che">${esc(c[1])}</span></span></div>`}).join('');
-  const fresh=D.pop&&Date.now()-D.pop.t<3500&&D.pop.k!==D.me;
+  const bd=$('#duelBoard'),boardSeen=bd&&bd.getBoundingClientRect().bottom>0;
+  const fresh=D.pop&&Date.now()-D.pop.t<BUBBLE_MS&&D.pop.k!==D.me&&!boardSeen;
   return `<div class="dchat" id="duelChat">
     ${fresh?`<div class="cpop" style="--c:${safeColor(D.P[D.pop.k].color)}">${esc(D.P[D.pop.k].name)}: ${CHAT[D.pop.m][2]} <span class="en">${esc(CHAT[D.pop.m][0])}</span></div>`:''}
     <div class="clog">${recent||'<span class="muted" style="font-size:13px">שלחו הודעה ליריב. ההודעות באנגלית, עם תרגום.</span>'}</div>
@@ -206,17 +207,28 @@ async function duelAccept(id){
   const O=LS.duel;if(O&&O.mode==='online'&&O.status==='inviting'){Backend.updateDuel(O.id,{status:'cancelled'}).catch(()=>{});if(DZ.off){DZ.off();DZ.off=null}}
   duelOnlineStop();Backend.leaveLobby();
   const p=cur();LS.lesson=null;LS.flash=null;UI.tab='learn';
-  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade},{name:p.name,team:p.team,color:p.color,grade:p.grade}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0,chat:[d.ca||[],d.cb||[]]};
+  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade,av:d.aa||''},{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0,chat:[d.ca||[],d.cb||[]]};
   DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');duelNext();window.scrollTo(0,0);
 }
 function duelDecline(id){DZ.seen.add(id);showInvite();Backend.updateDuel(id,{status:'declined'}).catch(()=>{})}
 
 /* ---------- render ---------- */
+// The latest quick-chat line of player i, floating over that player's avatar for 3.5 s (both screens see it).
+const BUBBLE_MS=3500;
+function duelBubble(D,i){
+  if(D.mode!=='online'||!D.chat)return '';
+  const last=(D.chat[i]||[]).slice(-1)[0];if(!last||!CHAT[last.m])return '';
+  const t=i===D.me?(D.lastSay||last.t):(D.seen&&D.seen[i]===last.t?D.seenAt[i]:0);
+  if(!t||Date.now()-t>BUBBLE_MS)return '';
+  const c=CHAT[last.m];
+  return `<span class="sbub ${i===0?'s0':'s1'}" role="status"><span class="sbe">${c[2]}</span> <span class="en">${esc(c[0])}</span><small>${esc(c[1])}</small></span>`;
+}
+function duelBoardRefresh(){const b=$('#duelBoard');if(b&&LS.duel)b.outerHTML=duelBoard(LS.duel)}
 function duelBoard(D){
   const k=D.status==='play'?D.k:-1;
   const side=i=>{const pl=D.P[i],r=D.res[i],n=Math.max(DUEL_ROUNDS,r.length+(k===i&&!D.answered?1:0),D.res[1-i].length);
     const dots=Array.from({length:n},(_,j)=>j<r.length?`<i class="${r[j]?'g':'m'}">${r[j]?'✓':'✗'}</i>`:`<i class="${j===r.length&&k===i?'now':''}"></i>`).join('');
-    return `<div class="dside ${k===i?'active':''}"><div class="dname"><span class="crest sm" style="background:${safeColor(pl.color)}">${esc(initial(pl.name))}</span>
+    return `<div class="dside ${k===i?'active':''}"><div class="dname"><span class="crest sm dav" style="background:${safeColor(pl.color)}">${(typeof avatarInner==='function'?avatarInner(pl):esc(initial(pl.name)))}${duelBubble(D,i)}</span>
       <div><b>${esc(pl.name)}</b><div class="muted" style="font-size:12px">${pl.team?esc(pl.team)+' · ':''}כיתה ${GRADES[pl.grade]||''}</div></div></div>
       <div class="dshots">${dots}</div></div>`};
   return `<div class="dboard" id="duelBoard">${side(0)}<div class="dscore num" dir="ltr">${duelScore(D.res[0])} : ${duelScore(D.res[1])}</div>${side(1)}</div>`;
@@ -281,7 +293,7 @@ function duelOnlineBox(){
   if(Backend.mode!=='cloud')return `<div class="box donline"><h3>דו קרב מול מי שמחובר</h3><p class="muted" style="margin:0;font-size:14px">כשהאתר מחובר לשרת יופיעו כאן כל מי שמחובר עכשיו.</p></div>`;
   const list=duelCandidates(),inL=Backend.inLobby;
   const tag=c=>c.src==='lobby'?'<span class="status">מחפש יריב</span>':c.src==='both'?'<span class="status">מהליגה · מחפש יריב</span>':'<span class="status">מהליגה</span>';
-  const rows=list.map(c=>`<div class="openrow"><span class="crest sm" style="background:${safeColor(c.color)}">${esc(initial(c.name))}<i class="pdot on"></i></span>
+  const rows=list.map(c=>`<div class="openrow"><span class="crest sm" style="background:${safeColor(c.color)}">${(typeof avatarInner==='function'?avatarInner(c):esc(initial(c.name)))}<i class="pdot on"></i></span>
       <div style="min-width:0"><b>${esc(c.name)}</b> ${tag(c)}<div class="muted" style="font-size:12px">${c.team?esc(c.team)+' · ':''}כיתה ${GRADES[c.grade]||''}${c.act==='duel'?' · בדו קרב':c.act==='match'?' · במשחק':''}</div></div>
       <button class="btn small green" data-act="d_invite" data-u="${esc(c.uid)}">דו קרב</button></div>`).join('');
   return `<div class="box donline">

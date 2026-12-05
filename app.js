@@ -103,7 +103,7 @@ function touchDay(p){
     if(!p.weekDays.includes(t))p.weekDays.push(t);
   }
 }
-function addCoins(p,n){p.coins+=n;p.earned+=n}
+function addCoins(p,n){p.coins+=n;p.earned+=n;if(typeof rankAdd==='function')rankAdd(p,n)}
 
 /* ============ TEAM MATH ============ */
 const P=(p,id)=>p.players.find(x=>x.id===id);
@@ -321,16 +321,18 @@ function renderLogin(){
 function renderHub(){
   if(!(UI.tab==='league'&&UI.league==='friends'))detachWatch();
   const p=cur();
-  const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy]];
+  const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy],['rank','דירוג',I.star]];
   let body='';
   if(UI.tab==='learn')body=LS.duel?renderDuel():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
   else if(UI.tab==='team')body=renderTeam();
   else if(UI.tab==='shop')body=renderShop();
+  else if(UI.tab==='rank'&&typeof renderRank==='function')body=renderRank();
+  else if(UI.tab==='settings'&&typeof renderSettings==='function')body=renderSettings();
   else body=renderLeague();
   return `
   <header class="grass hero hubbar"><div class="wrap">
     <div class="who"><button class="back" data-act="logout">יציאה</button>
-      <div class="avatar" style="background:${safeColor(p.color)}">${esc(initial(p.name))}</div>
+      <button class="avatar" style="background:${safeColor(p.color)}" data-act="openSettings" title="הגדרות ותמונה" aria-label="הגדרות ותמונה">${(typeof avatarInner==='function'?avatarInner(p):esc(initial(p.name)))}<span class="avgear" aria-hidden="true">⚙</span></button>
       <div><h2>${esc(p.name)}</h2><small>${esc(p.team)} · כיתה ${GRADES[p.grade]}</small></div></div>
     <div class="pills">
       <div class="pill coin" title="נקודות">${I.coin}<span class="num">${fmt(p.coins)}</span></div>
@@ -341,7 +343,7 @@ function renderHub(){
   <main class="wrap" style="padding-top:0">
     <nav class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${UI.tab===t[0]}" data-act="tab" data-tab="${t[0]}">${t[2]}${t[1]}</button>`).join('')}</nav>
     <section class="panel">${body}</section>
-    <div class="hubfoot">${statsChip('foot')}${modeNote()}<span class="acctlinks"><button class="linkbtn" data-act="ac_pw">שינוי סיסמה</button><button class="linkbtn" data-act="ac_rc">קוד שחזור</button><button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></span></div>
+    <div class="hubfoot">${statsChip('foot')}${modeNote()}<span class="acctlinks"><button class="linkbtn" data-act="openSettings">הגדרות</button><button class="linkbtn" data-act="ac_pw">שינוי סיסמה</button><button class="linkbtn" data-act="ac_rc">קוד שחזור</button><button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></span></div>
   </main>`;
 }
 function renderLearnHome(){
@@ -626,7 +628,7 @@ function renderFriends(){
       const me=Backend.uid;
       const rows=D.members.slice().sort((a,b)=>(b.lp-a.lp)||(b.xp-a.xp)).map((m,i)=>{const isMe=m.uid===me;const owner=D.info.owner&&D.info.owner===me&&!isMe;const on=isOnline(m);
         return `<tr class="${isMe?'me':''}"><td class="num">${i+1}</td>
-          <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${esc(initial(m.name))}<i class="pdot ${on?'on':''}" title="${on?'מחובר עכשיו':'לא מחובר'}"></i></span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div><div class="pres ${on?'on':''}">${presenceText(m,on)}</div></div></div></td>
+          <td><div class="mrow"><span class="crest sm" style="background:${safeColor(m.color)}">${(typeof avatarInner==='function'?avatarInner(m):esc(initial(m.name)))}<i class="pdot ${on?'on':''}" title="${on?'מחובר עכשיו':'לא מחובר'}"></i></span><div><b>${esc(m.name)}</b><div class="muted" style="font-size:12px">${esc(m.team)} · כיתה ${GRADES[m.grade]||''}</div><div class="pres ${on?'on':''}">${presenceText(m,on)}</div></div></div></td>
           <td class="num">${m.w||0}-${m.d||0}-${m.l||0}</td><td class="num"><b>${m.lp||0}</b></td><td class="num hide-sm">${fmt(m.xp)}</td>
           <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
           ${!isMe&&on&&cloud&&UI.lcode!=='LOCAL'?`<button class="btn small green" data-act="d_invite" data-u="${esc(m.uid)}" title="דו קרב פנדלים בזמן אמת">דו קרב</button>`:''}
@@ -1013,7 +1015,7 @@ document.addEventListener('click',e=>{
     case 'logout':doLogout();break;
     case 'askDeleteAccount':UI.modal={type:'deleteAccount'};renderModal();break;
     case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
-    case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';render();break;
+    case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';UI.set=null;render();if(UI.tab==='rank'&&typeof loadRank==='function')loadRank(UI.rank.period);break;
     case 'diff':UI.diff=+el.dataset.d;render();break;
     case 'start':if(el.dataset.mode==='duel'){duelSetup();break}if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
     case 'flashFlip':LS.flash.flip=!LS.flash.flip;render();break;

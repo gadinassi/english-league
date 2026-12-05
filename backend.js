@@ -213,6 +213,7 @@ const Backend = (() => {
       for (const code of (p.leagues || [])) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'students', uid)) } catch (e) { }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'presence', uid)) } catch (e) { }
+      try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'scores', uid)) } catch (e) { }
       try { await fb.A.deleteUser(fb.auth.currentUser) } catch (e) {
         throw fail('auth', 'הנתונים נמחקו, אבל מחיקת שם המשתמש דורשת כניסה מחדש. התחברו שוב ומחקו שוב.');
       }
@@ -248,7 +249,7 @@ const Backend = (() => {
   /* ---------- leagues ---------- */
   function card(p, code) {
     const ls = (p.lstats && p.lstats[code]) || { lp: 0, w: 0, d: 0, l: 0 };
-    return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade,
+    return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade, av: p.av || '',
       ratings: window.teamRatings ? window.teamRatings(p) : null, xp: p.earned || 0, correct: p.correct || 0,
       streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now(),
       lastSeen: Date.now(), act: presence.act };
@@ -293,6 +294,7 @@ const Backend = (() => {
   async function publishCards() {
     clearTimeout(timers.c); timers.c = null;
     const p = profile; if (!p || mode !== 'cloud') return;
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'scores', uid), scoreCard(p)) } catch (e) { }
     for (const code of (p.leagues || [])) {
       try { await fb.F.setDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid), card(p, code)) } catch (e) { }
     }
@@ -373,8 +375,8 @@ const Backend = (() => {
   async function createDuel(o) {
     if (mode !== 'cloud' || !profile) throw fail('mode', 'דו קרב עם חבר מרחוק דורש חיבור לשרת.');
     const p = profile, now = Date.now();
-    const data = { a: uid, an: p.name, at: p.team || '', ac: p.color || '#3a3f4a', ag: p.grade,
-      b: o.b, bn: o.bn || '', bt: o.bt || '', bc: o.bc || '#3a3f4a', bg: o.bg || p.grade,
+    const data = { a: uid, an: p.name, at: p.team || '', ac: p.color || '#3a3f4a', ag: p.grade, aa: p.av || '',
+      b: o.b, bn: o.bn || '', bt: o.bt || '', bc: o.bc || '#3a3f4a', bg: o.bg || p.grade, ba: o.ba || '',
       status: 'invite', ra: [], rb: [], created: now, updated: now };
     try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'duels'), data); return ref.id } catch (e) { throw fail('save', authMessage(e)) }
   }
@@ -393,6 +395,41 @@ const Backend = (() => {
       s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error('invite watch', e); if (onErr) onErr(e) });
   }
 
+  /* ---------- leaderboard: daily, weekly, all time ---------- */
+  // scores/{uid} holds the public card plus one field per period: d<YYYYMMDD> (today) and w<YYYYMMDD of Sunday> (this week).
+  // The whole document is rewritten on each save, so old periods drop away, and a period field exists only with points > 0.
+  // Firestore indexes every field on its own, so "order by d20261205" needs no custom index.
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+  function periodKeys(now) { const d = now ? new Date(now) : new Date(); const s = new Date(d); s.setDate(d.getDate() - d.getDay()); return { day: 'd' + ymd(d), week: 'w' + ymd(s) } }
+  function scoreCard(p) {
+    const k = periodKeys(), o = { uid, n: p.name, tm: p.team || '', c: p.color || '#3a3f4a', g: p.grade, av: p.av || '', all: p.earned || 0, t: Date.now() };
+    if (p.rank && p.rank.day === k.day && p.rank.dp > 0) o[k.day] = p.rank.dp;
+    if (p.rank && p.rank.week === k.week && p.rank.wp > 0) o[k.week] = p.rank.wp;
+    return o;
+  }
+  const rowOf = (s, field) => ({ uid: s.uid, name: s.n, team: s.tm, color: s.c, grade: s.g, av: s.av, pts: s[field] || 0 });
+  async function leaderboard(period, n) {
+    const k = periodKeys(), field = period === 'day' ? k.day : period === 'week' ? k.week : 'all';
+    if (mode === 'local') {
+      const rows = Object.values(lsGet(LS_ACC, {})).map(a => a.profile).filter(Boolean).map(p => rowOf(Object.assign({ uid: 'local-' + keyOf(p.name) }, scoreCard(p)), field)).filter(r => r.pts > 0);
+      rows.sort((a, b) => b.pts - a.pts);
+      const me = profile ? rows.findIndex(r => r.name === profile.name) : -1;
+      return { rows: rows.slice(0, n), myRank: me >= 0 ? me + 1 : 0, myPts: me >= 0 ? rows[me].pts : 0, field };
+    }
+    if (!fb) return { rows: [], myRank: 0, myPts: 0, field };
+    const F = fb.F, col = F.collection(fb.db, 'scores');
+    if (profile && uid) { try { await F.setDoc(F.doc(fb.db, 'scores', uid), scoreCard(profile)) } catch (e) { } }
+    const snap = await F.getDocs(F.query(col, F.orderBy(field, 'desc'), F.limit(n)));
+    const rows = snap.docs.map(d => rowOf(d.data(), field)).filter(r => r.pts > 0);
+    const myPts = profile ? (scoreCard(profile)[field] || 0) : 0;
+    let myRank = 0;
+    const idx = rows.findIndex(r => r.uid === uid);
+    if (idx >= 0) myRank = idx + 1;
+    else if (myPts > 0) { try { myRank = (await F.getCountFromServer(F.query(col, F.where(field, '>', myPts)))).data().count + 1 } catch (e) { } }
+    return { rows, myRank, myPts, field };
+  }
+
   /* ---------- site counter: how many students, how many online ---------- */
   // presence/{uid} = { t: last seen } and nothing else, so it can be counted without exposing anyone.
   async function siteStats(onlineMs) {
@@ -408,7 +445,7 @@ const Backend = (() => {
   /* ---------- duel lobby: students who asked to be found by anyone ---------- */
   // lobby/{uid} exists only while that student has "looking for an opponent" switched on (heartbeat every 30 s).
   const lobby = { on: false, timer: null };
-  function lobbyCard() { const p = profile; return { uid, name: p.name, team: p.team || '', color: p.color || '#3a3f4a', grade: p.grade, lastSeen: Date.now() } }
+  function lobbyCard() { const p = profile; return { uid, name: p.name, team: p.team || '', color: p.color || '#3a3f4a', grade: p.grade, av: p.av || '', lastSeen: Date.now() } }
   async function enterLobby() {
     if (mode !== 'cloud' || !profile) throw fail('mode', 'חיפוש יריב דורש חיבור לשרת.');
     try { await fb.F.setDoc(fb.F.doc(fb.db, 'lobby', uid), lobbyCard()) } catch (e) { throw fail('save', authMessage(e)) }
@@ -444,7 +481,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
