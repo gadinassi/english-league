@@ -935,11 +935,16 @@ function renderChance(){
         ${C.answered?`<button class="btn primary" data-act="toShoot">לבעיטה &larr;</button>`:`<button class="btn small ghost" ${ghost} data-act="toShoot">לבעוט בלי שאלה</button>`}</div></div></div>`;
   }else{
     const shot=C.shot;const zoneX={L:-110,C:0,R:110};
-    const ballT=shot?`transform:translate(${zoneX[shot]}px,${C.goal?-150:-120}px) scale(.75)`:'';
+    const sgn=shot==='L'?-1:shot==='R'?1:(C.side||1);
+    const ballT=!shot?'':C.goal?`transform:translate(${zoneX[shot]}px,-150px) scale(.75)`
+      :C.miss==='save'?`transform:translate(${zoneX[C.dive]*.85}px,-112px) scale(.75)`
+      :C.miss==='over'?`transform:translate(${zoneX[shot]*1.15}px,-215px) scale(.6)`
+      :`transform:translate(${sgn*(C.gw||260)}px,-105px) scale(.7)`;
+    const MISS={save:['השוער הציל!','השוער ניחש את הכיוון ועצר את הכדור.'],over:['מעל המשקוף!','הבעיטה הייתה גבוהה מדי ועפה מעל השער.'],wide:['ליד הקורה!','הכדור עבר ממש ליד השער. כמעט!']};
     const keepT=C.dive?`transform:translateX(${zoneX[C.dive]*.85}px) rotate(${C.dive==='L'?-35:C.dive==='R'?35:0}deg)`:'';
     const zl={L:'שמאל',C:'מרכז',R:'ימין'};
-    L.innerHTML=`<div class="chance"><div class="card"><h3>${shot?(C.goal?'גוווול!':'הבעיטה נעצרה'):'בחרו לאן לבעוט'}</h3>
-      <p style="margin:4px 0 0;color:#9fc3ad">${shot?(C.goal?'הכדור ברשת!':'השוער ניחש נכון או שהבעיטה לא הייתה מדויקת.'):'סיכוי משוער: '+Math.round(C.p*100)+'%. השוער מנסה לנחש את הכיוון.'}</p>
+    L.innerHTML=`<div class="chance"><div class="card"><h3>${shot?(C.goal?'גוווול!':MISS[C.miss][0]):'בחרו לאן לבעוט'}</h3>
+      <p style="margin:4px 0 0;color:#9fc3ad">${shot?(C.goal?(C.dive===shot?'השוער ניחש נכון, אבל הבעיטה חזקה מדי!':'השוער קפץ לצד השני. הכדור ברשת!'):MISS[C.miss][1]):'סיכוי משוער: '+Math.round(C.p*100)+'%. השוער מנסה לנחש את הכיוון.'}</p>
       <div class="goal"><div class="frame"></div><div class="spot"></div>
         <svg class="keeper" viewBox="0 0 56 86" style="${keepT}"><circle cx="28" cy="12" r="10" fill="#f2c9a0"/><rect x="12" y="24" width="32" height="34" rx="8" fill="${safeColor(M.opp.c)}"/><rect x="2" y="26" width="12" height="8" rx="4" fill="#ffcf5a"/><rect x="42" y="26" width="12" height="8" rx="4" fill="#ffcf5a"/><rect x="15" y="56" width="10" height="28" rx="4" fill="#222"/><rect x="31" y="56" width="10" height="28" rx="4" fill="#222"/></svg>
         <svg class="shooter ${shot?'kick':''}" viewBox="0 0 60 92" aria-hidden="true"><ellipse cx="30" cy="88" rx="16" ry="4" fill="rgba(0,0,0,.3)"/>
@@ -951,7 +956,11 @@ function renderChance(){
         <div class="ballx" style="${ballT}">${I.ball.replace('class="ico"','width="26" height="26"')}</div>
         <div class="zones">${['L','C','R'].map(z=>`<button data-act="shoot" data-z="${z}" ${shot?'disabled':''} aria-label="${zl[z]}">${shot?'':zl[z]}</button>`).join('')}</div></div>
       ${shot?`<div style="text-align:left"><button class="btn primary" data-act="afterShot">המשך המשחק &larr;</button></div>`:''}</div></div>`;
-    if(shot&&!C.animated){C.animated=true;const b=L.querySelector('.ballx'),k=L.querySelector('.keeper');const bt=b.style.transform,kt=k.style.transform;b.style.transform='';k.style.transform='';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transform=bt;k.style.transform=kt}))}
+    if(shot&&!C.animated){C.animated=true;const b=L.querySelector('.ballx'),k=L.querySelector('.keeper'),gl=L.querySelector('.goal');
+      if(C.miss==='wide'&&gl){C.gw=Math.round(gl.clientWidth*.47+18);b.style.transform=`translate(${sgn*C.gw}px,-105px) scale(.7)`}
+      const bt=b.style.transform,kt=k.style.transform;b.style.transform='';k.style.transform='';requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.transform=bt;k.style.transform=kt}));
+      // a save is parried: the ball bounces off the keeper and drops in front of the goal
+      if(C.miss==='save')setTimeout(()=>{if(b.isConnected)b.style.transform=`translate(${zoneX[C.dive]*.85+(C.dive==='L'?45:C.dive==='R'?-45:55)}px,-30px) scale(.85)`},600)}
   }
 }
 function endMatch(early){
@@ -1077,9 +1086,10 @@ document.addEventListener('click',e=>{
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12:0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
+      C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
       if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5}}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
-      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':'הבעיטה נעצרה'));renderChance();
-      fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx('comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm','miss');fx('sfx','groan')}},450);break}
+      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':C.miss==='save'?'השוער הציל':C.miss==='over'?'הבעיטה עפה מעל המשקוף':'הבעיטה עברה ליד הקורה'));renderChance();
+      fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx('comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm',C.miss==='save'?'miss':C.miss);fx('sfx','groan')}},450);break}
     case 'afterShot':{const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!',false,'goal');M.cel={side:0,t:performance.now()};fx('goalFx',0);fx('sfx','cheer')}
       if(M.golden){M.golden=false;if(g){addCoins(p,50);save(p);setTimeout(()=>{fx('comm','goldgoal');toast('גול זהב! ‎+50 נקודות')},900)}}setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?1100:400);break}
     case 'endEarly':endMatch(true);break;
