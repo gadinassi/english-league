@@ -754,7 +754,9 @@ function startMatch(opp){
     ...look(side?opp.name+k:p.players[k].name+p.name+k)}));
   M={opp,me,energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
      mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit,ballKind:p.ball||'classic'};
+  if(typeof planSpecials==='function')planSpecials();
   renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
+  if(typeof comm==='function'){comm('kickoff');sfx('whistle')}
 }
 function shotP(side){
   const p=cur(),o=M.opp.r;
@@ -771,6 +773,7 @@ function loop(t){
   if(!M)return;const dt=Math.min(.05,(t-M.last)/1000);M.last=t;
   if(M.running&&!M.over){
     M.minute+=dt*2;M.holdT-=dt;if(M.holdT<=0)pickHolder();
+    if(typeof tickSpecials==='function')tickSpecials();
     if(M.ei<M.events.length&&M.minute>=M.events[M.ei].min){triggerEvent(M.events[M.ei++])}
     else if(M.minute>=90){M.minute=90;endMatch()}
   }
@@ -852,7 +855,7 @@ function draw(){
   g.fillStyle='#14231a';g.fillRect(0,0,w,h);
   if(!M.crowd){const cols=['#d4413f','#2c5bd6','#f0a823','#ffffff','#1c9a52','#7b3fc4','#e07b16','#f2c9a0'];M.crowd=[];for(let i=0;i<340;i++)M.crowd.push({x:Math.random(),y:Math.random(),c:cols[i%cols.length],p:Math.random()*6,top:i%2===0})}
   const cheer=M.cel&&t-M.cel.t<2600;
-  M.crowd.forEach(cr=>{const by=cr.top?4+cr.y*(sh-14):h-sh+10+cr.y*(sh-14);const jy=cheer?Math.abs(Math.sin(t/110+cr.p))*4:Math.sin(t/900+cr.p)*.6;
+  M.crowd.forEach(cr=>{const by=cr.top?4+cr.y*(sh-14):h-sh+10+cr.y*(sh-14);const jy=(cheer?Math.abs(Math.sin(t/110+cr.p))*4:Math.sin(t/900+cr.p)*.6)+(typeof crowdLift==='function'?crowdLift(cr,t):0);
     g.fillStyle=cr.c;g.beginPath();g.arc(cr.x*w,by-jy,Math.max(2.2,w*.0042),0,7);g.fill()});
   // ad boards
   const board=(y)=>{for(let i=0;i<8;i++){g.fillStyle=i%2?'#f0a823':'#23824a';g.fillRect(i*w/8,y,w/8+1,7)}g.fillStyle='#10241a';g.font=`800 ${Math.max(6,Math.round(w*.009))}px Oxanium,monospace`;g.textAlign='center';g.textBaseline='middle';for(let i=0;i<8;i++)g.fillText(i%2?'ENGLISH':'LEAGUE',i*w/8+w/16,y+3.8)};
@@ -871,11 +874,13 @@ function draw(){
   const hold=M.poss?M.theirs[M.holder]:M.mine[M.holder];
   const all=[...M.mine.map(pl=>[pl,M.mine[0].col,M.kit]),...M.theirs.map(pl=>[pl,M.theirs[0].col,M.opp.kit||null])].sort((a,b)=>a[0].y-b[0].y);
   all.forEach(([pl,col,kit])=>drawFigure(g,X(pl.x),Y(pl.y),u,pl,col,kit,t,cheer&&M.cel.side===pl.side,M.running&&pl===hold&&!pl.gk?pl.name:''));
+  const fxc={w,h,sh,m,X,Y,u,t,gy,gh};if(typeof drawFxUnder==='function')drawFxUnder(g,fxc);
   // ball with spin
   const bx=X(M.ball.x),by=Y(M.ball.y),br=u*.75;
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(bx,by+br*.7,br,br*.4,0,0,7);g.fill();
   g.save();g.translate(bx,by-br*.3);g.rotate(M.ballRot||0);g.fillStyle=typeof ballFill==='function'?ballFill(g,M.ballKind,br):'#fff';g.beginPath();g.arc(0,0,br,0,7);g.fill();g.lineWidth=1.2;g.strokeStyle='#111';g.stroke();
   g.fillStyle='#111';g.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*2/5;g.lineTo(Math.cos(a)*br*.42,Math.sin(a)*br*.42)}g.closePath();g.fill();g.restore();
+  if(typeof drawFxOver==='function')drawFxOver(g,fxc);
 }
 function renderMatch(){
   const L=$('#matchLayer');if(!M){L.innerHTML='';document.body.classList.remove('in-match');return}
@@ -887,24 +892,31 @@ function renderMatch(){
       <div class="tname right"><span dir="auto">${esc(M.opp.name)}</span><span class="sw" style="background:${safeColor(M.opp.c)}"></span></div></div>
     <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div></div>
     <div class="mlog"><span class="ev" id="mlog">${esc(M.log)}</span><button class="btn small ghost" style="color:#eaf6ee;border-color:#2d5a3f" data-act="endEarly">סיום מוקדם</button></div>
+    ${typeof commStrip==='function'?commStrip():''}
     <div id="mextra"></div>
   </div></div><div id="chanceLayer"></div>`;
   draw();
 }
 function setLog(t){M.log=t;const e=$('#mlog');if(e)e.textContent=t}
-function showBanner(t,sad){const b=$('#mbanner');if(!b)return;b.innerHTML=`<div class="${sad?'sad':''}">${esc(t)}</div>`;setTimeout(()=>{if(b)b.innerHTML=''},1300)}
+function showBanner(t,sad,cls){const b=$('#mbanner');if(!b)return;b.innerHTML=`<div class="${sad?'sad':''} ${cls||''}">${esc(t)}</div>`;setTimeout(()=>{if(b)b.innerHTML=''},cls?1800:1300)}
+const fx=(f,...a)=>{if(typeof window[f]==='function')window[f](...a)};
 function updateScore(){const e=$('#mscore');if(e)e.textContent=M.score[0]+' : '+M.score[1]}
 function triggerEvent(e){
   M.running=false;const min=Math.floor(M.minute)+"' ";
   if(e.side===1){
-    setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};
-    setTimeout(()=>{if(!M)return;const goal=Math.random()<shotP(1);
-      if(goal){M.score[1]++;M.cel={side:1,t:performance.now()};M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name)}
-      else{M.tgt={x:.18,y:Math.random()<.5?.2:.8};showBanner(pick(['הצלה!','חסימה!','מעל המשקוף!']));setLog(min+'ההגנה שלכם עצרה את הבעיטה')}
-      updateScore();setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=0;M.running=true},1500)},1100);
+    setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};fx('comm','attack');
+    setTimeout(()=>{if(!M)return;const goal=Math.random()<shotP(1);let wait=1500;fx('sfx','kick');
+      if(goal){M.score[1]++;M.cel={side:1,t:performance.now()};M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name);
+        fx('comm','against');fx('sfx','groan');fx('goalFx',1);
+        if(M.varArmed){M.varArmed=false;wait=4300;
+          setTimeout(()=>{if(!M)return;fx('specialBanner','📺 בדיקת VAR');fx('comm','varchk');fx('sfx','beep');
+            setTimeout(()=>{if(!M)return;if(Math.random()<.5){M.score[1]--;updateScore();fx('specialBanner','הגול נפסל!');fx('comm','varno');fx('sfx','cheer');setLog(min+'ה-VAR פסל את הגול של '+M.opp.name)}else fx('comm','varyes')},1700)},1300)}}
+      else{M.tgt={x:.18,y:Math.random()<.5?.2:.8};showBanner(pick(['הצלה!','חסימה!','מעל המשקוף!']));setLog(min+'ההגנה שלכם עצרה את הבעיטה');fx('comm','save');fx('sfx','cheer')}
+      updateScore();setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=0;M.running=true},wait)},1100);
   }else{
-    M.shooting=true;M.tgt={x:.8,y:.5};setLog(min+'הזדמנות שלכם!');
-    setTimeout(()=>{if(!M)return;const q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2));M.chance={phase:'q',q,boost:0,answered:false};renderChance()},700);
+    M.shooting=true;M.tgt=e.pen?{x:.86,y:.5}:{x:.8,y:.5};
+    if(e.pen){setLog(min+'פנדל לטובתכם!');fx('specialBanner','🎯 פנדל!');fx('comm','pen');fx('sfx','whistle')}else{setLog(min+'הזדמנות שלכם!');fx('comm','chance')}
+    setTimeout(()=>{if(!M)return;const q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2));M.chance={phase:'q',q,boost:0,answered:false,pen:!!e.pen};renderChance()},e.pen?1600:700);
   }
 }
 function renderChance(){
@@ -915,8 +927,8 @@ function renderChance(){
     if(q.type==='en2he')pr=`<div class="qword en" style="text-align:center;margin:8px 0 14px">${say(q.w.en)}</div>`;
     else if(q.type==='he2en')pr=`<div class="qword" style="text-align:center;margin:8px 0 14px">${esc(q.w.he)}</div>`;
     else pr=`<div class="qsent en" style="text-align:center;margin:8px 0 14px">${sayWords(q.g.s).replace('___','<span class="blank"></span>')}</div>`;
-    L.innerHTML=`<div class="chance"><div class="card"><h3>הזדמנות לבעוט!</h3>
-      <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה.</p>${pr}
+    L.innerHTML=`<div class="chance"><div class="card"><h3>${C.pen?'🎯 פנדל!':M.golden?'✨ הזדמנות עם כדור הזהב!':'הזדמנות לבעוט!'}</h3>
+      <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה.${C.pen?' בפנדל יש עוד ‎+12% סיכוי.':''}${M.golden?' גול עכשיו = 50 נקודות בונוס.':''}</p>${pr}
       <div class="opts">${q.options.map((o,i)=>{let cls='';if(C.answered){if(i===q.answer)cls='right';else if(i===C.chosen)cls='wrong'}return `<button class="opt ${cls}" data-act="copt" data-i="${i}" ${C.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,false)}</button>`}).join('')}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
         <span style="color:#ffcf5a;font-weight:700">${C.answered?(C.boost?'בונוס דיוק הופעל!':'בלי בונוס הפעם'):''}</span>
@@ -959,7 +971,7 @@ function endMatch(early){
   }
   if(p.items&&p.items.sponsor)reward=Math.round(reward*1.25);
   p.goalsFor+=a;addCoins(p,reward);save(p);
-  setLog('שריקת סיום');M.chance=null;renderChance();
+  setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();
   const title=champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
   $('#mextra').innerHTML=`<div class="chance"><div class="card result"><h3 style="font-size:34px">${title}</h3>
@@ -1062,12 +1074,14 @@ document.addEventListener('click',e=>{
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
       p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{p.wrong[C.q.key]=Math.min(3,(p.wrong[C.q.key]||0)+1)}save(p);renderChance();break}
-    case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost,.1,.95);renderChance();break}
+    case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12:0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
       if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5}}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
-      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':'הבעיטה נעצרה'));renderChance();break}
-    case 'afterShot':{const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!');M.cel={side:0,t:performance.now()}}setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?1100:400);break}
+      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':'הבעיטה נעצרה'));renderChance();
+      fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx('comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm','miss');fx('sfx','groan')}},450);break}
+    case 'afterShot':{const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!',false,'goal');M.cel={side:0,t:performance.now()};fx('goalFx',0);fx('sfx','cheer')}
+      if(M.golden){M.golden=false;if(g){addCoins(p,50);save(p);setTimeout(()=>{fx('comm','goldgoal');toast('גול זהב! ‎+50 נקודות')},900)}}setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?1100:400);break}
     case 'endEarly':endMatch(true);break;
     case 'closeMatch':closeMatch('league');break;
     case 'closeMatchTeam':closeMatch('team');break;

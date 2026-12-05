@@ -3,14 +3,34 @@
    Loaded after app.js. p.av is '' (first letter), 'e:<emoji>' or a small JPEG data URL. */
 const AVATARS=['⚽','🦁','🐯','🐼','🦊','🐸','🐵','🦄','🐲','🦅','🐬','🐻','🐨','🐙','🦖','🐧','🚀','⭐','🔥','👑','🤖','👽','🎮','🏆'];
 const AV_MAX=24000; // characters of a data URL; a 96x96 JPEG is ~4-8k
-const avOk=v=>typeof v==='string'&&(v.startsWith('e:')&&v.length<=12||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<=AV_MAX);
+// Special animated avatars, bought with points. p.av = 'x:<id>'; owned ids in p.avs.
+const AV_PRO=[
+  {id:'ball',e:'⚽',fx:'spin',cost:150,name:'כדור מסתובב'},
+  {id:'dolphin',e:'🐬',fx:'jump',cost:200,name:'דולפין קופץ'},
+  {id:'robot',e:'🤖',fx:'wobble',cost:200,name:'רובוט רוקד'},
+  {id:'lion',e:'🦁',fx:'roar',cost:250,name:'אריה שואג'},
+  {id:'rocket',e:'🚀',fx:'rocket',cost:250,name:'טיל ממריא'},
+  {id:'fire',e:'🔥',fx:'flame',cost:250,name:'להבה'},
+  {id:'unicorn',e:'🦄',fx:'rainbow',cost:300,name:'חד קרן בקשת'},
+  {id:'dragon',e:'🐲',fx:'flame',cost:300,name:'דרקון לוהט'},
+  {id:'crown',e:'👑',fx:'sparkle',cost:350,name:'כתר נוצץ'},
+  {id:'cup',e:'🏆',fx:'glow',cost:400,name:'גביע זוהר'},
+  {id:'alien',e:'👽',fx:'ufo',cost:400,name:'חייזר מרחף'},
+  {id:'gem',e:'💎',fx:'shine',cost:500,name:'יהלום'},
+];
+const GIF_COST=600, GIF_MAX=24000; // own animated GIF, at most ~17 KB
+const AV_PRO_BY=Object.fromEntries(AV_PRO.map(a=>[a.id,a]));
+const avOk=v=>typeof v==='string'&&(v.startsWith('e:')&&v.length<=12||v.startsWith('x:')&&!!AV_PRO_BY[v.slice(2)]
+  ||/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<=AV_MAX);
 // Inner HTML for any round/square avatar holder: o = {av, name}
 function avatarInner(o){
   const v=o&&o.av;
   if(avOk(v)&&v.startsWith('data:'))return `<img class="avimg" src="${v}" alt="">`;
+  if(avOk(v)&&v.startsWith('x:')){const a=AV_PRO_BY[v.slice(2)];return `<span class="avx fx-${a.fx}"><span class="avemo">${a.e}</span></span>`}
   if(avOk(v))return `<span class="avemo">${esc(v.slice(2))}</span>`;
   return esc(initial(o&&o.name));
 }
+const ownsAv=(p,id)=>(p.avs||[]).includes(id);
 const hasPic=o=>avOk(o&&o.av);
 
 /* ---------- settings ---------- */
@@ -34,6 +54,7 @@ function renderSettings(){
         </div>
         <p class="muted" style="font-size:12px;margin:8px 0 0">כדאי להעלות ציור, חיה או סמל של קבוצה, <b>לא תמונה של הפנים</b>. התמונה מוקטנת ונשמרת בחשבון.</p>
       </div>
+      ${renderAvShop(p,S)}
       <div class="box">
         <h3>הקבוצה שלי</h3>
         <div class="field"><label for="setTeam">שם הקבוצה</label><input id="setTeam" maxlength="20" value="${esc(S.team)}"></div>
@@ -48,6 +69,22 @@ function renderSettings(){
     </div>
     <div class="err" role="alert">${esc(S.err)}</div>
     <div class="actions"><button class="btn primary" data-act="set_save">שמירה</button><button class="btn ghost" data-act="set_close">ביטול</button></div>
+  </div>`;
+}
+function renderAvShop(p,S){
+  const cards=AV_PRO.map(a=>{const own=ownsAv(p,a.id),sel=S.av==='x:'+a.id,can=p.coins>=a.cost;
+    return `<div class="avcard ${sel?'sel':''}"><span class="avbox" style="background:${safeColor(S.color)}">${avatarInner({av:'x:'+a.id})}</span>
+      <b>${a.name}</b>
+      ${own?`<button type="button" class="btn small ${sel?'':'green'}" data-act="set_av" data-v="x:${a.id}" ${sel?'disabled':''}>${sel?'נבחר':'בחירה'}</button>`
+           :`<button type="button" class="btn small" data-act="set_buyav" data-k="${a.id}" ${can?'':'disabled'}><span class="num">${a.cost}</span> נק׳</button>`}</div>`}).join('');
+  const gif=p.gifOk
+    ?`<label class="btn small green" for="setGif">העלאת GIF</label><input type="file" id="setGif" accept="image/gif" hidden>`
+    :`<button type="button" class="btn small" data-act="set_buygif" ${p.coins>=GIF_COST?'':'disabled'}>פתיחה ב-<span class="num">${GIF_COST}</span> נק׳</button>`;
+  return `<div class="box avshop">
+    <h3>אווטרים מיוחדים <span class="muted" style="font-size:13px;font-weight:500">· יש לכם <b class="num">${fmt(p.coins)}</b> נקודות</span></h3>
+    <p class="muted" style="font-size:13px;margin:0 0 10px">אווטרים מונפשים שזזים ליד השם שלכם בליגה, בדירוג ובדו קרב. קונים פעם אחת ובוחרים מתי שרוצים.</p>
+    <div class="avshopgrid">${cards}</div>
+    <div class="avgif"><div><b>GIF משלכם</b><div class="muted" style="font-size:12px">תמונה מונפשת עד 17KB. בלי תמונות של פנים.</div></div>${gif}</div>
   </div>`;
 }
 function setDraft(){const S=UI.set;const t=$('#setTeam');if(S&&t)S.team=t.value}
@@ -113,10 +150,15 @@ document.addEventListener('click',e=>{
     case 'set_av':setDraft();S.av=el.dataset.v;render();break;
     case 'set_color':setDraft();S.color=el.dataset.c;render();break;
     case 'set_grade':setDraft();S.grade=+el.dataset.g;render();break;
+    case 'set_buyav':{setDraft();const p=cur(),a=AV_PRO_BY[el.dataset.k];if(!a||ownsAv(p,a.id)||p.coins<a.cost)break;
+      p.coins-=a.cost;(p.avs||(p.avs=[])).push(a.id);save(p);S.av='x:'+a.id;S.err='';render();toast(a.name+' שלכם! לחצו שמירה כדי להשתמש בו');break}
+    case 'set_buygif':{setDraft();const p=cur();if(p.gifOk||p.coins<GIF_COST)break;p.coins-=GIF_COST;p.gifOk=true;save(p);render();toast('אפשר להעלות GIF');break}
     case 'set_close':UI.set=null;UI.tab='learn';render();break;
     case 'set_save':{setDraft();const p=cur();const team=S.team.trim().replace(/\s+/g,' ');
       if(team.length<2){S.err='שם הקבוצה צריך לפחות 2 תווים.';render();break}
       if(S.av&&!avOk(S.av)){S.err='התמונה לא תקינה. נסו תמונה אחרת.';render();break}
+      if(S.av.startsWith('x:')&&!ownsAv(p,S.av.slice(2))){S.err='צריך לקנות את האווטר קודם.';render();break}
+      if(S.av.startsWith('data:image/gif')&&!p.gifOk){S.err='צריך לפתוח קודם את ה-GIF.';render();break}
       p.av=S.av;p.team=team.slice(0,20);p.color=COLORS.includes(S.color)?S.color:p.color;
       if(S.grade!==p.grade){p.grade=S.grade;if(typeof LS!=='undefined'){LS.lesson=null;LS.flash=null}}
       save(p);UI.set=null;UI.tab='learn';render();toast('ההגדרות נשמרו');break}
@@ -124,7 +166,17 @@ document.addEventListener('click',e=>{
     case 'rank_refresh':loadRank(UI.rank.period,true);break;
   }
 });
+function readGif(file){
+  return new Promise((res,rej)=>{
+    if(file.type!=='image/gif')return rej(new Error('זה לא קובץ GIF.'));
+    const r=new FileReader();r.onload=()=>{const v=String(r.result);v.length>GIF_MAX?rej(new Error('ה-GIF גדול מדי ('+Math.round(file.size/1024)+'KB). עד 17KB. נסו GIF קטן יותר.')):res(v)};
+    r.onerror=()=>rej(new Error('לא הצלחתי לקרוא את הקובץ.'));r.readAsDataURL(file);
+  });
+}
 document.addEventListener('change',async e=>{
+  if(e.target.id==='setGif'&&e.target.files[0]&&UI.set){setDraft();
+    try{if(!cur().gifOk)throw new Error('צריך לפתוח קודם את ה-GIF.');UI.set.av=await readGif(e.target.files[0]);UI.set.err=''}catch(err){UI.set.err=err.message}
+    e.target.value='';render();return}
   if(e.target.id!=='setFile'||!e.target.files[0]||!UI.set)return;
   setDraft();
   try{UI.set.av=await shrinkImage(e.target.files[0]);UI.set.err=''}catch(err){UI.set.err=err.message}

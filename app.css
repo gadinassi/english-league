@@ -448,3 +448,58 @@ body.in-match #adFooter{display:none}
 .duelinv{text-align:center}
 @media (max-width:560px){.dboard{grid-template-columns:1fr 1fr}.dscore{grid-column:1/-1;grid-row:1;text-align:center}}
 @media (prefers-reduced-motion: reduce){.dscene *,.dbig,.dinv-ball svg{animation:none!important}}
+/* special animated avatars */
+.avx{display:grid;place-items:center;width:100%;height:100%;position:relative;border-radius:inherit}
+.avx .avemo{display:inline-block}
+.fx-spin .avemo{animation:avSpin 2.4s linear infinite}
+.fx-jump .avemo{animation:avJump 1.4s ease-in-out infinite}
+.fx-wobble .avemo{animation:avWob 1s ease-in-out infinite}
+.fx-roar .avemo{animation:avRoar 1.8s ease-in-out infinite}
+.fx-rocket .avemo{animation:avRocket 1.6s ease-in-out infinite}
+.fx-flame{animation:avFlame 1.2s ease-in-out infinite}
+.fx-flame .avemo{animation:avFlick .5s ease-in-out infinite alternate}
+.fx-rainbow{background:conic-gradient(#ff5e5e,#ffcf3a,#5ee07a,#4fb6ff,#b96bff,#ff5e5e);animation:avHue 3s linear infinite}
+.fx-rainbow .avemo{animation:avJump 1.6s ease-in-out infinite}
+.fx-sparkle::before,.fx-sparkle::after,.fx-shine::after{content:'✦';position:absolute;color:#fff6b0;font-size:.45em;animation:avTwinkle 1.4s ease-in-out infinite;text-shadow:0 0 4px #ffd84a}
+.fx-sparkle::before{top:6%;right:10%}
+.fx-sparkle::after{bottom:8%;left:8%;animation-delay:.7s}
+.fx-sparkle .avemo{animation:avRoar 2.4s ease-in-out infinite}
+.fx-glow{animation:avGlow 1.6s ease-in-out infinite}
+.fx-glow .avemo{animation:avRoar 1.6s ease-in-out infinite}
+.fx-ufo .avemo{animation:avUfo 2.2s ease-in-out infinite}
+.fx-shine{overflow:hidden}
+.fx-shine::before{content:'';position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%);animation:avShine 2.2s ease-in-out infinite}
+.fx-shine::after{top:8%;right:12%}
+@keyframes avSpin{to{transform:rotate(360deg)}}
+@keyframes avJump{0%,100%{transform:translateY(8%) scale(1,.95)}50%{transform:translateY(-14%) scale(.96,1.05)}}
+@keyframes avWob{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg) translateY(-6%)}}
+@keyframes avRoar{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+@keyframes avRocket{0%{transform:translate(-8%,10%) rotate(0)}50%{transform:translate(8%,-14%) rotate(6deg)}100%{transform:translate(-8%,10%) rotate(0)}}
+@keyframes avFlame{0%,100%{box-shadow:0 0 6px 1px #ff8a00 inset}50%{box-shadow:0 0 14px 4px #ff3d00 inset}}
+@keyframes avFlick{from{transform:scale(1) translateY(0)}to{transform:scale(1.1,1.16) translateY(-5%)}}
+@keyframes avHue{to{filter:hue-rotate(360deg)}}
+@keyframes avTwinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.2) rotate(30deg)}}
+@keyframes avGlow{0%,100%{box-shadow:0 0 4px 1px #ffd84a inset}50%{box-shadow:0 0 16px 5px #ffe98a inset}}
+@keyframes avUfo{0%,100%{transform:translate(0,0) rotate(-6deg)}25%{transform:translate(10%,-10%) rotate(6deg)}75%{transform:translate(-10%,-4%) rotate(-3deg)}}
+@keyframes avShine{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+.fx-rainbow .avemo{filter:none}
+@media (prefers-reduced-motion: reduce){.avx,.avx *,.avx::before,.avx::after{animation:none!important}}
+.avshop{grid-column:1/-1}
+.avshopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.avcard{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;border:2px solid var(--line);border-radius:14px;padding:10px 6px;background:var(--surface);font-size:13px}
+.avcard.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.avbox{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:28px;overflow:hidden}
+.avgif{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+/* match: commentary strip and special-event banner */
+.mcomm{display:flex;align-items:center;gap:8px;background:#0e1d14;border:1px solid #2d5a3f;border-radius:12px;padding:6px 10px;margin-top:8px;color:#eaf6ee;min-height:38px}
+.mcomm .mic{font-size:18px}
+.mcomm .en{direction:ltr;font-weight:700;color:#ffcf5a}
+.mcomm .he{color:#9fc3ad;font-size:13px}
+.mcomm .txt{flex:1;display:flex;flex-direction:column;line-height:1.25}
+.mcomm .txt.fresh{animation:pop .35s ease-out}
+.mcomm .vbtn{background:none;border:1px solid #2d5a3f;color:#eaf6ee;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.banner div.special{color:#7fe0ff;font-size:clamp(26px,6vw,54px)}
+.banner div.goal{animation:goalPop 1.3s ease-out;font-size:clamp(46px,11vw,96px)}
+@keyframes goalPop{0%{transform:scale(.2) rotate(-12deg);opacity:0}25%{transform:scale(1.25) rotate(4deg);opacity:1}45%{transform:scale(.95)}60%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+.board.flash{animation:boardFlash .9s ease-out 2}
+@keyframes boardFlash{50%{box-shadow:0 0 0 3px #ffcf5a,0 0 28px #ffcf5a}}
