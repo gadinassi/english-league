@@ -402,17 +402,19 @@ const Backend = (() => {
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
   function periodKeys(now) { const d = now ? new Date(now) : new Date(); const s = new Date(d); s.setDate(d.getDate() - d.getDay()); return { day: 'd' + ymd(d), week: 'w' + ymd(s) } }
+  // Points spent in the shop: every point ever earned goes through addCoins, and a new player starts with 60.
+  const spentOf = p => Math.max(0, (p.earned || 0) + 60 - (p.coins || 0));
   function scoreCard(p) {
-    const k = periodKeys(), o = { uid, n: p.name, tm: p.team || '', c: p.color || '#3a3f4a', g: p.grade, av: p.av || '', all: p.earned || 0, t: Date.now() };
+    const k = periodKeys(), o = { uid, n: p.name, tm: p.team || '', c: p.color || '#3a3f4a', g: p.grade, av: p.av || '', all: p.earned || 0, sp: spentOf(p), t: Date.now() };
     if (p.rank && p.rank.day === k.day && p.rank.dp > 0) o[k.day] = p.rank.dp;
     if (p.rank && p.rank.week === k.week && p.rank.wp > 0) o[k.week] = p.rank.wp;
     return o;
   }
   const rowOf = (s, field) => ({ uid: s.uid, name: s.n, team: s.tm, color: s.c, grade: s.g, av: s.av, pts: s[field] || 0 });
   async function leaderboard(period, n) {
-    const k = periodKeys(), field = period === 'day' ? k.day : period === 'week' ? k.week : 'all';
+    const k = periodKeys(), field = period === 'day' ? k.day : period === 'week' ? k.week : period === 'team' ? 'sp' : 'all';
     if (mode === 'local') {
-      const rows = Object.values(lsGet(LS_ACC, {})).map(a => a.profile).filter(Boolean).map(p => rowOf(Object.assign({ uid: 'local-' + keyOf(p.name) }, scoreCard(p)), field)).filter(r => r.pts > 0);
+      const rows = Object.values(lsGet(LS_ACC, {})).map(a => a.profile).filter(Boolean).map(p => rowOf(Object.assign(scoreCard(p), { uid: 'local-' + keyOf(p.name) }), field)).filter(r => r.pts > 0);
       rows.sort((a, b) => b.pts - a.pts);
       const me = profile ? rows.findIndex(r => r.name === profile.name) : -1;
       return { rows: rows.slice(0, n), myRank: me >= 0 ? me + 1 : 0, myPts: me >= 0 ? rows[me].pts : 0, field };
