@@ -48,7 +48,26 @@ const SHEETS=[
   ex:[['פירות','grape, mango, pear, peach, cherry, lemon',1],['כלי מטבח','spoon, fork, knife, plate, bowl, pan',2]],
   row:(c,r)=>({b:c[2]-1,h:c[0],w:[...new Set(String(c[1]).split(/[,،;]/).map(x=>x.trim()).filter(Boolean))],r}),
   check:(c)=>[!c[0]&&'חסר שם קטגוריה',String(c[1]).split(/[,،;]/).map(x=>x.trim()).filter(Boolean).length<1&&'חסרות מילים'],
-  out:it=>[it.h,it.w.join(', '),it.b+1]}];
+  out:it=>[it.h,it.w.join(', '),it.b+1]},
+ {key:'lessons',name:'שיעורים',optLevel:true,
+  head:['מזהה שיעור',LEVEL_COL,'אייקון','שם הנושא באנגלית','שם הנושא בעברית','כותרת השקף','הסבר (כל פסקה בשורה חדשה או מופרדת ב- |)','טבלה: שורות מופרדות ב- ; ועמודות ב- =','דוגמאות באנגלית, מופרדות ב- |'],width:[14,11,8,26,24,24,64,44,54],
+  help:'כל שורה היא שקף הסבר אחד. כל השקפים של אותו שיעור מקבלים אותו מזהה. רמה, אייקון ושם הנושא נכתבים רק בשורה הראשונה של שיעור חדש. מזהה של שיעור קיים (ראו הרשימה בסוף ההוראות) מוסיף לו שקפים. בהסבר אפשר להדגיש עם *כוכביות*. בדוגמאות ובטבלה, [סוגריים מרובעים] מדגישים את החלק החשוב, למשל He play[s]. שיעור חדש צריך גם לפחות 3 שאלות בגיליון "שאלות שיעור".',
+  ex:[['freq',2,'🗓️','Adverbs of frequency','מילות תדירות: כמה פעמים?','מה זה מילות תדירות?','מילים שאומרות *כמה פעמים* עושים משהו.|הן באות *לפני* הפועל הרגיל, אבל *אחרי* am / is / are.','always = תמיד; usually = בדרך כלל; sometimes = לפעמים; never = אף פעם','I [always] eat breakfast.|She is [never] late.|We [sometimes] play chess.'],
+      ['freq','','','','','שאלה: How often?','שואלים *How often...?* כדי לדעת כמה פעמים.|עונים למשל: every day, once a week, twice a month.','once = פעם אחת; twice = פעמיים; three times = שלוש פעמים','How [often] do you swim?|I swim [twice] a week.']],
+  row:(c,r)=>({id:c[0].toLowerCase(),b:c[1]?c[1]-1:null,ic:c[2],en:c[3],he:c[4],t:c[5],p:c[6],tb:c[7],x:c[8],r}),
+  check:(c)=>[!c[0]&&'חסר מזהה שיעור',c[0]&&!/^[A-Za-z0-9_-]+$/.test(c[0])&&'המזהה: רק אותיות באנגלית, ספרות, מקף או קו תחתון, בלי רווחים',!c[5]&&'חסרה כותרת לשקף',!c[6]&&!c[7]&&!c[8]&&'השקף ריק: צריך הסבר, טבלה או דוגמאות',
+    c[7]&&!c[7].includes('=')&&'בטבלה מפרידים עמודות עם = (למשל: go = goes)',c[8]&&HEB.test(c[8].replace(/\([^)]*\)/g,''))&&'הדוגמאות צריכות להיות באנגלית (הסבר בעברית אפשר בסוגריים עגולים)'],
+  out:it=>[it.id,it.b==null?'':it.b+1,it.ic||'',it.en||'',it.he||'',it.t||'',it.p||'',it.tb||'',it.x||'']},
+ {key:'lessonq',name:'שאלות שיעור',head:['מזהה שיעור','שאלה עם ___ במקום החסר','תשובה נכונה','תשובה שגויה 1','תשובה שגויה 2 (לא חובה)','תשובה שגויה 3 (לא חובה)','הסבר בעברית (מוצג אחרי התשובה)'],width:[14,44,16,16,16,16,48],
+  help:'שאלות התרגול של שיעור. המזהה הוא של שיעור מגיליון "שיעורים" או של שיעור קיים באתר. צריך תשובה נכונה ולפחות תשובה שגויה אחת. אפשר להוסיף רמז בעברית בסוגריים עגולים בסוף השאלה, למשל (תמיד). כל תרגול בוחר 8 שאלות מהשיעור.',
+  ex:[['freq','I ___ brush my teeth before bed. (תמיד)','always','never','sometimes','','תמיד = always.'],
+      ['freq','She is ___ late. She is always on time.','never','always','usually','','היא תמיד מגיעה בזמן, אז היא אף פעם לא מאחרת: never.'],
+      ['freq','___ often do you play football?','How','What','When','','כמה פעמים = How often.'],
+      ['freq','We usually ___ to the park on Saturday.','go','goes','going','','מילת התדירות לא משנה את הפועל: we go.'],
+      ['ps0','My sister ___ her teeth every morning.','brushes','brush','brushs','','brush נגמר ב- sh, לכן es.']],
+  row:(c,r)=>({id:c[0].toLowerCase(),q:c[1].replace(/_{2,}/g,'___'),o:[c[2],c[3],c[4],c[5]].filter(Boolean),h:c[6],r}),
+  check:(c)=>{const o=[c[2],c[3],c[4],c[5]].filter(Boolean);return[!c[0]&&'חסר מזהה שיעור',!c[1]&&'חסרה שאלה',c[1]&&!/_{2,}/.test(c[1])&&'בשאלה חייב להיות ___ במקום החסר',!c[2]&&'חסרה תשובה נכונה',!c[3]&&'צריך לפחות תשובה שגויה אחת',new Set(o.map(x=>x.toLowerCase())).size<o.length&&'שתי תשובות זהות']},
+  out:it=>[it.id,it.q,it.o[0],it.o[1]||'',it.o[2]||'',it.o[3]||'',it.h||'']}];
 
 function instructionsSheet(){
   const rows=[
@@ -68,6 +87,8 @@ function instructionsSheet(){
   rows.push(['• מילה שכבר קיימת באתר באותה רמה, או תרגום עברי שכבר משמש מילה אחרת, תדולג ותופיע ברשימה בדף הניהול.']);
   rows.push(['• אין לכתוב את אותה תשובה פעמיים. תשובה נכונה תמיד בעמודה "תשובה נכונה". האתר מערבב את הסדר.']);
   rows.push(['• אין צורך לשמור אחרי כל שינוי באתר: התוכן נטען אוטומטית אצל כל התלמידים בכניסה הבאה.']);
+  if(typeof TOPICS!=='undefined'){rows.push(['']);rows.push(['השיעורים שכבר קיימים באתר (המזהה מוסיף להם שקפים או שאלות)']);
+    TOPICS.filter(t=>!t.custom).forEach(t=>rows.push([`${t.id}   ·   רמה ${t.b+1}   ·   ${t.en}   ·   ${t.he}`]))}
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:120}];return ws;
 }
 function buildWorkbook(data,withExamples){
@@ -98,7 +119,7 @@ function parseWorkbook(buf){
       // level and difficulty columns are numbers 1-3
       const li=s.head.indexOf(LEVEL_COL),di=s.head.indexOf(DIFF_COL);
       const msgs=s.check(c).filter(Boolean);
-      const lv=parseInt(c[li],10);if(![1,2,3].includes(lv))msgs.push('רמה צריכה להיות 1, 2 או 3');else c[li]=lv;
+      if(li>=0&&!(s.optLevel&&!c[li])){const lv=parseInt(c[li],10);if(![1,2,3].includes(lv))msgs.push('רמה צריכה להיות 1, 2 או 3');else c[li]=lv}
       if(di>=0){const dv=parseInt(c[di],10);if(![1,2,3].includes(dv))msgs.push('קושי צריך להיות 1, 2 או 3');else c[di]=dv}
       if(msgs.length){msgs.forEach(m=>errors.push({sheet:s.name,row:r,msg:m}));return}
       data[s.key].push(s.row(c,r));counts[s.key].ok++;
@@ -110,7 +131,8 @@ const stripRows=data=>{const o={};for(const k in data)o[k]=(data[k]||[]).map(it=
 // Identity of a row: the same item uploaded twice is recognised and not added again.
 const low=s=>String(s||'').trim().toLowerCase();
 const IDENT={vocab:it=>it.b+'|'+low(it.e),grammar:it=>it.b+'|'+low(it.s),reading:it=>it.b+'|'+low(it.t)+'|'+low(it.q),
-  sentences:it=>it.b+'|'+low(it.e),opposites:it=>it.b+'|'+[low(it.a),low(it.o)].sort().join('|'),categories:it=>it.b+'|'+String(it.h).trim()};
+  sentences:it=>it.b+'|'+low(it.e),opposites:it=>it.b+'|'+[low(it.a),low(it.o)].sort().join('|'),categories:it=>it.b+'|'+String(it.h).trim(),
+  lessons:it=>low(it.id)+'|'+low(it.t),lessonq:it=>low(it.id)+'|'+low(it.q)};
 // Publishing ADDS: the new rows are appended to what is already uploaded; rows already there are skipped.
 // replace=true keeps only the new file (used to fix or remove rows).
 function combine(cur,add,replace){
@@ -211,7 +233,7 @@ function render(){
     up=`<div class="acard"><h2>בדיקת הקובץ: ${esc(P.file)}</h2>
       <table class="atable"><thead><tr><th>גיליון</th><th>שורות</th><th>תקינות</th><th>ייכנסו לאתר</th></tr></thead><tbody>
       ${SHEETS.map(s=>`<tr><td>${s.name}</td><td class="num">${P.counts[s.key].rows}</td><td class="num">${P.counts[s.key].ok}</td><td class="num">${R?R.added[s.key]:'-'}</td></tr>`).join('')}</tbody></table>
-      <p class="muted" style="font-size:13px">בקטעי קריאה הספירה היא של שאלות. בקטגוריות: מילים חדשות.</p>
+      <p class="muted" style="font-size:13px">בקטעי קריאה הספירה היא של שאלות. בקטגוריות: מילים חדשות. בשיעורים: שקפים.</p>
       ${errs}${sk}
       <label class="arow" style="font-size:14px"><input type="checkbox" id="aReplace" ${S.replace?'checked':''}> להחליף את כל מה שהועלה קודם בקובץ הזה (לתיקון או מחיקה של שורות)</label>
       <div class="arow"><button class="btn primary" id="aPublish" ${P.errors.length||(!total&&!S.replace)||S.busy?'disabled':''}>${S.busy?'מפרסם...':S.replace?'החלפה ופרסום':`הוספה לאתר (${total})`}</button><button class="btn ghost" id="aCancel">ביטול</button></div>
