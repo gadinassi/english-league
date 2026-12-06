@@ -177,6 +177,7 @@ async function initFb(){
     if(u&&(u.email||'').toLowerCase()!==ADMIN_EMAIL){S.err='החשבון '+u.email+' אינו מורשה. הכניסה מותרת רק לחשבון של מנהל האתר.';await auth.signOut(S.fb.auth);S.user=null}
     if(S.user)await loadCurrent();
     render();
+    if(S.user&&typeof loadStats==='function')loadStats();
   });
 }
 async function loadCurrent(){
@@ -241,6 +242,8 @@ function render(){
   }
   A.innerHTML=`${err}${msg}
    <div class="acard"><div class="arow" style="justify-content:space-between"><span>מחובר: <b dir="ltr">${esc(S.user.email)}</b></span><button class="btn small ghost" id="aOut">יציאה</button></div></div>
+   ${typeof statsHtml==='function'?statsHtml():''}
+   <h2 style="margin:28px 0 0">ניהול תוכן</h2>
    <div class="acard"><h2>1. הורדת הטמפלט</h2><p>קובץ אקסל עם גיליון הוראות, גיליון לכל סוג תרגיל ושורות דוגמה.</p><button class="btn green" id="aTpl">הורדת טמפלט אקסל</button></div>
    <div class="acard"><h2>2. העלאת הקובץ</h2><p>הדף בודק כל שורה. בפרסום נוספות רק השורות החדשות, ומה שכבר הועלה נשאר. שום דבר לא עולה לאתר בלי לחיצה על הכפתור.</p>
      <label class="btn primary" for="aFile">בחירת קובץ אקסל</label><input type="file" id="aFile" accept=".xlsx,.xls" hidden></div>

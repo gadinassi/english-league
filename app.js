@@ -264,7 +264,7 @@ function finishLesson(){
   if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
   if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
   L.ticket=false;if(ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;L.ticket=true}
-  L.done=true;save(p);render();Backend.ping('menu');if(ok>=8)confetti();
+  L.done=true;save(p);render();Backend.ping('menu');Backend.track('q');if(ok>=8)confetti();
 }
 
 /* ============ RENDER ============ */
@@ -743,7 +743,7 @@ let M=null;
 const FORM=[[.06,.5],[.25,.28],[.25,.72],[.46,.5],[.66,.5]];
 function startMatch(opp){
   const p=cur();if(p.tickets<1){toast('צריך כרטיס. סבב לימוד עם 6 נכונות נותן כרטיס.');return}
-  p.tickets--;const energy=p.energy>0;if(energy)p.energy--;save(p);
+  p.tickets--;const energy=p.energy>0;if(energy)p.energy--;save(p);Backend.track('m');
   const me=ratings(p),or=opp.r;
   const a=me.MID*me.MID,b=or.MID*or.MID;const base=clamp(Math.round(7*a/(a+b)),1,6);
   const mine=base+abilCount(p,'magic'),theirs=Math.max(1,7-base);

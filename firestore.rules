@@ -3,16 +3,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each student's private progress: only that student can read or write it.
+    // The site owner, signed in with the verified Google account (admin.html).
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'gnassi@gmail.com' && request.auth.token.email_verified == true;
+    }
+
+    // Each student's private progress: only that student can read or write it. The site owner may read (statistics page).
     match /students/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow write: if request.auth != null && request.auth.uid == uid;
     }
 
     // Leagues: anyone signed in can open a league by its code.
     // Only leagues marked public: true can be listed (the "open leagues" list).
     match /leagues/{code} {
       allow get: if request.auth != null;
-      allow list: if request.auth != null && resource.data.public == true;
+      allow list: if (request.auth != null && resource.data.public == true) || isAdmin();
       allow create: if request.auth != null
                     && code.size() == 6
                     && request.resource.data.owner == request.auth.uid
@@ -69,6 +75,21 @@ service cloud.firestore {
                             && request.resource.data.keys().size() <= 14
                             && (!('av' in request.resource.data) || (request.resource.data.av is string && request.resource.data.av.size() <= 24000));
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Anonymous daily usage counters (stats/d<YYYYMMDD>): v visits, u browsers, s sign-ups, l logins,
+    // q learning rounds, m matches, d duels. Any visitor may add exactly 1 to one counter; only the owner reads.
+    match /stats/{day} {
+      allow read: if isAdmin();
+      allow create: if day.matches('d[0-9]{8}')
+                    && request.resource.data.keys().size() == 1
+                    && request.resource.data.keys().hasOnly(['v', 'u', 's', 'l', 'q', 'm', 'd'])
+                    && request.resource.data[request.resource.data.keys()[0]] == 1;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().size() == 1
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v', 'u', 's', 'l', 'q', 'm', 'd'])
+                    && request.resource.data[request.resource.data.diff(resource.data).affectedKeys().toList()[0]]
+                       == resource.data.get(request.resource.data.diff(resource.data).affectedKeys().toList()[0], 0) + 1;
+      allow delete: if false;
     }
 
     // Site counter: one tiny document per student holding only the last-seen time (no name, nothing else).

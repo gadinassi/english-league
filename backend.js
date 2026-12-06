@@ -55,6 +55,7 @@ const Backend = (() => {
       fb = { auth: auth.getAuth(a), A: auth, db: fs.getFirestore(a), F: fs };
       await auth.setPersistence(fb.auth, auth.browserSessionPersistence);
       mode = 'cloud';
+      trackVisit();
       // Questions the admin uploaded from Excel. Public, read once per visit, merged in the background.
       fs.getDoc(fs.doc(fb.db, 'content', 'custom')).then(s => {
         if (s.exists() && window.CustomContent) { const rep = CustomContent.apply((s.data() || {}).data || {}); console.info('custom content', rep.added) }
@@ -91,6 +92,7 @@ const Backend = (() => {
       uid = cred.user.uid;
       profile = makeProfile(u, uid);
       try { await fb.F.setDoc(fb.F.doc(fb.db, 'students', uid), clone(profile)) } catch (e) { throw fail('save', authMessage(e)) }
+      track('s');
     } else {
       const acc = lsGet(LS_ACC, {});
       if (acc[keyOf(u)]) throw fail('auth', 'שם המשתמש הזה כבר קיים במחשב הזה.');
@@ -113,6 +115,7 @@ const Backend = (() => {
       const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'students', uid));
       if (!snap.exists()) { await fb.A.signOut(fb.auth); throw fail('auth', 'החשבון נמצא אבל אין לו נתונים. צרו משתמש חדש.') }
       profile = snap.data();
+      track('l');
     } else {
       const acc = lsGet(LS_ACC, {})[keyOf(u)];
       if (!acc || await pbkdf2(password, acc.salt) !== acc.hash) throw fail('auth', 'שם המשתמש או הסיסמה לא נכונים.');
@@ -378,7 +381,7 @@ const Backend = (() => {
     const data = { a: uid, an: p.name, at: p.team || '', ac: p.color || '#3a3f4a', ag: p.grade, aa: p.av || '',
       b: o.b, bn: o.bn || '', bt: o.bt || '', bc: o.bc || '#3a3f4a', bg: o.bg || p.grade, ba: o.ba || '',
       status: 'invite', ra: [], rb: [], created: now, updated: now };
-    try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'duels'), data); return ref.id } catch (e) { throw fail('save', authMessage(e)) }
+    try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'duels'), data); track('d'); return ref.id } catch (e) { throw fail('save', authMessage(e)) }
   }
   async function updateDuel(id, data) {
     if (mode !== 'cloud') return;
@@ -451,6 +454,21 @@ const Backend = (() => {
     return { rows, myRank, myPts, field };
   }
 
+  /* ---------- usage counters for the admin page ----------
+     stats/d<YYYYMMDD> holds anonymous daily totals only: v = page visits, u = different browsers that day,
+     s = sign-ups, l = logins, q = learning rounds finished, m = matches, d = duels started. No names, no ids.
+     Each write adds exactly 1 to one counter (the Firestore rules allow nothing else). Only the admin reads them. */
+  function track(f) {
+    if (mode !== 'cloud' || !fb) return;
+    const F = fb.F;
+    F.setDoc(F.doc(fb.db, 'stats', 'd' + ymd(new Date())), { [f]: F.increment(1) }, { merge: true }).catch(e => console.warn('stats', f, e && e.code));
+  }
+  function trackVisit() {
+    track('v');
+    const today = ymd(new Date());
+    if (lsGet('el-seen-day', '') !== today) { lsSet('el-seen-day', today); track('u') }
+  }
+
   /* ---------- site counter: how many students, how many online ---------- */
   // presence/{uid} = { t: last seen } and nothing else, so it can be counted without exposing anyone.
   async function siteStats(onlineMs) {
@@ -502,7 +520,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
