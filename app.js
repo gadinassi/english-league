@@ -323,7 +323,7 @@ function renderHub(){
   const p=cur();
   const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy],['rank','דירוג',I.star]];
   let body='';
-  if(UI.tab==='learn')body=LS.duel?renderDuel():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
+  if(UI.tab==='learn')body=LS.duel?renderDuel():LS.topic&&typeof renderTopic==='function'?renderTopic():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
   else if(UI.tab==='team')body=renderTeam();
   else if(UI.tab==='shop')body=renderShop();
   else if(UI.tab==='rank'&&typeof renderRank==='function')body=renderRank();
@@ -351,7 +351,7 @@ function renderLearnHome(){
   const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
   const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
   const groups=[
-   ['',[['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],['duel','דו קרב פנדלים','שני שחקנים: כל תשובה נכונה היא בעיטה לשער','חדש','feature duelcard']]],
+   ['',[['topics','שיעורים: לומדים נושא חדש','הסבר מותאם לגיל, דוגמאות ותרגול: Present Simple, s/es/ies ועוד','חדש','feature tpfeat'],['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],['duel','דו קרב פנדלים','שני שחקנים: כל תשובה נכונה היא בעיטה לשער','חדש','feature duelcard']]],
    ['מילים',[
     ['vocab','אוצר מילים','מאנגלית לעברית ובחזרה',''],
     ['flash','כרטיסיות','לומדים מילים חדשות, בלי לחץ','לימוד'],
@@ -1038,7 +1038,7 @@ document.addEventListener('click',e=>{
     case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
     case 'tab':if(LS.lesson&&LS.lesson.done)LS.lesson=null;if(LS.lesson&&!LS.lesson.done&&el.dataset.tab!=='learn'){toast('סיימו את הסבב או צאו ממנו קודם');break}UI.tab=el.dataset.tab;UI.lerr='';UI.set=null;render();if(UI.tab==='rank'&&typeof loadRank==='function')loadRank(UI.rank.period);break;
     case 'diff':UI.diff=+el.dataset.d;render();break;
-    case 'start':if(el.dataset.mode==='duel'){duelSetup();break}if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
+    case 'start':if(el.dataset.mode==='topics'){topicHome();break}if(el.dataset.mode==='duel'){duelSetup();break}if(el.dataset.mode==='flash'){LS.lesson=null;startFlash();break}LS.flash=null;startLesson(el.dataset.mode);break;
     case 'flashFlip':LS.flash.flip=!LS.flash.flip;render();break;
     case 'flashNext':flashMove(1);break;
     case 'flashPrev':flashMove(-1);break;
