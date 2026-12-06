@@ -66,7 +66,7 @@ service cloud.firestore {
                             && request.resource.data.uid == uid
                             && request.resource.data.n is string && request.resource.data.n.size() <= 12
                             && request.resource.data.all is number
-                            && request.resource.data.keys().size() <= 12
+                            && request.resource.data.keys().size() <= 14
                             && (!('av' in request.resource.data) || (request.resource.data.av is string && request.resource.data.av.size() <= 24000));
       allow delete: if request.auth != null && request.auth.uid == uid;
     }

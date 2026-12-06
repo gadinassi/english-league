@@ -401,14 +401,33 @@ const Backend = (() => {
   // Firestore indexes every field on its own, so "order by d20261205" needs no custom index.
   const pad = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
-  function periodKeys(now) { const d = now ? new Date(now) : new Date(); const s = new Date(d); s.setDate(d.getDate() - d.getDay()); return { day: 'd' + ymd(d), week: 'w' + ymd(s) } }
+  // pday / pweek = yesterday and last week, kept on the card one extra period so prizes can be worked out after it ends.
+  function periodKeys(now) {
+    const d = now ? new Date(now) : new Date(); const s = new Date(d); s.setDate(d.getDate() - d.getDay());
+    const y = new Date(d); y.setDate(d.getDate() - 1); const ps = new Date(s); ps.setDate(s.getDate() - 7);
+    return { day: 'd' + ymd(d), week: 'w' + ymd(s), pday: 'd' + ymd(y), pweek: 'w' + ymd(ps) };
+  }
   // Points spent in the shop: every point ever earned goes through addCoins, and a new player starts with 60.
   const spentOf = p => Math.max(0, (p.earned || 0) + 60 - (p.coins || 0));
   function scoreCard(p) {
     const k = periodKeys(), o = { uid, n: p.name, tm: p.team || '', c: p.color || '#3a3f4a', g: p.grade, av: p.av || '', all: p.earned || 0, sp: spentOf(p), t: Date.now() };
-    if (p.rank && p.rank.day === k.day && p.rank.dp > 0) o[k.day] = p.rank.dp;
-    if (p.rank && p.rank.week === k.week && p.rank.wp > 0) o[k.week] = p.rank.wp;
+    const r = p.rank, live = [k.day, k.pday, k.week, k.pweek];
+    if (r) [[r.day, r.dp], [r.pday, r.pdp], [r.week, r.wp], [r.pweek, r.pwp]].forEach(([key, v]) => { if (v > 0 && live.includes(key)) o[key] = v });
     return o;
+  }
+  // My place in a period that already ended: everyone with more points, plus one.
+  async function rankOf(field) {
+    const pts = profile ? (scoreCard(profile)[field] || 0) : 0;
+    if (pts <= 0) return { rank: 0, pts: 0 };
+    if (mode === 'local') {
+      const more = Object.values(lsGet(LS_ACC, {})).map(a => a.profile).filter(pr => pr && keyOf(pr.name) !== keyOf(profile.name)).filter(pr => (scoreCard(pr)[field] || 0) > pts).length;
+      return { rank: more + 1, pts };
+    }
+    if (!fb) return { rank: 0, pts };
+    const F = fb.F, col = F.collection(fb.db, 'scores');
+    try { await F.setDoc(F.doc(fb.db, 'scores', uid), scoreCard(profile)) } catch (e) { }
+    const c = await F.getCountFromServer(F.query(col, F.where(field, '>', pts)));
+    return { rank: c.data().count + 1, pts };
   }
   const rowOf = (s, field) => ({ uid: s.uid, name: s.n, team: s.tm, color: s.c, grade: s.g, av: s.av, pts: s[field] || 0 });
   async function leaderboard(period, n) {
@@ -483,7 +502,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),

@@ -727,6 +727,7 @@ function renderModal(){
       <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>יצירה והתחלה</button><button class="btn ghost" type="button" data-act="closeModal">ביטול</button></div>
     </form></div>`;
     const n=$('#f-name');if(n&&!m.focused){n.focus();m.focused=true}
+  }else if(typeof renderPrizeModal==='function'&&renderPrizeModal(L,m)){
   }else if(typeof renderAccountModal==='function'&&renderAccountModal(L,m)){
   }else if(m.type==='deleteAccount'){
     L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><div class="modal"><h2>למחוק את החשבון?</h2>
@@ -1016,7 +1017,7 @@ function enterHub(){
   UI.diff=bandOf(p.grade)===0?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
-  Backend.startPresence();duelListen();setTimeout(refreshStats,1500);
+  Backend.startPresence();duelListen();setTimeout(refreshStats,1500);if(typeof checkPrizes==='function')setTimeout(checkPrizes,2500);
   if(UI.pendingJoin)handlePendingJoin();
 }
 async function doLogout(){if(LS.duel)duelExit(true);duelUnlisten();LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}

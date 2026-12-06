@@ -104,6 +104,40 @@ function shrinkImage(file){
   });
 }
 
+/* ---------- prizes for the daily and weekly table ----------
+   When a day (or week) ends, the top 10 get points. Claimed once, the next time the student opens the site
+   (yesterday / last week only). Prize points go straight to coins and earned, not into the new day's table. */
+const PRIZE={day:[150,100,60,25],week:[500,300,200,80]};  // places 1, 2, 3, then 4-10
+const prizeOf=(per,rank)=>rank<1||rank>10?0:PRIZE[per][Math.min(rank,4)-1];
+const prizeLine=per=>`🥇 <b class="num">${PRIZE[per][0]}</b> · 🥈 <b class="num">${PRIZE[per][1]}</b> · 🥉 <b class="num">${PRIZE[per][2]}</b> · מקומות 4-10: <b class="num">${PRIZE[per][3]}</b> נקודות`;
+let prizeBusy=false;
+async function checkPrizes(){
+  const p=cur();if(!p||prizeBusy||!Backend.rankOf)return;prizeBusy=true;
+  try{
+    const k=Backend.periodKeys(),pr=p.prize||(p.prize={d:'',w:''}),won=[];
+    for(const [per,key,slot] of [['day',k.pday,'d'],['week',k.pweek,'w']]){
+      if(pr[slot]===key)continue;
+      const r=await Backend.rankOf(key);pr[slot]=key;
+      const amt=prizeOf(per,r.rank);
+      if(amt){p.coins+=amt;p.earned+=amt;won.push({per,rank:r.rank,pts:r.pts,amt})}
+    }
+    save(p);
+    if(won.length){UI.modal={type:'prize',won};renderModal();confetti();if(UI.view==='hub')render()}
+  }catch(e){console.warn('prize check',e&&e.code)}
+  prizeBusy=false;
+}
+function renderPrizeModal(L,m){
+  if(m.type!=='prize')return false;
+  const rows=m.won.map(w=>`<div class="prizerow"><span class="prizemedal">${w.rank===1?'🥇':w.rank===2?'🥈':w.rank===3?'🥉':'🏅'}</span>
+    <div><b>מקום ${w.rank} ב${w.per==='day'?'דירוג היומי של אתמול':'דירוג השבועי שעבר'}</b><div class="muted" style="font-size:13px">${fmt(w.pts)} נקודות</div></div>
+    <span class="prizeamt num">+${w.amt} 🪙</span></div>`).join('');
+  const tot=m.won.reduce((a,w)=>a+w.amt,0);
+  L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><div class="modal prizemodal"><h2>🏆 זכיתם בפרס!</h2>${rows}
+    <p style="margin:12px 0 4px">קיבלתם <b class="num">${tot}</b> נקודות. אפשר לקנות בהן שחקנים, שדרוגים וציוד בחנות.</p>
+    <div class="actions"><button class="btn primary" data-act="closeModal">יש!</button></div></div></div>`;
+  return true;
+}
+
 /* ---------- leaderboard ---------- */
 UI.rank={period:'day',data:{},loading:false,err:''};
 const PERIOD_HE={day:'היום',week:'השבוע',all:'כל הזמנים',team:''};
@@ -127,19 +161,20 @@ function renderRank(){
     body=`<ol class="ranklist">${d.rows.map((r,i)=>{const me=r.uid===Backend.uid||(Backend.mode==='local'&&r.name===p.name);
       return `<li class="${me?'me':''}"><span class="rpos">${medal(i)}</span><span class="crest sm ${hasPic(r)?'pic':''}" style="background:${safeColor(r.color)}">${avatarInner(r)}</span>
         <div class="rwho"><b>${T?esc(r.team||r.name):esc(r.name)}${me?' (אתם)':''}</b><div class="muted" style="font-size:12px">${T?esc(r.name):esc(r.team||'')}${r.grade?' · כיתה '+GRADES[r.grade]:''}</div></div>
-        <span class="rpts num">${fmt(r.pts)}${T?' 🪙':''}</span></li>`}).join('')}</ol>`;
+        <span class="rpts num">${fmt(r.pts)}${T?' 🪙':''}</span>${!T&&R.period!=='all'&&i<10?`<span class="rprize" title="הפרס אם הדירוג יישאר כך">🎁${prizeOf(R.period,i+1)}</span>`:''}</li>`}).join('')}</ol>`;
     const inTop=d.rows.some(r=>r.uid===Backend.uid||(Backend.mode==='local'&&r.name===p.name));
     if(!inTop)body+=T?`<p class="rankme">${d.myPts>0?`הקבוצה שלכם במקום <b class="num">${d.myRank||'?'}</b>, עם קניות בשווי <b class="num">${fmt(d.myPts)}</b> נקודות.`:'עוד לא קניתם כלום בחנות. כל קנייה מקדמת את הקבוצה שלכם בטבלה.'}</p>`:`<p class="rankme">${d.myPts>0?`אתם במקום <b class="num">${d.myRank||'?'}</b> עם <b class="num">${fmt(d.myPts)}</b> נקודות ${PERIOD_HE[R.period]}.`:`עוד אין לכם נקודות ${PERIOD_HE[R.period]}. כל תשובה נכונה מקדמת אתכם בטבלה.`}</p>`;
   }
   return `<div class="section-title"><h2>דירוג</h2><button class="btn small ghost" data-act="rank_refresh" ${R.loading?'disabled':''}>${R.loading?'טוען...':'רענון'}</button></div>
     <div class="recent" style="margin:0 0 10px">${seg}</div>
     <p class="muted" style="font-size:13px;margin:0 0 10px">${T?'שווי הקבוצה: כל הנקודות שהושקעו בחנות (שחקנים, שדרוגים, יכולות, ציוד, מדים, אצטדיון, אווטרים ובוסטרים).':R.period==='day'?'נקודות שצברתם היום (מתאפס בחצות).':R.period==='week'?'נקודות מיום ראשון השבוע.':'כל הנקודות שצברתם מאז שנרשמתם.'} ${Backend.mode==='local'?'במצב מקומי הטבלה כוללת רק משתמשים מהמחשב הזה.':'כל התלמידים באתר.'}</p>
+    ${R.period==='day'||R.period==='week'?`<div class="prizebar">🎁 <b>פרסים ${R.period==='day'?'בסוף היום':'בסוף השבוע'}:</b> ${prizeLine(R.period)}</div>`:''}
     ${body}`;
 }
 // Called from addCoins: count points into today and this week
 function rankAdd(p,n){
   if(!n||n<0)return;const k=Backend.periodKeys();const r=p.rank||(p.rank={day:k.day,dp:0,week:k.week,wp:0});
-  if(r.day!==k.day){r.day=k.day;r.dp=0}if(r.week!==k.week){r.week=k.week;r.wp=0}
+  if(r.day!==k.day){r.pday=r.day;r.pdp=r.dp;r.day=k.day;r.dp=0}if(r.week!==k.week){r.pweek=r.week;r.pwp=r.wp;r.week=k.week;r.wp=0}
   r.dp+=n;r.wp+=n;Object.values(UI.rank.data).forEach(x=>x.at=0);
 }
 

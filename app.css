@@ -427,6 +427,11 @@ body.in-match #adFooter{display:none}
 .rpos{width:30px;text-align:center;font-size:20px;font-weight:800;flex:none}
 .rwho{flex:1;min-width:0}.rwho b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rpts{font-weight:800;font-size:18px}
+.rprize{font-size:12px;font-weight:700;color:var(--muted);min-width:44px;text-align:left}
+.prizebar{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;line-height:1.7}
+.prizemodal h2{text-align:center}
+.prizerow{display:flex;align-items:center;gap:12px;background:var(--surface-2);border-radius:12px;padding:10px 12px;margin:8px 0}
+.prizemedal{font-size:32px}.prizerow>div{flex:1}.prizeamt{font-weight:800;font-size:20px;color:var(--good,#23824a)}
 .rankme{margin-top:10px;background:var(--surface-2);border-radius:12px;padding:8px 12px}
 /* speech bubble over a duel player's avatar */
 .dav{position:relative;overflow:visible}
