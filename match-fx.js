@@ -111,28 +111,28 @@ function goalFx(side){
 /* ---------- drawing, called from draw() ---------- */
 // Before the ball: ball trail, net ripple, dog, camera flashes in the stands
 function drawFxUnder(g,c){
-  const F=M&&M.fx;if(!F)return;const {w,h,sh,m,X,Y,u,t,gy,gh}=c;
-  // camera flashes while the crowd cheers
+  const F=M&&M.fx;if(!F)return;const {w,sh,P,u,t,bx,by,br,goalPt}=c;
+  // camera flashes in the stand while the crowd cheers
   if(M.cel&&t-M.cel.t<2600&&!reduceMotion){
-    if(Math.random()<.5)F.flash.push({x:Math.random()*w,y:Math.random()<.5?4+Math.random()*(sh-14):h-sh+10+Math.random()*(sh-14),t});
+    if(Math.random()<.5)F.flash.push({x:Math.random()*w,y:sh*.2+Math.random()*sh*.75,t});
   }
   F.flash=F.flash.filter(f=>t-f.t<160);F.flash.forEach(f=>{g.fillStyle=`rgba(255,255,255,${1-(t-f.t)/160})`;g.beginPath();g.arc(f.x,f.y,u*.55,0,7);g.fill()});
-  // net ripple after a goal
-  if(F.net&&t-F.net.t<1600){const k=1-(t-F.net.t)/1600,amp=Math.sin((t-F.net.t)/55)*8*k,gx=F.net.side===0?w-m:m-12,dir=F.net.side===0?1:-1;
-    g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1.5;for(let i=0;i<=6;i++){const yy=gy+gh*i/6,b=Math.sin(Math.PI*i/6)*amp;
-      g.beginPath();g.moveTo(gx+(dir>0?0:12),yy);g.quadraticCurveTo(gx+6+dir*b,yy,gx+(dir>0?12:0)+dir*Math.abs(b)*.6,yy);g.stroke()}}
+  // the back of the net bulges and shakes after a goal
+  if(F.net&&t-F.net.t<1600){const k=1-(t-F.net.t)/1600,amp=Math.sin((t-F.net.t)/55)*u*1.4*k,sd=F.net.side===0?1:0,dir=sd?1:-1;
+    g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=1.4;
+    for(let i=0;i<=8;i++){const a=i/8,b=Math.sin(Math.PI*a)*amp;g.beginPath();
+      for(let j=0;j<=8;j++){const z=j/8,p=goalPt(sd,1,a,z),bulge=b*Math.sin(Math.PI*z);j?g.lineTo(p[0]+dir*bulge,p[1]):g.moveTo(p[0]+dir*bulge,p[1])}g.stroke()}}
   else if(F.net&&t-F.net.t>=1600)F.net=null;
   // ball trail while shooting
-  const bx=X(M.ball.x),by=Y(M.ball.y);
   if(M.shooting){F.trail.push({x:bx,y:by,t});}
   F.trail=F.trail.filter(p=>t-p.t<260);
-  F.trail.forEach(p=>{const a=1-(t-p.t)/260;g.fillStyle=`rgba(255,240,200,${a*.45})`;g.beginPath();g.arc(p.x,p.y-u*.25,u*.75*a,0,7);g.fill()});
+  F.trail.forEach(p=>{const a=1-(t-p.t)/260;g.fillStyle=`rgba(255,240,200,${a*.4})`;g.beginPath();g.arc(p.x,p.y,br*1.05*a,0,7);g.fill()});
   // dog crossing the pitch
   const D=F.dog;if(D){const age=(t-D.t)/1000;if(age>6)F.dog=null;else{
-    const x=X(-.05+age/6*1.1),y=Y(D.y)+Math.abs(Math.sin(age*14))*-u*.6;
-    g.save();g.translate(x,y);g.scale(-1,1);g.font=`${Math.round(u*4)}px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.fillText('🐕',0,0);g.restore()}}
+    const q=P(-.05+age/6*1.1,D.y),x=q[0],y=q[1]-Math.abs(Math.sin(age*14))*u*.6*q[2];
+    g.save();g.translate(x,y);g.scale(-1,1);g.font=`${Math.round(u*4*q[2])}px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.fillText('🐕',0,0);g.restore()}}
   // golden ball glow
-  if(M.golden){g.fillStyle=`rgba(255,215,64,${.25+.15*Math.sin(t/150)})`;g.beginPath();g.arc(bx,by-u*.25,u*2,0,7);g.fill()}
+  if(M.golden){g.fillStyle=`rgba(255,215,64,${.25+.15*Math.sin(t/150)})`;g.beginPath();g.arc(bx,by,br*2.6,0,7);g.fill()}
 }
 // Over everything: rain, fireworks
 function drawFxOver(g,c){

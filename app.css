@@ -277,14 +277,9 @@ canvas#pitch{display:block;width:100%;height:auto;max-width:100%}
 .chance .opt .k{background:#0c1d14;color:#9fc3ad}
 .chance .opt.right{background:#1c5a35;border-color:#3fcf80}
 .chance .opt.wrong{background:#5a1f1f;border-color:#ff6d6a}
-.goal{position:relative;height:230px;margin:14px 0 6px;direction:ltr}
-.goal .frame{position:absolute;left:6%;right:6%;top:10px;height:140px;border:6px solid #f4f8f5;border-bottom:0;border-radius:4px 4px 0 0;background:repeating-linear-gradient(0deg,transparent 0 12px,rgba(255,255,255,.08) 12px 13px),repeating-linear-gradient(90deg,transparent 0 12px,rgba(255,255,255,.08) 12px 13px)}
 .goal .zones{position:absolute;left:6%;right:6%;top:10px;height:140px;display:grid;grid-template-columns:1fr 1fr 1fr}
 .goal .zones button{background:transparent;border:2px dashed rgba(255,207,90,.0);color:#ffcf5a;font-weight:800;font-size:15px;transition:background .15s,border-color .15s}
 .goal .zones button:hover:not([disabled]){background:rgba(255,207,90,.14);border-color:rgba(255,207,90,.7)}
-.goal .keeper{position:absolute;left:50%;top:60px;width:56px;height:86px;margin-left:-28px;transition:transform .55s cubic-bezier(.2,.8,.3,1)}
-.goal .ballx{position:absolute;left:50%;top:196px;width:26px;height:26px;margin-left:-13px;transition:transform .55s cubic-bezier(.2,.7,.3,1)}
-.goal .spot{position:absolute;left:0;right:0;top:150px;height:80px;background:linear-gradient(#1e7542,#145a32);border-top:3px solid #f4f8f5}
 .result{text-align:center;padding:10px 0}
 .result .bigscore{color:#ffcf5a}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
@@ -339,10 +334,6 @@ body.in-match #adFooter{display:none}
 .openrow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
 
 /* Shot screen striker */
-.goal .shooter{position:absolute;left:50%;top:150px;width:52px;height:80px;margin-left:-70px;z-index:1}
-.goal .shooter .leg{transform-origin:34px 56px;transition:transform .2s ease-out}
-.goal .shooter.kick .leg{transform:rotate(-55deg)}
-.goal .ballx{z-index:2}
 
 /* Who is online */
 .crest{position:relative}
@@ -369,15 +360,24 @@ body.in-match #adFooter{display:none}
 .dscore{font-size:clamp(30px,6vw,44px);font-weight:800;padding:0 6px}
 .dscene{position:relative;max-width:380px;margin:0 auto 10px;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.15)}
 .dscene svg{display:block;width:100%;height:auto}
-.dscene .dball,.dscene .dkeeper{transform-box:fill-box;transform-origin:center}
-.dscene.goal .dball{animation:dGoal .7s ease-out forwards}
-.dscene.goal .dkeeper{animation:dDive .6s ease-out forwards}
-.dscene.save .dball{animation:dSaved .55s ease-out forwards}
-.dscene.save .dkeeper{animation:dJump .5s ease-out forwards}
-@keyframes dGoal{to{transform:translate(calc(var(--dir)*-62px),-92px) scale(.62)}}
-@keyframes dDive{to{transform:translate(calc(var(--dir)*48px),14px) rotate(calc(var(--dir)*75deg))}}
-@keyframes dSaved{to{transform:translate(0,-62px) scale(.72)}}
-@keyframes dJump{50%{transform:translateY(-14px)}to{transform:translateY(-6px)}}
+.dscene .dball,.dscene .dkeeper,.dscene .dshadow,.dscene .dnet,.dscene .dkready{transform-box:fill-box;transform-origin:center}
+.dscene .dkready{transform-origin:50% 100%;animation:kReady 1.1s ease-in-out infinite alternate}
+.dscene .dkready.still{animation:none}
+.dscene.goal .dball{animation:dGoal .75s cubic-bezier(.25,.7,.35,1) forwards}
+.dscene.goal .dshadow{animation:dShadowGoal .75s ease-out forwards}
+.dscene.goal .dkeeper{animation:dDive .65s ease-out forwards}
+.dscene.goal .dnet{transform-origin:50% 100%;animation:dNet .6s .62s ease-out}
+.dscene.save .dball{animation:dSaved .9s cubic-bezier(.25,.7,.35,1) forwards}
+.dscene.save .dshadow{animation:dShadowSave .9s ease-out forwards}
+.dscene.save .dkeeper{animation:dJump .55s ease-out forwards}
+@keyframes dGoal{55%{transform:translate(calc(var(--dir)*-24px),-74px) scale(.8) rotate(330deg)}to{transform:translate(calc(var(--dir)*-62px),-92px) scale(.6) rotate(660deg)}}
+@keyframes dShadowGoal{to{transform:translate(calc(var(--dir)*-58px),-34px) scale(.45);opacity:.3}}
+@keyframes dDive{25%{transform:translateY(3px)}60%{transform:translate(calc(var(--dir)*30px),-10px) rotate(calc(var(--dir)*40deg))}to{transform:translate(calc(var(--dir)*48px),14px) rotate(calc(var(--dir)*75deg))}}
+@keyframes dNet{40%{transform:scale(1.03,1.05) translateY(-2px)}75%{transform:scale(.99)}}
+@keyframes dSaved{45%{transform:translate(calc(var(--dir)*-6px),-62px) scale(.72) rotate(300deg)}to{transform:translate(calc(var(--dir)*34px),-6px) scale(.9) rotate(520deg)}}
+@keyframes dShadowSave{45%{transform:translateY(-34px) scale(.6);opacity:.4}to{transform:translate(calc(var(--dir)*34px),-4px) scale(.9)}}
+@keyframes dJump{30%{transform:translateY(3px)}65%{transform:translateY(-16px)}to{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.dscene .dkready{animation:none}}
 .dbig{position:absolute;inset:auto 0 12px;text-align:center;font-size:clamp(26px,6vw,40px);font-weight:900;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35);animation:pop .4s .35s both}
 .dbig.no{color:#ffd9d9}
 .dturn{text-align:center;font-size:18px;margin:0 0 10px;padding:8px;border-radius:12px;background:color-mix(in srgb,var(--c) 18%,var(--surface));border:2px solid var(--c)}
@@ -540,3 +540,30 @@ body.in-match #adFooter{display:none}
 .tpwhy.bad{background:color-mix(in srgb,var(--bad) 15%,var(--surface))}
 .tpdone{text-align:center}
 .tpdone .bigscore{font-size:44px;margin:6px 0}
+
+/* penalty scene: stadium behind the goal, deep net, run-up and curling shot */
+.goal{position:relative;height:230px;margin:14px 0 6px;direction:ltr;border-radius:12px;overflow:hidden;background:#174d2d}
+.goal .stands{position:absolute;inset:0 0 auto;height:150px;background:linear-gradient(rgba(6,12,20,.5),rgba(6,12,20,.35)),
+  radial-gradient(circle,#ffcf5a 1.3px,transparent 1.8px) 0 6px/9px 8px,radial-gradient(circle,#e85d5d 1.3px,transparent 1.8px) 4px 2px/11px 9px,
+  radial-gradient(circle,#dfe8f2 1.2px,transparent 1.7px) 2px 0/7px 10px,linear-gradient(#070d16 0 12%,#1b2836 12%,#22313f 80%)}
+.goal .stands::before{content:'';position:absolute;inset:0 0 auto;height:22px;background:radial-gradient(ellipse at 18% 40%,rgba(255,248,215,.9),transparent 22%),radial-gradient(ellipse at 50% 40%,rgba(255,248,215,.9),transparent 18%),radial-gradient(ellipse at 82% 40%,rgba(255,248,215,.9),transparent 22%)}
+.goal .stands::after{content:'ENGLISH LEAGUE';position:absolute;left:0;right:0;bottom:0;height:20px;background:linear-gradient(90deg,#178a49,#1f4fbf 50%,#178a49);color:rgba(255,255,255,.9);font:800 12px/20px Oxanium,monospace;text-align:center;letter-spacing:.4em;word-spacing:2em}
+.goal .net{position:absolute;left:calc(6% + 6px);right:calc(6% + 6px);top:16px;height:134px;transform-origin:50% 100%;
+  background:repeating-linear-gradient(45deg,transparent 0 7px,rgba(255,255,255,.28) 7px 8px),repeating-linear-gradient(-45deg,transparent 0 7px,rgba(255,255,255,.28) 7px 8px),linear-gradient(rgba(8,16,12,.7),rgba(8,16,12,.45))}
+.goal .frame{position:absolute;left:6%;right:6%;top:10px;height:140px;border:6px solid #f4f8f5;border-bottom:0;border-radius:4px 4px 0 0;box-shadow:3px 4px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(0,0,0,.15)}
+.goal .spot{position:absolute;left:0;right:0;top:150px;height:80px;border-top:3px solid #f4f8f5;
+  background:linear-gradient(rgba(0,0,0,.18),transparent 70%),repeating-linear-gradient(90deg,#1f7a45 0 12.5%,#1a6c3c 12.5% 25%)}
+.goal .spot::before{content:'';position:absolute;left:18%;right:18%;top:0;height:24px;border:3px solid rgba(255,255,255,.75);border-top:0}
+.goal .spot::after{content:'';position:absolute;left:50%;top:57px;width:10px;height:5px;margin-left:-5px;border-radius:50%;background:rgba(255,255,255,.85)}
+.goal .zones{z-index:3}
+.goal .keeper{position:absolute;left:50%;top:60px;width:56px;height:86px;margin-left:-28px;z-index:1;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.35))}
+.goal .keeper .kbody{transform-box:fill-box;transform-origin:50% 100%;animation:kReady 1.1s ease-in-out infinite alternate}
+.goal .keeper .kbody.still{animation:none}
+@keyframes kReady{from{transform:translateX(-3px)}to{transform:translateX(3px) translateY(-1px)}}
+.goal .ballx{position:absolute;left:50%;top:196px;width:26px;height:26px;margin-left:-13px;z-index:2;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.goal .bshadow{position:absolute;left:50%;top:216px;width:24px;height:7px;margin-left:-12px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.45),transparent 70%);z-index:1}
+.goal .shooter{position:absolute;left:50%;top:150px;width:52px;height:80px;margin-left:-82px;z-index:2;transition:transform .22s ease-in}
+.goal .shooter.kick{transform:translate(14px,-4px)}
+.goal .shooter .leg{transform-origin:34px 56px;transition:transform .16s ease-out .14s}
+.goal .shooter.kick .leg{transform:rotate(-60deg)}
+@media (prefers-reduced-motion:reduce){.goal .keeper .kbody{animation:none}}

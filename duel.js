@@ -236,18 +236,39 @@ function duelBoard(D){
 function duelScene(D){
   const L=D.last,shooter=L?L.k:D.k,keeperColor=safeColor(D.P[1-(shooter||0)].color);
   const cls=L?(L.ok?'goal':'save'):'';const dir=L?L.dir:1;
-  const net=Array.from({length:9},(_,i)=>`<line x1="${70+i*20}" y1="22" x2="${70+i*20}" y2="108"/>`).join('')+Array.from({length:4},(_,i)=>`<line x1="62" y1="${36+i*20}" x2="238" y2="${36+i*20}"/>`).join('');
+  // crowd behind the goal: a fixed pseudo-random pattern so it does not jump between renders
+  let sd=7,crowd='';const rnd=()=>(sd=(sd*9301+49297)%233280)/233280,cc=['#ffcf5a','#e85d5d','#dfe8f2','#4f8cff','#45c47a','#b07cff'];
+  for(let i=0;i<150;i++){const x=(rnd()*300).toFixed(1),y=(14+rnd()*66).toFixed(1);crowd+=`<rect x="${x}" y="${y}" width="3.2" height="3.6" rx="1" fill="${cc[i%cc.length]}"/><circle cx="${(+x+1.6).toFixed(1)}" cy="${(y-1.6).toFixed(1)}" r="1.4" fill="#e9b48f"/>`}
+  const stripes=Array.from({length:8},(_,i)=>{const x0=i*37.5,x1=x0+37.5,f=v=>(150+(v-150)*.82).toFixed(1);return i%2?`<path d="M${f(x0)} 108L${f(x1)} 108L${x1} 160L${x0} 160Z" fill="#000" fill-opacity=".07"/>`:''}).join('');
   return `<div class="dscene ${cls}" style="--dir:${dir}">
     <svg viewBox="0 0 300 160" role="img" aria-label="${L?(L.ok?'גול':'הצלה'):'השער'}">
-      <rect width="300" height="160" fill="#2f8f55"/><rect y="118" width="300" height="42" fill="#29804b"/>
-      <path d="M20 118h260" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-      <g stroke="#fff" stroke-opacity=".35" stroke-width="1">${net}</g>
-      <path d="M60 118V20h180v98" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
-      <g class="dkeeper"><circle cx="150" cy="62" r="9" fill="#f1c7a0"/><rect x="138" y="72" width="24" height="30" rx="7" fill="${keeperColor}"/>
-        <rect x="124" y="74" width="14" height="7" rx="3.5" fill="${keeperColor}"/><rect x="162" y="74" width="14" height="7" rx="3.5" fill="${keeperColor}"/>
-        <circle cx="122" cy="77" r="5" fill="#ffcf5a"/><circle cx="178" cy="77" r="5" fill="#ffcf5a"/>
-        <rect x="140" y="101" width="8" height="17" rx="3" fill="#24324a"/><rect x="152" y="101" width="8" height="17" rx="3" fill="#24324a"/></g>
-      <g class="dball"><circle cx="150" cy="142" r="9" fill="#fff" stroke="#222" stroke-width="1.4"/><path d="M150 137l4 3-1.5 4.5h-5L146 140z" fill="#222"/></g>
+      <defs><linearGradient id="dSt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070d16"/><stop offset=".18" stop-color="#1b2836"/><stop offset="1" stop-color="#26364a"/></linearGradient>
+        <linearGradient id="dGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d6a3b"/><stop offset="1" stop-color="#2f9655"/></linearGradient>
+        <radialGradient id="dLt" cx=".5" cy="0" r=".5"><stop offset="0" stop-color="#fff8d8" stop-opacity=".9"/><stop offset="1" stop-color="#fff8d8" stop-opacity="0"/></radialGradient>
+        <radialGradient id="dBl" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#eee"/><stop offset="1" stop-color="#8a8a8a"/></radialGradient>
+        <linearGradient id="dKs" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+        <pattern id="dNet" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H8M0 0V8" stroke="#fff" stroke-opacity=".32" stroke-width=".8"/></pattern></defs>
+      <rect width="300" height="92" fill="url(#dSt)"/>${crowd}<rect width="300" height="92" fill="#060c14" fill-opacity=".35"/>
+      <ellipse cx="60" cy="4" rx="46" ry="22" fill="url(#dLt)"/><ellipse cx="240" cy="4" rx="46" ry="22" fill="url(#dLt)"/>
+      <rect y="92" width="300" height="16" fill="#1f4fbf"/><rect y="92" width="150" height="16" fill="#178a49"/>
+      <text x="75" y="103.5" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="9" fill="#fff" opacity=".9">ENGLISH</text><text x="225" y="103.5" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="9" fill="#fff" opacity=".9">LEAGUE</text>
+      <rect y="108" width="300" height="52" fill="url(#dGr)"/>${stripes}
+      <path d="M20 118h260" stroke="#fff" stroke-opacity=".75" stroke-width="2"/><path d="M95 118l-8 22h126l-8-22" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6"/>
+      <ellipse cx="150" cy="150" rx="4" ry="1.8" fill="#fff" fill-opacity=".85"/>
+      <path d="M64 120l6 4h160l6-4z" fill="#000" fill-opacity=".2"/>
+      <g class="dnet"><path d="M60 118L72 108V30L60 20zM240 118l-12-10V30l12-10z" fill="url(#dNet)"/><rect x="72" y="30" width="156" height="78" fill="#0a140f" fill-opacity=".35"/><rect x="72" y="30" width="156" height="78" fill="url(#dNet)"/>
+        <path d="M60 20L72 30H228L240 20z" fill="url(#dNet)"/><path d="M72 108V30H228V108" fill="none" stroke="#cfd8d2" stroke-opacity=".6" stroke-width="1.2"/></g>
+      <path d="M62 120V22h180v98" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M60 118V20h180v98" fill="none" stroke="#fafafa" stroke-width="6" stroke-linejoin="round"/>
+      <g class="dkeeper"><g class="dkready ${L?'still':''}"><ellipse cx="150" cy="118" rx="13" ry="2.5" fill="#000" fill-opacity=".25"/>
+        <rect x="141" y="100" width="7" height="17" rx="3" fill="#e9b48f"/><rect x="152" y="100" width="7" height="17" rx="3" fill="#e9b48f"/><rect x="141" y="107" width="7" height="10" rx="2" fill="#20262e"/><rect x="152" y="107" width="7" height="10" rx="2" fill="#20262e"/>
+        <path d="M139 116h10v3h-11zM151 116h10l1 3h-11z" fill="#111"/><rect x="139" y="95" width="22" height="9" rx="3" fill="#111a24"/>
+        <path d="M139 77l-12 6M161 77l12 6" stroke="${keeperColor}" stroke-width="6" stroke-linecap="round"/><circle cx="125" cy="84" r="4.5" fill="#ff8a3d" stroke="#b9531c" stroke-width=".8"/><circle cx="175" cy="84" r="4.5" fill="#ff8a3d" stroke="#b9531c" stroke-width=".8"/>
+        <path d="M137 79q0-5 5-5h16q5 0 5 5l-2 19h-22z" fill="${keeperColor}"/><path d="M137 79q0-5 5-5h16q5 0 5 5l-2 19h-22z" fill="url(#dKs)"/>
+        <circle cx="150" cy="65" r="8.5" fill="#e9b48f"/><path d="M141.5 64.5a8.5 8.5 0 0 1 17 0q-3.5-2.4-8.5-2.4t-8.5 2.4z" fill="#2b1d14"/><circle cx="147" cy="66" r="1" fill="#1a1a1a"/><circle cx="153" cy="66" r="1" fill="#1a1a1a"/></g></g>
+      <ellipse class="dshadow" cx="151" cy="151" rx="9" ry="2.6" fill="#000" fill-opacity=".35"/>
+      <g class="dball"><circle cx="150" cy="142" r="9" fill="url(#dBl)" stroke="#333" stroke-width="1"/><path d="M150 137.2l4 2.9-1.5 4.6h-5l-1.5-4.6z" fill="#1a1a1a"/>
+        <path d="M150 137.2v-4M154 140.1l4-1.3M152.5 144.7l2.3 3.3M147.5 144.7l-2.3 3.3M146 140.1l-4-1.3" stroke="#1a1a1a" stroke-width="1"/></g>
     </svg>${L?`<div class="dbig ${L.ok?'ok':'no'}">${L.ok?'גול!':L.late?'נגמר הזמן':'הצלה!'}</div>`:''}</div>`;
 }
 function duelPrompt(q){
