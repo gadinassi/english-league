@@ -79,6 +79,27 @@ service cloud.firestore {
 
     // Anonymous daily usage counters (stats/d<YYYYMMDD>): v visits, u browsers, s sign-ups, l logins,
     // q learning rounds, m matches, d duels. Any visitor may add exactly 1 to one counter; only the owner reads.
+    // Gifts between students. id = <sender uid>_<day number since 1970>_<0..4>, checked against the server clock:
+    // at most 5 gifts a day per sender, each worth at most 200 points. No free text: msg is an index into a fixed list.
+    match /gifts/{id} {
+      allow create: if request.auth != null
+                    && id.matches(request.auth.uid + '_' + string(int(request.time.toMillis() / 86400000)) + '_[0-4]')
+                    && request.resource.data.keys().hasOnly(['from', 'fn', 'ft', 'to', 'kind', 'amt', 'msg', 'claimed', 't'])
+                    && request.resource.data.from == request.auth.uid
+                    && request.resource.data.to is string && request.resource.data.to.size() < 64 && request.resource.data.to != request.auth.uid
+                    && request.resource.data.kind in ['coins', 'ticket', 'energy', 'double', 'lucky']
+                    && request.resource.data.amt is int && request.resource.data.amt >= 1 && request.resource.data.amt <= 200
+                    && request.resource.data.msg is int && request.resource.data.msg >= 0 && request.resource.data.msg < 10
+                    && request.resource.data.fn is string && request.resource.data.fn.size() <= 20
+                    && request.resource.data.ft is string && request.resource.data.ft.size() <= 30
+                    && request.resource.data.claimed == false;
+      allow read: if request.auth != null && resource.data.to == request.auth.uid;
+      allow update: if request.auth != null && resource.data.to == request.auth.uid
+                    && resource.data.claimed == false
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed'])
+                    && request.resource.data.claimed == true;
+    }
+
     match /stats/{day} {
       allow read: if isAdmin();
       allow create: if day.matches('d[0-9]{8}')

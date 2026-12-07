@@ -573,3 +573,14 @@ body.in-match #adFooter{display:none}
 .mcomm .txt .en.gooool{font-size:1.25em}
 @keyframes gooool{0%{transform:scale(.5);opacity:0}6%{transform:scale(1.15);opacity:1}12%{transform:scale(1) rotate(-2deg)}18%{transform:rotate(2deg)}24%{transform:none}85%{letter-spacing:.06em}100%{letter-spacing:0}}
 @media (prefers-reduced-motion:reduce){.gooool{animation:none}}
+/* gifts */
+.giftbtn{padding:4px 8px;min-width:0;font-size:15px;line-height:1}
+.ranklist li .giftbtn{margin-inline-start:6px}
+.giftgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 12px}
+.giftopt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font:inherit;color:inherit;cursor:pointer}
+.giftopt .gico{font-size:26px}
+.giftopt b{font-size:13px}
+.giftopt[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.giftmsgs{display:flex;flex-wrap:wrap;gap:6px}
+.giftsays{margin-top:3px;font-weight:700;color:var(--accent-ink,inherit)}
+.celico{font-size:24px;display:grid;place-items:center}

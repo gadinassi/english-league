@@ -158,7 +158,7 @@ document.addEventListener('click',e=>{
 function startCel(side){
   if(!M)return;const arr=side?M.theirs:M.mine;let s=1,bd=9;
   for(let i=1;i<5;i++){const d=Math.hypot(arr[i].x-M.ball.x,arr[i].y-M.ball.y);if(d<bd){bd=d;s=i}}
-  M.cel={side,t:performance.now(),dur:3800,s,pose:pick(['slide','plane','jump','slide','plane']),cx:side?.04:.96,cy:Math.random()<.75?.92:.1};
+  M.cel={side,t:performance.now(),dur:3800,s,pose:side?pick(['slide','plane','jump','flip','dance']):(typeof myCelebration==='function'?myCelebration():pick(['jump','plane'])),cx:side?.04:.96,cy:Math.random()<.75?.92:.1};
 }
 /* ---------- the long South-American goal call ---------- */
 function goalCall(kind,name){

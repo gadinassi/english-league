@@ -161,7 +161,7 @@ function renderRank(){
     body=`<ol class="ranklist">${d.rows.map((r,i)=>{const me=r.uid===Backend.uid||(Backend.mode==='local'&&r.name===p.name);
       return `<li class="${me?'me':''}"><span class="rpos">${medal(i)}</span><span class="crest sm ${hasPic(r)?'pic':''}" style="background:${safeColor(r.color)}">${avatarInner(r)}</span>
         <div class="rwho"><b>${T?esc(r.team||r.name):esc(r.name)}${me?' (אתם)':''}</b><div class="muted" style="font-size:12px">${T?esc(r.name):esc(r.team||'')}${r.grade?' · כיתה '+GRADES[r.grade]:''}</div></div>
-        <span class="rpts num">${fmt(r.pts)}${T?' 🪙':''}</span>${!T&&R.period!=='all'&&i<10?`<span class="rprize" title="הפרס אם הדירוג יישאר כך">🎁${prizeOf(R.period,i+1)}</span>`:''}</li>`}).join('')}</ol>`;
+        <span class="rpts num">${fmt(r.pts)}${T?' 🪙':''}</span>${!T&&R.period!=='all'&&i<10?`<span class="rprize" title="הפרס אם הדירוג יישאר כך">🎁${prizeOf(R.period,i+1)}</span>`:''}${!me&&typeof giftBtn==='function'?giftBtn(r.uid,r.name,r.team):''}</li>`}).join('')}</ol>`;
     const inTop=d.rows.some(r=>r.uid===Backend.uid||(Backend.mode==='local'&&r.name===p.name));
     if(!inTop)body+=T?`<p class="rankme">${d.myPts>0?`הקבוצה שלכם במקום <b class="num">${d.myRank||'?'}</b>, עם קניות בשווי <b class="num">${fmt(d.myPts)}</b> נקודות.`:'עוד לא קניתם כלום בחנות. כל קנייה מקדמת את הקבוצה שלכם בטבלה.'}</p>`:`<p class="rankme">${d.myPts>0?`אתם במקום <b class="num">${d.myRank||'?'}</b> עם <b class="num">${fmt(d.myPts)}</b> נקודות ${PERIOD_HE[R.period]}.`:`עוד אין לכם נקודות ${PERIOD_HE[R.period]}. כל תשובה נכונה מקדמת אתכם בטבלה.`}</p>`;
   }

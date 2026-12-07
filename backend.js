@@ -516,11 +516,52 @@ const Backend = (() => {
     return [...seen.values()];
   }
 
+  /* ---------- gifts between students ----------
+     gifts/<sender uid>_<day number>_<0..4>: the rules check that id against the server clock, so a sender can make at most
+     5 gifts a day. Only the recipient can read a gift, and only to mark it claimed (once, inside a transaction). */
+  const LS_GIFTS = 'el-gifts-v1';
+  const giftMe = () => mode === 'cloud' ? uid : 'local-' + keyOf(profile.name);
+  async function sendGift(to, g) {
+    if (!profile) throw fail('auth', 'צריך להתחבר קודם.');
+    if (!to || to === giftMe()) throw fail('input', 'אי אפשר לשלוח מתנה לעצמכם.');
+    const data = { from: giftMe(), fn: String(profile.name).slice(0, 20), ft: String(profile.team || '').slice(0, 30), to, kind: g.kind, amt: g.amt, msg: g.msg, claimed: false, t: Date.now() };
+    if (mode === 'local') {
+      const L = lsGet(LS_GIFTS, []), day = Math.floor(Date.now() / 864e5);
+      if (L.filter(x => x.from === data.from && Math.floor(x.t / 864e5) === day).length >= 5) throw fail('limit', 'אפשר לשלוח עד 5 מתנות ביום. נסו שוב מחר.');
+      L.push(data); lsSet(LS_GIFTS, L.slice(-200)); return true;
+    }
+    const F = fb.F, day = Math.floor(Date.now() / 864e5);
+    for (const d of [day, day + 1, day - 1]) for (let n = 0; n < 5; n++) {
+      try { await F.setDoc(F.doc(fb.db, 'gifts', uid + '_' + d + '_' + n), data); return true }
+      catch (e) { if (e.code !== 'permission-denied') throw fail('save', authMessage(e)) }
+    }
+    throw fail('limit', 'אפשר לשלוח עד 5 מתנות ביום. נסו שוב מחר.');
+  }
+  async function claimGifts() {
+    if (!profile) return [];
+    const me = giftMe();
+    if (mode === 'local') {
+      const L = lsGet(LS_GIFTS, []), mine = L.filter(g => g.to === me && !g.claimed);
+      if (mine.length) { mine.forEach(g => g.claimed = true); lsSet(LS_GIFTS, L) }
+      return mine;
+    }
+    if (!fb || !uid) return [];
+    const F = fb.F, got = [];
+    const snap = await F.getDocs(F.query(F.collection(fb.db, 'gifts'), F.where('to', '==', uid), F.where('claimed', '==', false), F.limit(20)));
+    for (const d of snap.docs) {
+      try {
+        const ok = await F.runTransaction(fb.db, async tx => { const s = await tx.get(d.ref); if (!s.exists() || s.data().claimed) return false; tx.update(d.ref, { claimed: true }); return true });
+        if (ok) got.push(d.data());
+      } catch (e) { console.warn('gift claim', e && e.code) }
+    }
+    return got;
+  }
+
   window.addEventListener('pagehide', () => { flushAll(); if (lobby.on && mode === 'cloud' && uid) fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)).catch(() => { }) });
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
