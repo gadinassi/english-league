@@ -647,3 +647,4 @@ body.in-match #adFooter{display:none}
 .venue{background:rgba(255,255,255,.08);color:#cfe6d7;border-radius:10px;padding:6px 12px;margin:0 0 8px;font-size:13px;text-align:center}
 .venue.home{background:rgba(46,160,90,.25);color:#e8fff0}
 .venue.away{background:rgba(214,69,69,.22);color:#ffe9e9}
+.seatrow{display:flex;flex-wrap:wrap;gap:6px}.seatrow .chip{padding:5px 12px;font-size:13px}

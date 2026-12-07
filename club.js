@@ -17,7 +17,7 @@ const FAC={
 const FAC_COST=[350,700,1200],FAC_MAX=3;
 const clubOf=p=>p.club||(p.club={tac:'bal',fac:{},hist:[]});
 const facLv=(p,k)=>(clubOf(p).fac||{})[k]||0;
-const trainBonus=p=>4+2*facLv(p,'ground');
+const trainBonus=p=>4+2*facLv(p,'ground')+(typeof stLv==='function'?2*stLv(p,'train'):0);
 const RES_HE={w:'נ',d:'ת',l:'ה'};
 
 /* ---------- team tab segment ---------- */
@@ -77,7 +77,7 @@ function tacticMod(side){const v=typeof venueMod==='function'?venueMod(side):0;
   if(!M||!M.tac)return v;const t=TACTICS[M.tac];
   if(side)return t.th+v;if(M.tac==='counter'){const f=M.lineup?M.lineup[4]:P(cur(),'f1');return (f&&f.st.spd>=60?.05:.02)+v}return t.my+v;
 }
-function tacticDrain(){const t=M&&TACTICS[M.tac];let d=t?t.dr:1;if(M&&M.train&&M.train.k==='FIT')d*=.8-.05*facLv(cur(),'ground');return d}
+function tacticDrain(){const t=M&&TACTICS[M.tac];let d=t?t.dr:1;if(M&&M.train&&M.train.k==='FIT')d*=.8-.05*facLv(cur(),'ground');if(M&&M.venue==='home'&&typeof stLv==='function')d*=1-.08*stLv(cur(),'dress');return d}
 const medLoss=loss=>Math.max(3,loss-2*facLv(cur(),'medical'));
 function clubIncome(){return typeof stadIncome==='function'?stadIncome():0}
 function clubAfterMatch(res,a,b,o){
