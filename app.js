@@ -535,11 +535,12 @@ function pitchSVG(p,interactive){
    ${tokens}</svg>`;
 }
 function renderTeam(){
+  const seg=typeof teamSeg==='function'?teamSeg():'';if(seg&&UI.teamSeg==='club')return seg+renderClub();
   const p=cur();const r=ratings(p);const pl=P(p,UI.selPlayer)||p.players[4];
   const statRows=POS_STATS[pl.pos].map(k=>{const v=pl.st[k];const c=upCost(v);const max=v>=99;
     return `<div class="statrow"><span>${STAT_HE[k]}</span><div class="bar"><i style="width:${v}%"></i></div>
       <button class="btn small ${p.coins>=c&&!max?'primary':''}" data-act="upgrade" data-st="${k}" ${p.coins<c||max?'disabled':''} title="שדרוג +3">${max?'מקסימום':`<span class="num">${v}+3</span> · ${I.coin}<span class="num">${c}</span>`}</button></div>`}).join('');
-  return `<div class="team-grid">
+  return seg+`<div class="team-grid">
     <div>
       <div class="section-title"><h2>${esc(p.team)}</h2><span class="muted">לחצו על שחקן כדי לשדרג אותו</span></div>
       <div class="ratings">${[['ATT','התקפה'],['MID','קישור'],['DEF','הגנה'],['GK','שער']].map(x=>`<div class="rate"><small>${x[1]}</small><span class="num">${r[x[0]]}</span></div>`).join('')}</div>
@@ -770,8 +771,8 @@ function startMatch(opp){
 function shotP(side){
   const p=cur(),o=M.opp.r;
   const it=p.items||{};
-  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0)-(M.fx&&M.fx.wind?.05:0),.12,.9);
-  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0)-(M.fx&&M.fx.wind?.05:0),.08,.85);
+  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(0):0),.12,.9);
+  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(1):0),.08,.85);
 }
 function pickHolder(){
   if(Math.random()<.25)M.poss=Math.random()<(M.me.MID/(M.me.MID+M.opp.r.MID))?0:1;
@@ -1144,6 +1145,8 @@ function endMatch(early){
     UI.ldata=null;
   }
   if(p.items&&p.items.sponsor)reward=Math.round(reward*1.25);
+  const gate=typeof clubIncome==='function'?clubIncome():0;if(gate){reward+=gate;tip=(tip?tip+' ':'')+`🏟️ הכנסות מכרטיסים: ‎+${gate}.`}
+  if(typeof clubAfterMatch==='function')clubAfterMatch(res,a,b,o.name);
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();

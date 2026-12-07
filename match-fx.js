@@ -166,7 +166,7 @@ function pause(ms,then){M.running=false;setTimeout(()=>{if(!M||M.over)return;if(
 const POS_KEY=['GK','DEF','DEF','MID','ATT'],INJ_HE={GK:'שוער',DEF:'הגנה',MID:'קישור',ATT:'התקפה'};
 function injure(side){
   const arr=side?M.theirs:M.mine,i=Math.random()<.1?0:1+rnd(4),pl=arr[i],key=POS_KEY[i];
-  const coach=side===0&&((cur().items||{}).fitcoach),loss=coach?5:9;
+  const coach=side===0&&((cur().items||{}).fitcoach),loss0=coach?5:9,loss=side===0&&typeof medLoss==='function'?medLoss(loss0):loss0;
   // ratings of this match only: our own copy, the opponent's copy (never the shared table)
   if(M.pen){M.pen[side][i]={key,loss};pl.sta=Math.max(10,(pl.sta||100)-25);updateLive()}else{const R=side?M.opp.r:M.me;R[key]=Math.max(1,R[key]-loss)}
   const now=performance.now();pl.hurt={t:now};M.fx.hurt={side,pl,t:now};

@@ -36,12 +36,13 @@ function newBenchPlayer(p,pos,tier,cost){
 function initSquad(){
   const p=cur(),fit=!!(p.items||{}).fitcoach;
   M.lineup=SLOT.map(id=>P(p,id));M.subs=0;M.used=[];M.oppSubs=0;M.pen=[[null,null,null,null,null],[null,null,null,null,null]];
+  if(typeof clubMatchStart==='function')clubMatchStart();
   M.oppBase={...M.opp.r};M.baseMe=baseMine();M.tiredSaid={};M.squadT=0;
   [M.mine,M.theirs].forEach((arr,side)=>arr.forEach((pl,k)=>{pl.sta=100;pl.drain=(k===0?.3:.68)*(.85+Math.random()*.3)*(side===0&&fit?.75:1)}));
   updateLive();
 }
 // Ratings of the players on the pitch right now (subs included), before tiredness and injuries
-function baseMine(){const p=cur();return ratings({...p,players:M.lineup.map((pl,k)=>({...pl,id:SLOT[k]}))})}
+function baseMine(){const p=cur(),r=ratings({...p,players:M.lineup.map((pl,k)=>({...pl,id:SLOT[k]}))});return typeof clubBonus==='function'?clubBonus(r):r}
 // A tired player plays at 70% to 100% of his strength; injuries take their points off on top
 function updateLive(){
   const live=(base,arr,pen)=>{const f=arr.map(pl=>.7+.3*(pl.sta/100)),r={...base};
@@ -56,7 +57,8 @@ function tickSquad(dt){
   if(!M||!M.pen)return;
   if(M.over&&!M.squadDone){M.squadDone=1;M.subPick=null;renderSquad()}
   if(M.running&&!M.over){const dm=dt*2,wet=M.fx&&(M.fx.rain||M.fx.snow)?1.2:1;
-    [M.mine,M.theirs].forEach(arr=>arr.forEach(pl=>{pl.sta=Math.max(5,pl.sta-pl.drain*dm*wet)}));
+    const td=typeof tacticDrain==='function'?tacticDrain():1;
+    [M.mine,M.theirs].forEach((arr,side)=>arr.forEach(pl=>{pl.sta=Math.max(5,pl.sta-pl.drain*dm*wet*(side?1:td))}));
     updateLive();
     // a hint when one of ours is running out of power and a sub is waiting on the bench
     M.mine.forEach((pl,k)=>{if(pl.sta<40&&!M.tiredSaid[k]&&canSub(k)){M.tiredSaid[k]=1;comm('tired',pl.name);renderSquad()}});
@@ -96,7 +98,7 @@ function squadInner(){
      <span class="stb"><i data-sq="${k}" style="width:${pl.sta}%;background:${staCol(pl.sta)}"></i></span>
      <div class="bot"><span class="num pw" data-sqn="${k}">⚡${Math.round(pl.sta)}</span>${canSub(k)?`<button class="sqsub" data-act="subOpen" data-k="${k}" aria-label="חילוף ל${esc(pl.name)}">🔄</button>`:''}</div></div>`).join('');
   const pickRow=M.subPick!=null&&canSub(M.subPick)?`<div class="subpick"><span>מי נכנס במקום ${esc(M.mine[M.subPick].name)}?</span>${subsFor(M.subPick).map(b=>`<button class="btn small green" data-act="subDo" data-k="${M.subPick}" data-b="${esc(b.id)}">${esc(b.name)} · ${SQ_STAT[b.pos]} <span class="num">${mainStat(b)}</span></button>`).join('')}<button class="btn small ghost" data-act="subOpen" data-k="-1">ביטול</button></div>`:'';
-  return `<div class="sqhead"><span>⚡ כוח השחקנים</span><span>${bench.length?`חילופים: <b class="num">${M.subs}/${MAX_SUBS}</b>`:'אין מחליפים. קונים בחנות, בשוק השחקנים'}</span></div><div class="squad">${rows}</div>${pickRow}`;
+  return `<div class="sqhead"><span>⚡ כוח השחקנים</span><span>${bench.length?`חילופים: <b class="num">${M.subs}/${MAX_SUBS}</b>`:'אין מחליפים. קונים בחנות, בשוק השחקנים'}</span></div><div class="squad">${rows}</div>${pickRow}${typeof tacticBar==='function'?tacticBar():''}`;
 }
 function renderSquad(){const el=$('#msquadwrap');if(el)el.innerHTML=squadInner()}
 function updateSquadBars(){if(!M||!M.mine)return;M.mine.forEach((pl,k)=>{const b=document.querySelector(`[data-sq="${k}"]`),n=document.querySelector(`[data-sqn="${k}"]`);

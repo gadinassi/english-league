@@ -427,7 +427,7 @@ body.in-match #adFooter{display:none}
 .rpos{width:30px;text-align:center;font-size:20px;font-weight:800;flex:none}
 .rwho{flex:1;min-width:0}.rwho b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rpts{font-weight:800;font-size:18px}
-.rprize{font-size:12px;font-weight:700;color:var(--muted);min-width:44px;text-align:left}
+.rprize{font-size:12px;font-weight:700;color:var(--ink-soft);min-width:44px;text-align:left}
 .prizebar{background:color-mix(in srgb,var(--accent) 14%,var(--surface));border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;line-height:1.7}
 .prizemodal h2{text-align:center}
 .prizerow{display:flex;align-items:center;gap:12px;background:var(--surface-2);border-radius:12px;padding:10px 12px;margin:8px 0}
@@ -603,3 +603,30 @@ body.in-match #adFooter{display:none}
 .sqsub{background:#1c3a28;border:1px solid #3f7a55;color:#fff;border-radius:999px;padding:0 6px;font-size:13px;cursor:pointer;line-height:20px}
 .sqsub:hover{background:#2a5a3c}
 .subpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;background:#0e1d14;border:1px solid #7fe0ff;border-radius:10px;padding:6px 8px;color:#eaf6ee;font-size:13px}
+/* ---- club management ---- */
+.club{display:grid;gap:14px}
+.club .box h3{margin:0 0 6px}
+.clubhead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.crest.big{width:72px;height:72px;border-radius:20px;font-size:32px;flex:none}
+.clubstats{display:grid;grid-template-columns:repeat(4,auto);gap:6px 18px;margin-inline-start:auto}
+.clubstats small{display:block;color:var(--ink-soft);font-size:12px;font-weight:700}
+.clubstats b{font-size:20px}
+.tacs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tacb{border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:14px;padding:10px;text-align:start;font:inherit;cursor:pointer;display:grid;gap:3px}
+.tacb .ti{font-size:22px}.tacb small{color:var(--ink-soft);font-size:12px;line-height:1.35}
+.tacb.on{border-color:var(--pitch);box-shadow:0 0 0 2px var(--pitch) inset}
+.clubok{background:rgba(46,160,90,.12);border-radius:10px;padding:8px 12px;margin:0 0 10px;font-weight:700}
+.lvl{display:flex;gap:4px;align-items:center;font-size:12px}
+.lvl i{width:16px;height:6px;border-radius:3px;background:var(--line)}.lvl i.on{background:var(--pitch)}
+.lvl .muted{margin-inline-start:4px}
+.lurow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lurow:first-of-type{border-top:0}
+.lurow .n{background:var(--pitch);color:var(--chalk);border-radius:8px;padding:1px 7px;font-size:13px}
+.lurow .lubtns{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
+.formrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.form{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;color:#fff;font-weight:800;font-size:13px}
+.form.w{background:#2e9e57}.form.d{background:#9a9a9a}.form.l{background:#d64545}
+.hrow{display:flex;gap:10px;align-items:center;padding:4px 0;font-size:14px}
+.tacbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;font-weight:700;color:#cfe6d7}
+.tacbar .chip{padding:3px 10px;font-size:12px}
+@media (max-width:600px){.clubstats{grid-template-columns:repeat(2,auto);margin-inline-start:0}.tacs{grid-template-columns:1fr 1fr}}
