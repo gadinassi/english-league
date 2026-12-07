@@ -760,7 +760,7 @@ function startMatch(opp){
   const mk=(side,col)=>FORM.map((f,k)=>({bx:side?1-f[0]:f[0],by:f[1],x:side?1-f[0]:f[0],y:f[1],num:side?[1,2,3,6,10][k]:p.players[k].num,side,col,
     name:side?OPP_NAMES[(k+opp.name.length)%OPP_NAMES.length]:p.players[k].name,gk:k===0,phase:Math.random()*6,face:side?-1:1,spd:0,
     ...look(side?opp.name+k:p.players[k].name+p.name+k)}));
-  M={opp,me,energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
+  M={opp:{...opp,r:{...opp.r}},me:{...me},energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
      mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit,ballKind:p.ball||'classic'};
   if(typeof planSpecials==='function')planSpecials();
   renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
@@ -769,8 +769,8 @@ function startMatch(opp){
 function shotP(side){
   const p=cur(),o=M.opp.r;
   const it=p.items||{};
-  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0),.12,.9);
-  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0),.08,.85);
+  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0)-(M.fx&&M.fx.wind?.05:0),.12,.9);
+  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0)-(M.fx&&M.fx.wind?.05:0),.08,.85);
 }
 function pickHolder(){
   if(Math.random()<.25)M.poss=Math.random()<(M.me.MID/(M.me.MID+M.opp.r.MID))?0:1;
@@ -803,6 +803,7 @@ function loop(t){
     else if(i===0){tx=pl.bx+shift*.1;ty=.5+(M.ball.y-.5)*.35}
     else if(i===ch[side]&&M.running){tx=M.ball.x+(side?.02:-.02);ty=M.ball.y;sp=2.6}
     else{tx=clamp(pl.bx+shift,.03,.97)+Math.sin(t/900+i+side*5)*.02;ty=pl.by+(M.ball.y-.5)*.25+Math.cos(t/1100+i*2)*.02}
+    if(pl.hurt){if(!pl.hurt.limp){tx=pl.x;ty=pl.y}else sp*=.5}
     const ox=pl.x,oy=pl.y;pl.x+=(tx-pl.x)*dt*sp;pl.y+=(ty-pl.y)*dt*sp;
     const v=Math.hypot(pl.x-ox,pl.y-oy)/Math.max(dt,.001);pl.spd=v;pl.phase+=v*dt*260+(v>.004?0:0);
     if(Math.abs(pl.x-ox)>.00015)pl.face=pl.x>ox?1:-1;
@@ -839,6 +840,7 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(u*.2,0,u*1.25*sk,u*.4*sk,0,0,7);g.fill();
   g.fillStyle='rgba(0,0,0,.1)';[-1,1].forEach(d=>{g.beginPath();g.ellipse(d*u*1.7,u*.1,u*1.9*sk,u*.26*sk,d*.1,0,7);g.fill()});
   g.translate(0,-jump+bob);g.lineCap='round';g.lineJoin='round';
+  if(pose==='down'){g.translate(0,-u*.5);g.rotate(f*Math.PI/2*.95+Math.sin(t/160)*.06)}
   if(pose==='flip'){const a=((t/660)%1)*Math.PI*2*f;g.translate(0,-u*2.4);g.rotate(a);g.translate(0,u*2.4)}
   // legs: thigh and shin bend at the knee; sock and boot
   const hipY=-u*1.75;
@@ -992,11 +994,13 @@ function draw(){
   const hold=M.poss?M.theirs[M.holder]:M.mine[M.holder];
   const all=[...M.mine.map(pl=>[pl,M.mine[0].col,M.kit]),...M.theirs.map(pl=>[pl,M.theirs[0].col,M.opp.kit||null])].sort((a,b)=>a[0].y-b[0].y);
   const scorer=CEL&&CEL.s!=null?(CEL.side?M.theirs:M.mine)[CEL.s]:null;
-  const poseOf=pl=>{if(!CEL)return false;if(!scorer)return CEL.side===pl.side;
+  const poseOf=pl=>{if(pl.hurt&&!pl.hurt.limp)return 'down';if(!CEL)return false;if(!scorer)return CEL.side===pl.side;
     if(pl.side!==CEL.side)return pl.gk?false:'sad';
     if(pl===scorer){const d=Math.hypot(pl.x-CEL.cx,pl.y-CEL.cy);return d<.1?CEL.pose:CEL.pose==='plane'?'plane':false}
     return pl.gk||Math.hypot(pl.x-scorer.x,pl.y-scorer.y)<.11?'jump':false};
-  const fig=([pl,col,kit])=>{const q=P(pl.x,pl.y);drawFigure(g,q[0],q[1],u*q[2],pl,col,kit,t,poseOf(pl),pl===scorer?pl.name:M.running&&pl===hold&&!pl.gk?pl.name:'')};
+  const fig=([pl,col,kit])=>{const q=P(pl.x,pl.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,pl,col,kit,t,poseOf(pl),pl===scorer?pl.name:M.running&&pl===hold&&!pl.gk?pl.name:'');
+    // injured players carry a red cross over the head for the rest of the match
+    if(pl.hurt&&pl.hurt.limp){const cx=q[0],cy=q[1]-pu*6.4;g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,pu*.75,0,7);g.fill();g.fillStyle='#d62f2f';g.fillRect(cx-pu*.45,cy-pu*.15,pu*.9,pu*.3);g.fillRect(cx-pu*.15,cy-pu*.45,pu*.3,pu*.9)}};
   all.filter(a=>a[0].y<=B.y).forEach(fig);
   if(typeof drawFxUnder==='function')drawFxUnder(g,fxc);
   const k=Math.min(1,lift/(u*8));

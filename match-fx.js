@@ -26,18 +26,70 @@ const COMM={
   wave:[['The fans are doing the wave!','הקהל עושה גל!']],
   golden:[['The golden ball! Score now for a bonus!','כדור הזהב! גול עכשיו שווה בונוס!']],
   goldgoal:[['Golden goal! Fifty bonus points!','גול זהב! 50 נקודות בונוס!']],
+  play:[['A lovely pass in the middle.','מסירה יפה באמצע.'],['Nice control!','שליטה יפה!'],['They keep the ball well.','הם שומרים על הכדור היטב.'],['A long ball forward!','כדור ארוך קדימה!'],['The crowd is singing!','הקהל שר!'],['A quick one-two!','מסירה הלוך-חזור מהירה!'],['Great tackle!','תיקול מצוין!'],['A free kick in the middle.','בעיטה חופשית באמצע.']],
+  ask:[['What do you think so far, partner?','מה דעתך עד עכשיו, שותף?'],['Who is playing better today?','מי משחק טוב יותר היום?'],['Tell me, what do you see?','ספר לי, מה אתה רואה?']],
+  injury:[['Oh no! {n} is down!','אוי לא! {n} נפל!'],['{n} is hurt. The referee stops the game.','{n} נפצע. השופט עוצר את המשחק.']],
+  back:[['He is back on his feet, but he is limping.','הוא קם, אבל הוא צולע.'],['He can play on, but he is not at full power.','הוא ממשיך לשחק, אבל לא בכוח מלא.']],
+  snow:[['Look! It is snowing!','תראו! יורד שלג!']],
+  fog:[['Thick fog! I can hardly see the players!','ערפל כבד! אני בקושי רואה את השחקנים!']],
+  lights:[['The floodlights are out! It is dark!','הזרקורים כבו! חושך!']],
+  lightson:[['And the lights are back on!','והאורות חזרו!']],
+  beachball:[['A beach ball is bouncing on the pitch!','כדור ים קופץ על המגרש!']],
+  wind:[['A strong wind! Shooting will be hard.','רוח חזקה! יהיה קשה לבעוט.']],
+  sprinkler:[['The sprinklers are on! Everyone is wet!','הממטרות נדלקו! כולם רטובים!']],
 };
+/* ---------- the pundit: a second voice who answers the commentator and explains ---------- */
+// Each entry is lines, or a function that returns lines from the state of the game; p = chance he talks
+const PUND={
+  kickoff:{p:1,f:()=>{const m=M.me.MID+M.me.ATT,o=M.opp.r.MID+M.opp.r.ATT;
+    return m>o+8?[['I think our team is stronger today.','אני חושב שהקבוצה שלנו חזקה יותר היום.']]:m<o-8?[['This will be hard. They are a strong team.','זה יהיה קשה. הם קבוצה חזקה.']]:[['Two good teams. Anything can happen!','שתי קבוצות טובות. הכל יכול לקרות!']]}},
+  goal:{p:.8,f:()=>[['Great finish. Calm and clever.','סיום נהדר. רגוע וחכם.'],['That is what practice does!','זה מה שאימון עושה!'],['Look at the keeper. He had no chance.','תסתכל על השוער. לא היה לו סיכוי.']]},
+  against:{p:.8,f:()=>[['The defence was too slow there.','ההגנה הייתה איטית מדי שם.'],['They must wake up now!','הם חייבים להתעורר עכשיו!'],['Not a good moment for the keeper.','לא רגע טוב לשוער.']]},
+  save:{p:.6,f:()=>[['Excellent position by the keeper.','מיקום מצוין של השוער.'],['Strong defending. Very brave.','הגנה חזקה. מאוד אמיצה.']]},
+  miss:{p:.6,f:()=>[['He must score from there!','מזה הוא חייב לכבוש!'],['The keeper read it well.','השוער קרא את זה טוב.']]},
+  over:{p:.6,f:()=>[['He leaned back too much.','הוא נשען אחורה יותר מדי.'],['Keep it low next time!','בפעם הבאה לבעוט נמוך!']]},
+  wide:{p:.6,f:()=>[['So close! Just a little bit more.','כל כך קרוב! עוד קצת.'],['Good idea, bad luck.','רעיון טוב, מזל רע.']]},
+  half:{p:1,f:()=>{const [a,b]=M.score;return a>b?[['A good first half. Keep going like this!','מחצית ראשונה טובה. להמשיך ככה!']]:a<b?[['They need to change something in the second half.','הם צריכים לשנות משהו במחצית השנייה.']]:[['Equal so far. The second half will decide.','שוויון עד עכשיו. המחצית השנייה תכריע.']]}},
+  full:{p:1,f:()=>{const [a,b]=M.score;return a>b?[['A deserved win. Well done!','ניצחון מגיע. כל הכבוד!']]:a<b?[['Not today. Practise and come back stronger.','לא היום. מתאמנים וחוזרים חזקים יותר.']]:[['A fair result. One point each.','תוצאה הוגנת. נקודה לכל קבוצה.']]}},
+  win:{p:1,f:()=>[['A deserved win. Well done!','ניצחון מגיע. כל הכבוד!'],['The learning paid off today!','הלימוד השתלם היום!']]},
+  injury:{p:1,f:()=>{const H=M.fx&&M.fx.hurt;return H&&H.side===0?[['We will miss his strength now.','יחסר לנו הכוח שלו עכשיו.'],['That is bad news for our team.','אלה חדשות רעות לקבוצה שלנו.']]:[['This is a chance for us. They are weaker now.','זו הזדמנות בשבילנו. הם חלשים יותר עכשיו.'],['That hurts them. Push forward!','זה פוגע בהם. ללחוץ קדימה!']]}},
+  ask:{p:1,f:()=>{const [a,b]=M.score;return a>b?[['We are in control. Stay focused!','אנחנו בשליטה. להישאר מרוכזים!'],['They look confident today.','הם נראים בטוחים היום.']]:a<b?[['We need a goal now. Time to attack!','אנחנו צריכים גול עכשיו. זה הזמן לתקוף!'],['Do not give up. There is still time.','לא לוותר. יש עוד זמן.']]:[['It is a very close game.','זה משחק צמוד מאוד.'],['The midfield is the key today.','הקישור הוא המפתח היום.']]}},
+  play:{p:.3,f:()=>[['Yes, very nice football.','כן, כדורגל יפה מאוד.'],['I like this team spirit.','אני אוהב את רוח הקבוצה הזאת.']]},
+  wind:{p:.7,f:()=>[['Shoot low. The wind will not move a low ball.','לבעוט נמוך. הרוח לא תזיז כדור נמוך.']]},
+  fog:{p:.7,f:()=>[['The keepers will have a hard time now.','לשוערים יהיה קשה עכשיו.']]},
+  snow:{p:.7,f:()=>[['Careful! The grass is very slippery.','זהירות! הדשא חלקלק מאוד.']]},
+};
+function mVoice(){if(MFX.pv!==undefined)return MFX.pv;const vs=canSpeak()?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];
+  if(!vs.length)return null;MFX.pv=vs.find(v=>/david|george|daniel|guy|ryan|mark|male/i.test(v.name))||vs[1]||vs[0];return MFX.pv}
+function mSay(en,who){
+  if(!MFX.voice||!canSpeak())return;
+  try{const u=new SpeechSynthesisUtterance(en);u.lang='en-GB';
+    if(who==='p'){u.rate=.95;u.pitch=.8;const v=mVoice();if(v)u.voice=v}else{u.rate=1.05;u.pitch=1.15;speechSynthesis.cancel()}
+    speechSynthesis.speak(u)}catch(e){}
+}
+function showTalk(en,he,who,cls){
+  M.comm={en,he,who};M.lastTalk=performance.now();const el=$('#mcommtxt');
+  if(el){el.innerHTML=talkHtml(M.comm,cls);el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh')}
+  const mic=document.querySelector('.mcomm .mic');if(mic)mic.textContent=who==='p'?'🧑‍💼':'🎙️';
+}
+function talkHtml(c,cls){return `<span class="who ${c.who==='p'?'p':''}">${c.who==='p'?'הפרשן':'הקריין'}</span><span class="en ${cls||''}">${esc(c.en)}</span><span class="he">${esc(c.he)}</span>`}
+// The pundit answers a moment after the commentator; a newer line from the commentator cancels him
+function pundit(kind,id){
+  const P=PUND[kind];if(!P||!M)return;const L=pick(P.f());if(!L)return;
+  if(id!==undefined&&id!==M.talkId)return;
+  showTalk(L[0],L[1],'p');mSay(L[0],'p');
+}
 function comm(kind,name){
   const lines=COMM[kind];if(!lines||!M)return;const L=pick(lines);
-  // A Hebrew name inside a spoken English line sounds wrong: say "our striker" there, keep the name in the Hebrew line
-  const enName=/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(name||'')?name:'our striker';
-  const en=L[0].replace('{n}',enName),he=L[1].replace('{n}',name||'');
-  M.comm={en,he};const el=$('#mcommtxt');
-  if(el){el.innerHTML=`<span class="en">${esc(en)}</span><span class="he">${esc(he)}</span>`;el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh')}
-  if(MFX.voice&&canSpeak()){try{const u=new SpeechSynthesisUtterance(en);u.lang='en-GB';u.rate=1.05;u.pitch=1.15;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  // A Hebrew name inside a spoken English line sounds wrong: say "the player" there, keep the name in the Hebrew line
+  const enName=/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(name||'')?name:(kind==='goal'?'our striker':'the player');
+  const en0=L[0].replace('{n}',enName),en=en0.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase()),he=L[1].replace('{n}',name||'');
+  const id=M.talkId=(M.talkId||0)+1;
+  showTalk(en,he,'c');mSay(en,'c');
+  const P=PUND[kind];if(P&&Math.random()<P.p)setTimeout(()=>pundit(kind,id),en.length*62+900);
 }
 function commStrip(){const c=M&&M.comm;
-  return `<div class="mcomm"><span class="mic" aria-hidden="true">🎙️</span><div class="txt" id="mcommtxt" aria-live="polite">${c?`<span class="en">${esc(c.en)}</span><span class="he">${esc(c.he)}</span>`:''}</div>
+  return `<div class="mcomm"><span class="mic" aria-hidden="true">${c&&c.who==='p'?'🧑‍💼':'🎙️'}</span><div class="txt" id="mcommtxt" aria-live="polite">${c?talkHtml(c):''}</div>
     <button class="vbtn" data-act="mfx_voice" aria-pressed="${MFX.voice}">${MFX.voice?'🔊 קריינות':'🔇 בלי קול'}</button></div>`}
 
 /* ---------- sounds, made on the fly (no files) ---------- */
@@ -71,11 +123,14 @@ function sfx(kind){
 // Called from startMatch after M is built. Visual ones run for a few minutes; game ones change play.
 function planSpecials(){
   M.fx={parts:[],trail:[],flash:[],half:false};
-  const kinds=shuffle(['pen','var','rain','dog','wave','golden']);
-  const n=Math.random()<.35?2:Math.random()<.85?1:0;
+  const weather=pick(['rain','snow','fog','wind',null]);
+  const kinds=shuffle(['pen','var','dog','wave','golden','lights','beachball','sprinkler',...(weather?[weather,weather]:[])]).filter((k,i,a)=>a.indexOf(k)===i);
+  const r=Math.random(),n=r<.3?3:r<.75?2:r<.95?1:0;
   M.specials=[];
+  // an injury in about 6 of 10 matches, to either team
+  if(Math.random()<.6)M.specials.push({k:'injury',side:Math.random()<.45?0:1,min:15+Math.round(Math.random()*60),done:false});
   kinds.slice(0,n).forEach((k,i)=>{
-    const min=20+Math.round(Math.random()*50);
+    const min=12+Math.round((i+Math.random())*(70/n));
     if(k==='pen'){M.events.push({side:0,min,pen:true});M.events.sort((a,b)=>a.min-b.min)}
     else if(k==='var')M.varArmed=true;
     else M.specials.push({k,min,done:false});
@@ -86,13 +141,41 @@ function specialBanner(t){const b=$('#mbanner');if(!b)return;b.innerHTML=`<div c
 function tickSpecials(){
   if(!M||!M.fx)return;
   if(!M.fx.half&&M.minute>=45){M.fx.half=true;comm('half');sfx('whistle')}
+  const now=performance.now();
+  if(M.fx.wind&&M.minute>M.fx.wind.until)M.fx.wind=null;
+  // between events the commentator talks about the play, or asks the pundit
+  if(M.running&&!M.over&&M.minute-(M.chatMin||0)>=13&&now-(M.lastTalk||0)>5000){M.chatMin=M.minute;comm(Math.random()<.5?'play':'ask')}
   (M.specials||[]).forEach(s=>{
-    if(s.done||M.minute<s.min||!M.running)return;s.done=true;s.t=performance.now();
+    if(s.done||M.minute<s.min||!M.running||M.cel&&now-M.cel.t<M.cel.dur)return;s.done=true;s.t=now;
+    if(s.k==='injury')return injure(s.side);
     if(s.k==='rain'){M.fx.rain={from:performance.now(),until:M.minute+18};comm('rain');specialBanner('🌧️ גשם!')}
+    if(s.k==='snow'){M.fx.snow={until:M.minute+20};comm('snow');specialBanner('❄️ שלג!')}
+    if(s.k==='fog'){M.fx.fog={t:now,until:M.minute+16};comm('fog');specialBanner('🌫️ ערפל!')}
+    if(s.k==='wind'){M.fx.wind={t:now,until:M.minute+20};comm('wind');specialBanner('💨 רוח חזקה: קשה יותר לכבוש')}
+    if(s.k==='beachball'){M.fx.bb={t:now,y:.2+Math.random()*.6};comm('beachball');specialBanner('🏐 כדור ים!');sfx('cheer')}
+    if(s.k==='lights'){M.fx.lights={t:now};pause(3200,()=>comm('lightson'));comm('lights');specialBanner('💡 הזרקורים כבו!');sfx('groan')}
+    if(s.k==='sprinkler'){M.fx.spr={t:now};pause(4200);comm('sprinkler');specialBanner('💦 הממטרות נדלקו!');sfx('cheer')}
     if(s.k==='dog'){M.fx.dog={t:performance.now(),y:.15+Math.random()*.7};comm('dog');specialBanner('🐕 כלב על המגרש!');sfx('cheer')}
     if(s.k==='wave'){M.fx.wave={t:performance.now()};comm('wave');specialBanner('🙌 גל בקהל!');sfx('cheer')}
     if(s.k==='golden'){M.golden=true;comm('golden');specialBanner('✨ כדור הזהב!');sfx('beep')}
   });
+}
+// Stop the clock for a moment; play goes on afterwards unless something else took over
+function pause(ms,then){M.running=false;setTimeout(()=>{if(!M||M.over)return;if(then)then();if(!M.chance&&!M.shooting)M.running=true},ms)}
+/* ---------- injuries: a player goes down, the physio comes, he plays on weaker ---------- */
+const POS_KEY=['GK','DEF','DEF','MID','ATT'],INJ_HE={GK:'שוער',DEF:'הגנה',MID:'קישור',ATT:'התקפה'};
+function injure(side){
+  const arr=side?M.theirs:M.mine,i=Math.random()<.1?0:1+rnd(4),pl=arr[i],key=POS_KEY[i];
+  const coach=side===0&&((cur().items||{}).fitcoach),loss=coach?5:9;
+  // ratings of this match only: our own copy, the opponent's copy (never the shared table)
+  const R=side?M.opp.r:M.me;R[key]=Math.max(1,R[key]-loss);
+  const now=performance.now();pl.hurt={t:now};M.fx.hurt={side,pl,t:now};
+  M.running=false;M.tgt={x:pl.x,y:pl.y};
+  comm('injury',pl.name);sfx('whistle');
+  specialBanner('🤕 פציעה!');
+  setLog(`${Math.floor(M.minute)}' ${pl.name} (${side?M.opp.name:'הקבוצה שלכם'}) נפצע: ‎-${loss} ${INJ_HE[key]} עד סוף המשחק${coach?' (מאמן הכושר הקטין את הנזק)':''}`);
+  setTimeout(()=>{if(!M||M.over)return;pl.hurt.limp=true;comm('back')},3000);
+  setTimeout(()=>{if(!M||M.over)return;M.fx.hurt=null;if(!M.chance&&!M.shooting){M.tgt={x:.5,y:.5};M.running=true}},4200);
 }
 // Crowd lift for the Mexican wave, used in draw()
 function crowdLift(cr,t){
@@ -131,6 +214,23 @@ function drawFxUnder(g,c){
   const D=F.dog;if(D){const age=(t-D.t)/1000;if(age>6)F.dog=null;else{
     const q=P(-.05+age/6*1.1,D.y),x=q[0],y=q[1]-Math.abs(Math.sin(age*14))*u*.6*q[2];
     g.save();g.translate(x,y);g.scale(-1,1);g.font=`${Math.round(u*4*q[2])}px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.fillText('🐕',0,0);g.restore()}}
+  // physio runs on from the near touchline, kneels, then runs off
+  const H=F.hurt;if(H){const a=t-H.t,pl=H.pl;let mx,my,sp=.02;
+    if(a<1200){const k=a/1200;mx=pl.x+.035;my=1.06+(pl.y+.02-1.06)*k;sp=.02}else if(a<2900){mx=pl.x+.035;my=pl.y+.02;sp=0}else{const k=Math.min(1,(a-2900)/1300);mx=pl.x+.035;my=pl.y+.02+(1.06-pl.y-.02)*k}
+    const q=P(mx,my),med={skin:'#d9a07a',hair:'#1f1a16',style:0,num:'+',side:0,gk:false,face:-1,spd:sp,phase:t/90};
+    drawFigure(g,q[0],q[1],u*q[2],med,'#d62f2f',null,t,false,a>1200&&a<2900?'פיזיותרפיסט':'')}
+  // beach ball bouncing across
+  const BB=F.bb;if(BB){const age=(t-BB.t)/1000;if(age>5)F.bb=null;else{
+    const q=P(1.05-age/5*1.1,BB.y+Math.sin(age*2)*.05),r=u*1.5*q[2],x=q[0],y=q[1]-r-Math.abs(Math.sin(age*5))*u*5*q[2];
+    g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(x,q[1],r,r*.35,0,0,7);g.fill();
+    g.save();g.translate(x,y);g.rotate(-age*4);['#ff4d4d','#ffffff','#2f7dff','#ffd23f','#ffffff','#2fcf6a'].forEach((c,i)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,i*Math.PI/3,(i+1)*Math.PI/3);g.fill()});
+    g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=1;g.beginPath();g.arc(0,0,r,0,7);g.stroke();g.restore()}}
+  // sprinklers spray water in turning arcs
+  const S=F.spr;if(S){const a=t-S.t;if(a>4200)F.spr=null;else{
+    [[.25,.3],[.75,.3],[.25,.75],[.75,.75],[.5,.52]].forEach(([sx,sy],j)=>{const q=P(sx,sy),s0=q[2],ang=t/400+j*1.7;
+      g.fillStyle='#555';g.fillRect(q[0]-u*.3*s0,q[1]-u*.4*s0,u*.6*s0,u*.4*s0);
+      for(let d=0;d<18;d++){const f=d/18,dir=ang+Math.sin(f*6+j)*.1,rad=u*9*s0*f,hgt=Math.sin(Math.PI*f)*u*4*s0;
+        g.fillStyle=`rgba(190,225,255,${.75-f*.5})`;g.beginPath();g.arc(q[0]+Math.cos(dir)*rad,q[1]+Math.sin(dir)*rad*.35-hgt,u*.22*s0,0,7);g.fill()}})}}
   // golden ball glow
   if(M.golden){g.fillStyle=`rgba(255,215,64,${.25+.15*Math.sin(t/150)})`;g.beginPath();g.arc(bx,by,br*2.6,0,7);g.fill()}
 }
@@ -142,6 +242,19 @@ function drawFxOver(g,c){
     if(!F.drops){F.drops=[];for(let i=0;i<140;i++)F.drops.push({x:Math.random(),y:Math.random(),s:.6+Math.random()*.6})}
     g.strokeStyle='rgba(200,220,255,.55)';g.lineWidth=1;g.beginPath();
     F.drops.forEach(d=>{const y=((d.y+(reduceMotion?0:t/900*d.s))%1)*h,x=d.x*w-(y/h)*20;g.moveTo(x,y);g.lineTo(x-3,y+11*d.s)});g.stroke()}}
+  if(F.snow){if(M.minute>F.snow.until){F.snow=null;F.flakes=null}else{
+    g.fillStyle='rgba(235,242,255,.12)';g.fillRect(0,0,w,h);
+    if(!F.flakes){F.flakes=[];for(let i=0;i<120;i++)F.flakes.push({x:Math.random(),y:Math.random(),s:.4+Math.random()*.8,p:Math.random()*6})}
+    g.fillStyle='rgba(255,255,255,.9)';F.flakes.forEach(d=>{const y=((d.y+(reduceMotion?0:t/5200*d.s))%1)*h,x=d.x*w+Math.sin(t/700+d.p)*8;g.beginPath();g.arc(x,y,1.2+d.s*1.6,0,7);g.fill()})}}
+  if(F.fog){if(M.minute>F.fog.until)F.fog=null;else{const a=Math.min(1,(t-F.fog.t)/1500);
+    for(let i=0;i<5;i++){const cx=((i*.27+t/26000)%1.4-.2)*w,cy=h*(.35+.13*(i%3)),gr=g.createRadialGradient(cx,cy,10,cx,cy,w*.45);
+      gr.addColorStop(0,`rgba(225,230,235,${.42*a})`);gr.addColorStop(1,'rgba(225,230,235,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}
+    g.fillStyle=`rgba(210,216,222,${.22*a})`;g.fillRect(0,0,w,h)}}
+  if(F.wind){g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1.3;
+    for(let i=0;i<14;i++){const ph=(t/700+i*.37)%1,y=h*(.25+((i*.53)%1)*.7),x=w*(1.1-ph*1.3);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+w*.04,y-4,x+w*.09,y);g.stroke()}}
+  if(F.lights){const a=t-F.lights.t;if(a>3400)F.lights=null;else{
+    const flick=a<350||a>2800?(Math.sin(a/25)>0?.15:.78):.8;g.fillStyle=`rgba(3,6,12,${flick})`;g.fillRect(0,0,w,h);
+    if(a>350&&a<2800&&!reduceMotion){g.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<4;i++)if(Math.random()<.4){g.beginPath();g.arc(Math.random()*w,h*.05+Math.random()*h*.15,2,0,7);g.fill()}}}}
   F.parts=F.parts.filter(p=>t-p.t0<p.life);
   F.parts.forEach(p=>{const a=(t-p.t0)/1000;if(a<0)return;const x=(p.x+p.vx*a)*w,y=(p.y+p.vy*a+.12*a*a)*h,al=1-(t-p.t0)/p.life;
     g.globalAlpha=Math.max(0,al);g.fillStyle=p.c;g.shadowColor=p.c;g.shadowBlur=8;g.beginPath();g.arc(x,y,3.4,0,7);g.fill();g.shadowBlur=0;g.globalAlpha=1});
@@ -163,8 +276,7 @@ function startCel(side){
 /* ---------- the long South-American goal call ---------- */
 function goalCall(kind,name){
   if(!M)return;const word='G'+'O'.repeat(11+rnd(4))+'L'.repeat(6+rnd(3))+'!';
-  M.comm={en:word,he:'גוווווווווווול!'};const el=$('#mcommtxt');
-  if(el){el.innerHTML=`<span class="en gooool">${word}</span><span class="he">גוווווווווווול!</span>`}
+  M.talkId=(M.talkId||0)+1;showTalk(word,'גוווווווווווול!','c','gooool');
   if(MFX.voice&&canSpeak())try{speechSynthesis.cancel()}catch(e){}
   const d=shoutGoal();
   setTimeout(()=>{if(M)comm(kind||'goal',name)},(d?d*1000:600)+250);

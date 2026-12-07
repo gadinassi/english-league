@@ -502,6 +502,8 @@ body.in-match #adFooter{display:none}
 .mcomm .he{color:#9fc3ad;font-size:13px}
 .mcomm .txt{flex:1;display:flex;flex-direction:column;line-height:1.25}
 .mcomm .txt.fresh{animation:pop .35s ease-out}
+.mcomm .who{font-size:11px;font-weight:700;color:#7fe0ff;letter-spacing:.02em}
+.mcomm .who.p{color:#ffa98a}
 .mcomm .vbtn{background:none;border:1px solid #2d5a3f;color:#eaf6ee;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
 .banner div.special{color:#7fe0ff;font-size:clamp(26px,6vw,54px)}
 .banner div.goal{animation:goalPop 1.3s ease-out;font-size:clamp(46px,11vw,96px)}
