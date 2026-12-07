@@ -763,6 +763,7 @@ function startMatch(opp){
   M={opp:{...opp,r:{...opp.r}},me:{...me},energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
      mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit,ballKind:p.ball||'classic'};
   if(typeof planSpecials==='function')planSpecials();
+  if(typeof initSquad==='function')initSquad();
   renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
   if(typeof comm==='function'){comm('kickoff');sfx('whistle')}
 }
@@ -785,6 +786,7 @@ function loop(t){
     if(M.ei<M.events.length&&M.minute>=M.events[M.ei].min){triggerEvent(M.events[M.ei++])}
     else if(M.minute>=90){M.minute=90;endMatch()}
   }
+  if(typeof tickSquad==='function')tickSquad(dt);
   const k=Math.min(1,dt*(M.shooting?4.5:3.2));M.ball.x+=(M.tgt.x-M.ball.x)*k;M.ball.y+=(M.tgt.y-M.ball.y)*k;
   const shift=(M.ball.x-.5)*.25;
   const chaser=arr=>{let best=1,bd=9;for(let i=1;i<5;i++){const d=Math.hypot(arr[i].x-M.ball.x,arr[i].y-M.ball.y);if(d<bd){bd=d;best=i}}return best};
@@ -999,6 +1001,7 @@ function draw(){
     if(pl===scorer){const d=Math.hypot(pl.x-CEL.cx,pl.y-CEL.cy);return d<.1?CEL.pose:CEL.pose==='plane'?'plane':false}
     return pl.gk||Math.hypot(pl.x-scorer.x,pl.y-scorer.y)<.11?'jump':false};
   const fig=([pl,col,kit])=>{const q=P(pl.x,pl.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,pl,col,kit,t,poseOf(pl),pl===scorer?pl.name:M.running&&pl===hold&&!pl.gk?pl.name:'');
+    if(typeof drawStam==='function')drawStam(g,q[0],q[1],pu,pl);
     // injured players carry a red cross over the head for the rest of the match
     if(pl.hurt&&pl.hurt.limp){const cx=q[0],cy=q[1]-pu*6.4;g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,pu*.75,0,7);g.fill();g.fillStyle='#d62f2f';g.fillRect(cx-pu*.45,cy-pu*.15,pu*.9,pu*.3);g.fillRect(cx-pu*.15,cy-pu*.45,pu*.3,pu*.9)}};
   all.filter(a=>a[0].y<=B.y).forEach(fig);
@@ -1034,6 +1037,7 @@ function renderMatch(){
     <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div></div>
     <div class="mlog"><span class="ev" id="mlog">${esc(M.log)}</span><button class="btn small ghost" style="color:#eaf6ee;border-color:#2d5a3f" data-act="endEarly">סיום מוקדם</button></div>
     ${typeof commStrip==='function'?commStrip():''}
+    ${typeof squadPanel==='function'?squadPanel():''}
     <div id="mextra"></div>
   </div></div><div id="chanceLayer"></div>`;
   draw();

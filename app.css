@@ -586,3 +586,20 @@ body.in-match #adFooter{display:none}
 .giftmsgs{display:flex;flex-wrap:wrap;gap:6px}
 .giftsays{margin-top:3px;font-weight:700;color:var(--accent-ink,inherit)}
 .celico{font-size:24px;display:grid;place-items:center}
+
+/* squad: power bars and substitutions in the match */
+.sqhead{display:flex;justify-content:space-between;gap:8px;color:#9fc3ad;font-size:12px;margin-top:8px;flex-wrap:wrap}
+.squad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:4px}
+.sqp{background:#0e1d14;border:1px solid #2d5a3f;border-radius:10px;padding:5px 6px;color:#eaf6ee;font-size:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sqp.tired{border-color:#e0a030;box-shadow:0 0 0 1px rgba(224,160,48,.35)}
+.sqp.on{border-color:#7fe0ff}
+.sqp .top,.sqp .bot{display:flex;align-items:center;gap:4px;min-width:0}
+.sqp .bot{justify-content:space-between}
+.sqp .n{color:#ffcf5a;font-weight:800}
+.sqp .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.sqp .stb{height:6px;background:#22382b;border-radius:4px;overflow:hidden;display:block}
+.sqp .stb i{display:block;height:100%;transition:width .4s}
+.sqp .pw{font-size:11px;color:#cfe6d7}
+.sqsub{background:#1c3a28;border:1px solid #3f7a55;color:#fff;border-radius:999px;padding:0 6px;font-size:13px;cursor:pointer;line-height:20px}
+.sqsub:hover{background:#2a5a3c}
+.subpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;background:#0e1d14;border:1px solid #7fe0ff;border-radius:10px;padding:6px 8px;color:#eaf6ee;font-size:13px}

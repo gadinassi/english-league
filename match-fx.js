@@ -168,13 +168,13 @@ function injure(side){
   const arr=side?M.theirs:M.mine,i=Math.random()<.1?0:1+rnd(4),pl=arr[i],key=POS_KEY[i];
   const coach=side===0&&((cur().items||{}).fitcoach),loss=coach?5:9;
   // ratings of this match only: our own copy, the opponent's copy (never the shared table)
-  const R=side?M.opp.r:M.me;R[key]=Math.max(1,R[key]-loss);
+  if(M.pen){M.pen[side][i]={key,loss};pl.sta=Math.max(10,(pl.sta||100)-25);updateLive()}else{const R=side?M.opp.r:M.me;R[key]=Math.max(1,R[key]-loss)}
   const now=performance.now();pl.hurt={t:now};M.fx.hurt={side,pl,t:now};
   M.running=false;M.tgt={x:pl.x,y:pl.y};
   comm('injury',pl.name);sfx('whistle');
   specialBanner('🤕 פציעה!');
-  setLog(`${Math.floor(M.minute)}' ${pl.name} (${side?M.opp.name:'הקבוצה שלכם'}) נפצע: ‎-${loss} ${INJ_HE[key]} עד סוף המשחק${coach?' (מאמן הכושר הקטין את הנזק)':''}`);
-  setTimeout(()=>{if(!M||M.over)return;pl.hurt.limp=true;comm('back')},3000);
+  setLog(`${Math.floor(M.minute)}' ${pl.name} (${side?M.opp.name:'הקבוצה שלכם'}) נפצע: ‎-${loss} ${INJ_HE[key]} ${side===0&&typeof canSub==='function'&&canSub(i)?'. אפשר להכניס מחליף':' עד סוף המשחק'}${coach?' (מאמן הכושר הקטין את הנזק)':''}`);
+  setTimeout(()=>{if(!M||M.over||!pl.hurt)return;pl.hurt.limp=true;comm('back')},3000);
   setTimeout(()=>{if(!M||M.over)return;M.fx.hurt=null;if(!M.chance&&!M.shooting){M.tgt={x:.5,y:.5};M.running=true}},4200);
 }
 // Crowd lift for the Mexican wave, used in draw()

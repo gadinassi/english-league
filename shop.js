@@ -89,7 +89,7 @@ function shopExtra(p){
   const cels=Object.entries(CELS).map(([k,c])=>{const own=ownsCel(p,k);
     return `<div class="item"><div class="ihead"><div class="iicon celico">${c.ico}</div><div><b>${c.name}</b>${priceTag(c.cost)}</div></div>
      <div class="buyrow">${!own?buyBtn(p,'buyCel',k,c.cost):sel===k?'<span class="badge on">החגיגה שלכם</span>':`<button class="btn small" data-act="useCel" data-k="${k}">לבחור</button>`}</div></div>`}).join('');
-  return `${once}
+  return `${typeof shopTransfers==='function'?shopTransfers(p):''}${once}
    <h3 class="shop-group">חגיגות גול</h3><p class="muted shop-note">מה החלוץ שלכם עושה אחרי גול. ${sel?`<button class="linkbtn" data-act="useCel" data-k="">חגיגה אקראית מהחגיגות שלכם</button>`:'עכשיו: חגיגה אקראית מהחגיגות שלכם.'}</p><div class="shop-grid">${cels}</div>
    <h3 class="shop-group">בוסטרים</h3><p class="muted shop-note">חד-פעמיים: משתמשים, ואפשר לקנות שוב.</p><div class="shop-grid">${boosts}</div>
    <h3 class="shop-group">כדורים</h3><p class="muted shop-note">הכדור שמופיע במשחקים שלכם.</p><div class="shop-grid">${balls}</div>`;
