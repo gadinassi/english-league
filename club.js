@@ -11,7 +11,6 @@ const TACTICS={
   counter:{n:'מתפרצות',ico:'💨',d:'‎+5% לכם אם מהירות החלוץ 60 ומעלה, אחרת ‎+2%.',my:.02,th:0,dr:1}};
 const TRAIN={ATT:{n:'בעיטות לשער',ico:'🎯'},MID:{n:'מסירות',ico:'🔁'},DEF:{n:'הגנה',ico:'🛡️'},GK:{n:'שוערים',ico:'🧤'},FIT:{n:'כושר',ico:'🏃'}};
 const FAC={
-  stadium:{n:'אצטדיון',ico:'🏟️',d:lv=>`הכנסות מכרטיסים: ‎+${8*lv} נקודות על כל משחק בליגה.`},
   medical:{n:'מרכז רפואי',ico:'🏥',d:lv=>`פציעה מורידה ${lv*2} נקודות פחות.`},
   ground:{n:'מגרש אימונים',ico:'🥅',d:lv=>`האימון היומי שווה ‎+${4+2*lv} במקום ‎+4.`},
   academy:{n:'אקדמיית נוער',ico:'🎓',d:lv=>lv?`כל 7 ימים מגיע כישרון צעיר חינם (רמה ${lv}).`:'כל 7 ימים מגיע כישרון צעיר חינם.'}};
@@ -23,7 +22,7 @@ const RES_HE={w:'נ',d:'ת',l:'ה'};
 
 /* ---------- team tab segment ---------- */
 function teamSeg(){const s=UI.teamSeg||'players';
-  return `<div class="seg" role="tablist"><button class="chip" aria-pressed="${s==='players'}" data-act="teamSeg" data-s="players">⚽ השחקנים</button><button class="chip" aria-pressed="${s==='club'}" data-act="teamSeg" data-s="club">🏟️ ניהול המועדון</button></div>`}
+  return `<div class="seg" role="tablist"><button class="chip" aria-pressed="${s==='players'}" data-act="teamSeg" data-s="players">⚽ השחקנים</button><button class="chip" aria-pressed="${s==='club'}" data-act="teamSeg" data-s="club">📋 ניהול המועדון</button>${typeof renderStadium==='function'?`<button class="chip" aria-pressed="${s==='stadium'}" data-act="teamSeg" data-s="stadium">🏟️ האצטדיון</button>`:''}</div>`}
 
 function renderClub(){
   const p=cur(),c=clubOf(p),today=dayStr();
@@ -53,7 +52,7 @@ function renderClub(){
   return `<div class="club">
    <div class="box clubhead"><div class="crest big" style="background:${safeColor(p.color)}">${esc((p.team||'?')[0])}</div>
      <div><h2 style="margin:0">${esc(p.team)}</h2><label class="muted" for="stname" style="font-size:12px">שם האצטדיון</label><br>
-     <input id="stname" class="namein" maxlength="20" value="${esc(c.st||('אצטדיון '+p.team).slice(0,20))}"></div>
+     <input id="stname" class="namein" value="${esc(typeof stadOf==='function'?stadOf(p).name:(c.st||('אצטדיון '+p.team).slice(0,20)))}" maxlength="24"></div>
      <div class="clubstats"><div><small>שווי המועדון</small><b class="num">${fmt(value)}</b></div><div><small>אליפויות</small><b>${p.seasons?'🏆'.repeat(Math.min(p.seasons,5))+(p.seasons>5?`<span class="num">×${p.seasons}</span>`:''):'<span class="num">0</span>'}</b></div>
      <div><small>ניצחונות · תיקו · הפסדים</small><b><span class="num">${p.wins}</span> · <span class="num">${p.draws}</span> · <span class="num">${p.losses}</span></b></div><div><small>שערים</small><b class="num">${p.goalsFor}</b></div></div></div>
    <div class="box"><h3>📋 טקטיקה</h3><p class="muted" style="margin:0 0 10px">איך הקבוצה משחקת. אפשר לשנות גם באמצע משחק.</p><div class="tacs">${tac}</div></div>
@@ -69,17 +68,18 @@ function renderClub(){
 
 /* ---------- match effects ---------- */
 function clubMatchStart(){
+  if(typeof stadMatchStart==='function')stadMatchStart();
   const p=cur(),c=clubOf(p);M.tac=TACTICS[c.tac]?c.tac:'bal';M.train=c.train?{k:c.train,v:c.trainV||trainBonus(p)}:null;
   if(c.train){delete c.train;delete c.trainV;save(p);setTimeout(()=>toast(`🏋️ האימון של אתמול עובד: ${TRAIN[M.train.k].n}`),900)}
 }
 function clubBonus(r){if(M&&M.train&&r[M.train.k]!=null){r={...r};r[M.train.k]+=M.train.v}return r}
-function tacticMod(side){
-  if(!M||!M.tac)return 0;const t=TACTICS[M.tac];
-  if(side)return t.th;if(M.tac==='counter'){const f=M.lineup?M.lineup[4]:P(cur(),'f1');return f&&f.st.spd>=60?.05:.02}return t.my;
+function tacticMod(side){const v=typeof venueMod==='function'?venueMod(side):0;
+  if(!M||!M.tac)return v;const t=TACTICS[M.tac];
+  if(side)return t.th+v;if(M.tac==='counter'){const f=M.lineup?M.lineup[4]:P(cur(),'f1');return (f&&f.st.spd>=60?.05:.02)+v}return t.my+v;
 }
 function tacticDrain(){const t=M&&TACTICS[M.tac];let d=t?t.dr:1;if(M&&M.train&&M.train.k==='FIT')d*=.8-.05*facLv(cur(),'ground');return d}
 const medLoss=loss=>Math.max(3,loss-2*facLv(cur(),'medical'));
-function clubIncome(){const lv=facLv(cur(),'stadium');return 8*lv}
+function clubIncome(){return typeof stadIncome==='function'?stadIncome():0}
 function clubAfterMatch(res,a,b,o){
   const c=clubOf(cur());c.hist=(c.hist||[]).concat({r:res[0],a,b,o:String(o).slice(0,40)}).slice(-10);
   if(res==='win'&&(!c.best||a-b>c.best.a-c.best.b||(a-b===c.best.a-c.best.b&&a>c.best.a)))c.best={a,b,o:String(o).slice(0,40)};
@@ -112,5 +112,5 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('change',e=>{
-  if(e.target.id==='stname'){const p=cur(),v=e.target.value.trim().slice(0,20);if(p&&v){clubOf(p).st=v;save(p);toast('שם האצטדיון נשמר')}}
+  if(e.target.id==='stname'){const p=cur(),v=e.target.value.trim().slice(0,20);if(p&&v){clubOf(p).st=v.slice(0,20);if(typeof stadOf==='function')stadOf(p).name=v.slice(0,24);save(p);toast('שם האצטדיון נשמר')}}
 });

@@ -630,3 +630,20 @@ body.in-match #adFooter{display:none}
 .tacbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;font-weight:700;color:#cfe6d7}
 .tacbar .chip{padding:3px 10px;font-size:12px}
 @media (max-width:600px){.clubstats{grid-template-columns:repeat(2,auto);margin-inline-start:0}.tacs{grid-template-columns:1fr 1fr}}
+/* ---- stadium ---- */
+.stview{position:relative;border-radius:18px;overflow:hidden;box-shadow:var(--shadow);background:#9cc9ec}
+.stview canvas{display:block;width:100%;touch-action:pan-y;cursor:grab}
+.stview canvas:active{cursor:grabbing}
+.stctl{position:absolute;top:10px;inset-inline-start:10px;display:flex;gap:6px;flex-wrap:wrap}
+.stctl .chip{padding:4px 10px;font-size:13px;background:rgba(255,255,255,.9)}
+.stctl .chip[aria-pressed="true"]{background:var(--pitch)}
+.sthint{position:absolute;bottom:8px;inset-inline-end:10px;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:999px;pointer-events:none}
+.stbuild{border:2px solid #f2b705;background:repeating-linear-gradient(135deg,rgba(242,183,5,.08) 0 14px,transparent 14px 28px),var(--surface)}
+.stbhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stprog{height:14px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
+.stprog i{display:block;height:100%;background:repeating-linear-gradient(135deg,#f2b705 0 10px,#e09a00 10px 20px);transition:width .5s linear}
+.item.building{border-color:#f2b705}
+.stintro{background:#fff8e1}
+.venue{background:rgba(255,255,255,.08);color:#cfe6d7;border-radius:10px;padding:6px 12px;margin:0 0 8px;font-size:13px;text-align:center}
+.venue.home{background:rgba(46,160,90,.25);color:#e8fff0}
+.venue.away{background:rgba(214,69,69,.22);color:#ffe9e9}

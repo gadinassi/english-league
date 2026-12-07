@@ -535,7 +535,7 @@ function pitchSVG(p,interactive){
    ${tokens}</svg>`;
 }
 function renderTeam(){
-  const seg=typeof teamSeg==='function'?teamSeg():'';if(seg&&UI.teamSeg==='club')return seg+renderClub();
+  const seg=typeof teamSeg==='function'?teamSeg():'';if(seg&&UI.teamSeg==='club')return seg+renderClub();if(seg&&UI.teamSeg==='stadium'&&typeof renderStadium==='function')return seg+renderStadium();
   const p=cur();const r=ratings(p);const pl=P(p,UI.selPlayer)||p.players[4];
   const statRows=POS_STATS[pl.pos].map(k=>{const v=pl.st[k];const c=upCost(v);const max=v>=99;
     return `<div class="statrow"><span>${STAT_HE[k]}</span><div class="bar"><i style="width:${v}%"></i></div>
@@ -594,7 +594,7 @@ function renderAiLeague(){
   const p=cur();const r=ratings(p);const next=Math.min(p.stage,OPP.length-1);const ns=oppStr(p,next);
   const rows=OPP.map((o,i)=>{const s=oppStr(p,i);const won=i<p.stage;const isNext=i===p.stage;const locked=i>p.stage;
     return `<div class="opp ${isNext?'next':''} ${locked?'locked':''}"><div class="crest" style="background:${o.c}">${esc(o.name[0])}</div>
-      <div><b class="en">${esc(o.name)}</b><div class="muted" style="font-size:13px">שלב ${i+1} · ${won?'ניצחתם':isNext?'היריבה הבאה':'נעול'}</div></div>
+      <div><b class="en">${esc(o.name)}</b><div class="muted" style="font-size:13px">שלב ${i+1} · ${typeof venueTag==='function'?venueTag(i):''}${won?'ניצחתם':isNext?'היריבה הבאה':'נעול'}</div></div>
       <span class="str num" title="חוזק">${s}</span>
       ${locked?'<span class="status">נעול</span>':`<button class="btn small ${isNext?'primary':''}" data-act="play" data-i="${i}" ${p.tickets<1?'disabled':''}>${I.ticket}${won?'משחק חוזר':'למשחק'}</button>`}</div>`}).join('');
   const comp=[['ATT','התקפה'],['MID','קישור'],['DEF','הגנה'],['GK','שער']].map(x=>`<span>${x[1]}</span>
@@ -971,6 +971,7 @@ function pitchBg(V,dpr){
     g.strokeStyle='rgba(200,210,205,.7)';g.lineWidth=Math.max(1,u*.18);[[q(1,0,0),q(1,0,1)],[q(1,1,0),q(1,1,1)],[q(1,0,1),q(1,1,1)]].forEach(([a,b])=>{g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
     const post=(a,b,wd)=>{g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=wd+1.5;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.strokeStyle='#fafafa';g.lineWidth=wd;g.stroke()};
     const pw=Math.max(2,u*.42);post(q(0,0,0),q(0,0,1),pw*.85);post(q(0,0,1),q(0,1,1),pw);post(q(0,1,1),q(0,1,0),pw)});
+  if(typeof stadBg==='function')stadBg(g,V);
   return c;
 }
 function draw(){
@@ -983,7 +984,7 @@ function draw(){
   // crowd in the far stand: rows get bigger towards the pitch
   if(!M.crowd){const cols=['#d4413f','#2c5bd6','#f0a823','#ffffff','#1c9a52','#7b3fc4','#e07b16','#f2c9a0','#111827'];M.crowd=[];
     for(let i=0;i<360;i++)M.crowd.push({x:Math.random(),r:Math.floor(Math.random()*7),c:cols[i%cols.length],skin:SKINS[i%SKINS.length],p:Math.random()*6});
-    M.crowd.sort((a,b)=>a.r-b.r)}
+    M.crowd.sort((a,b)=>a.r-b.r);if(typeof stadCrowd==='function')M.crowd=stadCrowd(M.crowd)}
   const CEL=M.cel&&t-M.cel.t<(M.cel.dur||2600)?M.cel:null,cheer=!!CEL,ry0=st*.16,rh=(st-ry0)/7;
   M.crowd.forEach(cr=>{const sz=w*(.0032+cr.r*.00045),by=ry0+(cr.r+1)*rh-1;
     const jy=(cheer?Math.abs(Math.sin(t/110+cr.p))*sz*1.6:Math.sin(t/900+cr.p)*.5)+(typeof crowdLift==='function'?crowdLift(cr,t)*sz*.25:0);
@@ -1035,6 +1036,7 @@ function renderMatch(){
     <div class="board"><div class="tname"><span class="sw" style="background:${safeColor(p.color)}"></span><span dir="auto">${esc(p.team)}</span></div>
       <div><div class="score" id="mscore">${M.score[0]} : ${M.score[1]}</div><div class="clock" id="mclock">0'</div></div>
       <div class="tname right"><span dir="auto">${esc(M.opp.name)}</span><span class="sw" style="background:${safeColor(M.opp.c)}"></span></div></div>
+    ${typeof venueStrip==='function'?venueStrip():''}
     <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div></div>
     <div class="mlog"><span class="ev" id="mlog">${esc(M.log)}</span><button class="btn small ghost" style="color:#eaf6ee;border-color:#2d5a3f" data-act="endEarly">סיום מוקדם</button></div>
     ${typeof commStrip==='function'?commStrip():''}
@@ -1145,7 +1147,7 @@ function endMatch(early){
     UI.ldata=null;
   }
   if(p.items&&p.items.sponsor)reward=Math.round(reward*1.25);
-  const gate=typeof clubIncome==='function'?clubIncome():0;if(gate){reward+=gate;tip=(tip?tip+' ':'')+`🏟️ הכנסות מכרטיסים: ‎+${gate}.`}
+  const gate=typeof clubIncome==='function'?clubIncome():0;if(gate){reward+=gate;tip=(tip?tip+' ':'')+`🏟️ ${M.att?fmt(M.att)+' צופים. ':''}הכנסות מכרטיסים: ‎+${gate}.`}
   if(typeof clubAfterMatch==='function')clubAfterMatch(res,a,b,o.name);
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
