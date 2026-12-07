@@ -152,3 +152,36 @@ document.addEventListener('click',e=>{
   MFX.voice=!MFX.voice;localStorage.setItem('el_comm',MFX.voice?'1':'0');if(!MFX.voice&&canSpeak())speechSynthesis.cancel();
   el.setAttribute('aria-pressed',MFX.voice);el.textContent=MFX.voice?'🔊 קריינות':'🔇 בלי קול';
 });
+
+/* ---------- goal celebration ---------- */
+// The nearest outfield player to the ball is the scorer: he runs to the corner flag and celebrates
+function startCel(side){
+  if(!M)return;const arr=side?M.theirs:M.mine;let s=1,bd=9;
+  for(let i=1;i<5;i++){const d=Math.hypot(arr[i].x-M.ball.x,arr[i].y-M.ball.y);if(d<bd){bd=d;s=i}}
+  M.cel={side,t:performance.now(),dur:3800,s,pose:pick(['slide','plane','jump','slide','plane']),cx:side?.04:.96,cy:Math.random()<.75?.92:.1};
+}
+/* ---------- the long South-American goal call ---------- */
+function goalCall(kind,name){
+  if(!M)return;const word='G'+'O'.repeat(11+rnd(4))+'L'.repeat(6+rnd(3))+'!';
+  M.comm={en:word,he:'גוווווווווווול!'};const el=$('#mcommtxt');
+  if(el){el.innerHTML=`<span class="en gooool">${word}</span><span class="he">גוווווווווווול!</span>`}
+  if(MFX.voice&&canSpeak())try{speechSynthesis.cancel()}catch(e){}
+  const d=shoutGoal();
+  setTimeout(()=>{if(M)comm(kind||'goal',name)},(d?d*1000:600)+250);
+}
+// A shouted "GOOOOL" made from scratch: two buzzing voices shaped by vowel filters for "o", gliding to "l"
+function shoutGoal(){
+  const a=ac();if(!a)return 0;const t=a.currentTime,D=3.6,out=a.createGain(),env=a.createGain();out.gain.value=1;out.connect(a.destination);env.connect(out);
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(.34,t+.12);env.gain.setValueAtTime(.34,t+D-.6);env.gain.linearRampToValueAtTime(.27,t+D-.35);env.gain.linearRampToValueAtTime(0,t+D);
+  const src=a.createGain();
+  const oscs=[0,9].map(c=>{const o=a.createOscillator();o.type='sawtooth';o.detune.value=c;
+    o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(320,t+.35);o.frequency.setValueAtTime(320,t+D-.75);
+    o.frequency.exponentialRampToValueAtTime(370,t+D-.45);o.frequency.exponentialRampToValueAtTime(230,t+D);o.connect(src);return o});
+  const vib=a.createOscillator(),vg=a.createGain();vib.frequency.value=5.5;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(10,t+1.1);vib.connect(vg);oscs.forEach(o=>vg.connect(o.frequency));
+  [[520,360,1,8],[880,1200,.55,9],[2550,2650,.22,11]].forEach(([f,fl,gn,q])=>{const bp=a.createBiquadFilter(),g=a.createGain();bp.type='bandpass';bp.Q.value=q;
+    bp.frequency.setValueAtTime(f,t);bp.frequency.setValueAtTime(f,t+D-.55);bp.frequency.linearRampToValueAtTime(fl,t+D-.35);g.gain.value=gn*3;src.connect(bp);bp.connect(g);g.connect(env)});
+  const ns=noise(a,.09),nf=a.createBiquadFilter(),ng=a.createGain();nf.type='lowpass';nf.frequency.value=1400;
+  ng.gain.setValueAtTime(.3,t);ng.gain.exponentialRampToValueAtTime(.001,t+.09);ns.connect(nf);nf.connect(ng);ng.connect(out);ns.start(t);
+  oscs.forEach(o=>{o.start(t);o.stop(t+D+.05)});vib.start(t);vib.stop(t+D+.05);
+  return D;
+}

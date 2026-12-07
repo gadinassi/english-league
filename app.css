@@ -567,3 +567,9 @@ body.in-match #adFooter{display:none}
 .goal .shooter .leg{transform-origin:34px 56px;transition:transform .16s ease-out .14s}
 .goal .shooter.kick .leg{transform:rotate(-60deg)}
 @media (prefers-reduced-motion:reduce){.goal .keeper .kbody{animation:none}}
+/* the long goal call */
+.gooool{display:inline-block;color:#ffcf5a;font-weight:900;word-break:break-all;animation:gooool 3.6s ease-out both}
+.chance h3 .gooool{font-size:clamp(18px,5.4vw,30px)}
+.mcomm .txt .en.gooool{font-size:1.25em}
+@keyframes gooool{0%{transform:scale(.5);opacity:0}6%{transform:scale(1.15);opacity:1}12%{transform:scale(1) rotate(-2deg)}18%{transform:rotate(2deg)}24%{transform:none}85%{letter-spacing:.06em}100%{letter-spacing:0}}
+@media (prefers-reduced-motion:reduce){.gooool{animation:none}}
