@@ -50,7 +50,16 @@ public class MainActivity extends Activity {
         });
 
         web = new WebView(this);
-        setContentView(web);
+        web.setBackgroundColor(0xFF23824A);
+        // Android 15 draws apps edge to edge: keep the page clear of the status bar and the navigation bar
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF23824A);
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            return ins.consumeSystemWindowInsets();
+        });
+        setContentView(root);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
