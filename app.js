@@ -128,13 +128,24 @@ const LS={lesson:null,flash:null};
 /* ============ QUESTION ENGINE ============ */
 // Keys already asked in the current lesson / duel. Generators prefer items not in it, so nothing repeats in one round.
 let Q_USED=null;
-const fresh=k=>!Q_USED||!Q_USED.has(k);
+// Items answered correctly today (saved in the profile as p.solved={d,k:[]}): they do not come back the same day.
+// A wrong answer is not recorded, so the item can return (review). Q_TODAY is set only for the student's own questions.
+let Q_TODAY=null,SOLVED=null;
+function todaySet(p){p=p||cur();if(!p)return null;const d=dayStr();
+  if(!p.solved||p.solved.d!==d||!Array.isArray(p.solved.k))p.solved={d,k:[]};
+  if(!SOLVED||SOLVED.p!==p||SOLVED.d!==d)SOLVED={p,d,s:new Set(p.solved.k)};return SOLVED.s}
+function markSolved(p,q){const s=todaySet(p);if(!s||!q)return;[q.key,qid(q)].forEach(k=>{if(k&&!s.has(k)){s.add(k);p.solved.k.push(k)}});
+  if(p.solved.k.length>1500){p.solved.k=p.solved.k.slice(-1500);SOLVED=null}}
+const solvedNow=k=>!!(Q_TODAY&&Q_TODAY.has(k));
+const fresh=k=>(!Q_USED||!Q_USED.has(k))&&!solvedNow(k);
 // The identity of one concrete question: a category can come back in odd-one-out, but with a different odd word.
 const qid=q=>q.uid||q.key;
 const markUsed=(set,q)=>{set.add(q.key);set.add(qid(q))};
 // Pick from items of difficulty d that were not asked yet; widen to any difficulty, then allow repeats only as a last resort.
 function freshPick(items,d,keyOf,dOf){
-  const ok=items.filter(x=>fresh(keyOf(x)));
+  let ok=items.filter(x=>fresh(keyOf(x)));
+  // everything was solved today: a word from today is better than one from this same round
+  if(!ok.length&&Q_TODAY)ok=items.filter(x=>!Q_USED||!Q_USED.has(keyOf(x)));
   const same=ok.filter(x=>dOf(x)===d);
   return pick(same.length?same:ok.length?ok:items.filter(x=>dOf(x)===d).length?items.filter(x=>dOf(x)===d):items);
 }
@@ -265,8 +276,8 @@ function nextQuestion(){
   const L=LS.lesson,p=cur();
   if(L.i>=L.len){finishLesson();return}
   // A word may come back as a different exercise type, but never twice in the same round.
-  Q_USED=L.used;let q,tries=0;
-  try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey)&&tries<12)}finally{Q_USED=null}
+  Q_USED=L.used;Q_TODAY=todaySet(p);let q,tries=0;
+  try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey||solvedNow(qid(q)))&&tries<12)}finally{Q_USED=null;Q_TODAY=null}
   markUsed(L.used,q);L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;L.srs='';
   render();
   if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
@@ -279,7 +290,7 @@ function answer(correct,chosen){
   if(correct){
     const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1));L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
-    const r=srsMark(p,q.key,true);L.srs=r;
+    const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);
     if(r==='up')L.moved++;
     if(r==='learnt'){L.learnt++;addCoins(p,10);L.earned+=10;L.gain+=10}
   }else{L.combo=0;L.srs=srsMark(p,q.key,false)}
@@ -1121,7 +1132,7 @@ function triggerEvent(e){
   }else{
     M.shooting=true;M.tgt=e.pen?{x:.86,y:.5}:{x:.8,y:.5};
     if(e.pen){setLog(min+'פנדל לטובתכם!');fx('specialBanner','🎯 פנדל!');fx('comm','pen');fx('sfx','whistle')}else{setLog(min+'הזדמנות שלכם!');fx('comm','chance')}
-    setTimeout(()=>{if(!M)return;const q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2));M.chance={phase:'q',q,boost:0,answered:false,pen:!!e.pen};renderChance()},e.pen?1600:700);
+    setTimeout(()=>{if(!M)return;Q_TODAY=todaySet();let q;try{q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2))}finally{Q_TODAY=null}M.chance={phase:'q',q,boost:0,answered:false,pen:!!e.pen};renderChance()},e.pen?1600:700);
   }
 }
 // After the keeper card closes: the opponent's goal (with a VAR check when armed) or the save, then play goes on
@@ -1352,7 +1363,7 @@ document.addEventListener('click',e=>{
     case 'copyLink':{const t=inviteText(el.dataset.c,el.dataset.n,true);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('ההזמנה הועתקה. אפשר להדביק בווטסאפ או בקבוצת הכיתה')).catch(()=>toast(inviteUrl(el.dataset.c)));break}
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
-      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
+      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5);markSolved(p,C.q)}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12+(typeof coachPen==='function'?coachPen():0):0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
