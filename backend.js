@@ -544,6 +544,18 @@ const Backend = (() => {
     if (sent.n < 5) { console.warn('gift: every gifts/ slot was refused by the security rules (published rules may be missing the gifts block)'); throw fail('rules', 'השרת לא אישר את שליחת המתנה. הנקודות לא ירדו. נסו שוב מאוחר יותר.') }
     throw fail('limit', 'אפשר לשלוח עד 5 מתנות ביום. נסו שוב מחר.');
   }
+  // Live: calls cb(n) whenever the number of unclaimed gifts for me changes, so the popup shows at once.
+  function watchGifts(cb) {
+    if (!profile) return () => { };
+    if (mode === 'local') {
+      const me = giftMe(), h = e => { if (e.key === LS_GIFTS) cb(lsGet(LS_GIFTS, []).filter(g => g.to === me && !g.claimed).length) };
+      addEventListener('storage', h); return () => removeEventListener('storage', h);
+    }
+    if (!fb || !uid) return () => { };
+    const F = fb.F;
+    return F.onSnapshot(F.query(F.collection(fb.db, 'gifts'), F.where('to', '==', uid), F.where('claimed', '==', false), F.limit(20)),
+      s => cb(s.size), e => console.warn('gift watch', e && e.code));
+  }
   async function claimGifts() {
     if (!profile) return [];
     const me = giftMe();
@@ -568,7 +580,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),

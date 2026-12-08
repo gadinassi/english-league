@@ -58,10 +58,18 @@ function applyGift(g){
   p.giftsGot=(p.giftsGot||0)+1;
   return {fn:g.fn||'חבר',ft:g.ft||'',ico:g.kind==='coins'?(amt>=200?'💎':amt>=100?'💰':'🪙'):G.ico,name:g.kind==='coins'?amt+' נקודות':G.name,msg:GIFT_MSGS[g.msg]||'',note};
 }
-let giftBusy=false;
+let giftBusy=false,giftUnsub=null,giftUid=null,giftWait=null;
+// Listen live for new gifts (Firestore snapshot), re-subscribing when another student signs in on this browser.
+function giftListen(){
+  if(!Backend.watchGifts||!cur())return;const id=Backend.uid||('local-'+cur().name);
+  if(giftUnsub&&giftUid===id)return;if(giftUnsub)giftUnsub();
+  giftUid=id;giftUnsub=Backend.watchGifts(n=>{if(n>0)checkGifts()});
+}
 async function checkGifts(){
   const p=cur();if(!p||giftBusy||!Backend.claimGifts||UI.view!=='hub')return;
-  if(UI.modal||M||(LS.lesson&&!LS.lesson.done)){setTimeout(checkGifts,20000);return}   // wait for a quiet moment
+  giftListen();
+  // Not over an open window or a running match: show it as soon as that ends.
+  if(UI.modal||M){clearTimeout(giftWait);giftWait=setTimeout(checkGifts,5000);return}
   giftBusy=true;
   try{
     const got=await Backend.claimGifts();
