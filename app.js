@@ -207,8 +207,35 @@ function fromKey(p,key){
   if(parts[0]==='r'){if(+parts[1]!==bandOf(p.grade))return null;return makeReadingQ(p,null,+parts[2],+parts[3])}
   return null;
 }
+/* ============ SPACED REVIEW ============ */
+// A mistake goes into box 0 and is due at once. Each correct answer on a due item moves it one box up:
+// next review after 1, 3, 7 and 14 days. A correct answer in the last box means the item is learnt and leaves the review.
+const SRS_GAP=[0,1,3,7,14],DAY_MS=864e5;
+const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+function srsItem(p,k){p.wrong=p.wrong||{};let v=p.wrong[k];if(v==null)return null;if(typeof v!=='object'){v={b:0,due:0};p.wrong[k]=v}return v}
+function srsValid(p,k){const s=k.split(':');if(s[0]==='v')return VOCAB.some(b=>b.some(w=>w.en===s[1]));return +s[1]===bandOf(p.grade)}
+// Returns 'new', 'reset', 'up', 'learnt' or '' (no change: a correct answer on an item that is not due yet).
+function srsMark(p,k,ok){
+  const it=srsItem(p,k),now=Date.now();
+  if(!ok){p.wrong[k]={b:0,due:now};return it?'reset':'new'}
+  if(!it||it.due>now)return '';
+  const b=it.b+1;
+  if(b>=SRS_GAP.length){delete p.wrong[k];p.mastered=(p.mastered||0)+1;return 'learnt'}
+  it.b=b;it.due=dayStart(now)+SRS_GAP[b]*DAY_MS;return 'up';
+}
+function srsAdd(p,k){if(!srsItem(p,k))p.wrong[k]={b:0,due:Date.now()}}
+function srsDue(p){const now=Date.now();return Object.keys(p.wrong||{}).filter(k=>{const it=srsItem(p,k);return it.due<=now&&srsValid(p,k)})}
+function srsStats(p){
+  const now=Date.now(),boxes=[0,0,0,0,0];let due=0,later=0,next=0;
+  for(const k of Object.keys(p.wrong||{})){if(!srsValid(p,k))continue;const it=srsItem(p,k);boxes[Math.min(4,it.b)]++;
+    if(it.due<=now)due++;else{later++;if(!next||it.due<next)next=it.due}}
+  return{due,later,next,boxes,mastered:p.mastered||0};
+}
+function whenText(t){const d=Math.round((dayStart(t)-dayStart(Date.now()))/DAY_MS);return d<=0?'היום':d===1?'מחר':d===2?'מחרתיים':'בעוד '+d+' ימים'}
+window.srsMark=srsMark;window.srsStats=srsStats;
+
 function buildQuestion(p,mode,d){
-  const wrongKeys=Object.keys(p.wrong||{}).filter(fresh);
+  const wrongKeys=srsDue(p).filter(fresh);
   if(mode==='review'){const k=pick(wrongKeys);const q=k&&fromKey(p,k);if(q)return q;mode='mixed'}
   if(mode==='mixed'&&wrongKeys.length&&Math.random()<.2){const q=fromKey(p,pick(wrongKeys));if(q)return q}
   let type=mode;
@@ -227,18 +254,19 @@ const questionPoints=(q,combo)=>DIFF[q.d].pts+TYPE_INFO[q.type].bonus+Math.min(c
 /* ============ LESSON FLOW ============ */
 function startLesson(mode){
   const p=cur();
-  if(mode==='review'&&!Object.keys(p.wrong||{}).length){toast('אין כרגע מילים לחזרה. כל הכבוד!');return}
+  let len=ROUND;
+  if(mode==='review'){const st=srsStats(p);if(!st.due){toast(st.later?'אין חזרות להיום. החזרה הבאה '+whenText(st.next)+'.':'אין כרגע טעויות לחזרה. כל הכבוד!');return}len=Math.min(ROUND,st.due)}
   if(mode==='reading'&&!READING[bandOf(p.grade)].length){toast('אין עדיין קטעי קריאה לכיתה הזו');return}
   const boost=(p.boosts||0)>0;if(boost){p.boosts--;save(p);setTimeout(()=>toast('בוסטר x2 פעיל: כל תשובה נכונה שווה פי 2!'),400)}
-  LS.lesson={mode,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null,used:new Set(),boost};Backend.ping('learn');nextQuestion();
+  LS.lesson={mode,len,i:0,results:[],combo:0,best:0,earned:0,q:null,answered:false,lastKey:null,used:new Set(),boost,learnt:0,moved:0};Backend.ping('learn');nextQuestion();
 }
 function nextQuestion(){
   const L=LS.lesson,p=cur();
-  if(L.i>=ROUND){finishLesson();return}
+  if(L.i>=L.len){finishLesson();return}
   // A word may come back as a different exercise type, but never twice in the same round.
   Q_USED=L.used;let q,tries=0;
   try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey)&&tries<12)}finally{Q_USED=null}
-  markUsed(L.used,q);L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;
+  markUsed(L.used,q);L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;L.srs='';
   render();
   if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
   if(q.type==='type')setTimeout(()=>{const i=$('#typeIn');if(i)i.focus()},60);
@@ -250,8 +278,10 @@ function answer(correct,chosen){
   if(correct){
     const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1));L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
-    if(p.wrong[q.key]){p.wrong[q.key]--;if(p.wrong[q.key]<=0)delete p.wrong[q.key]}
-  }else{L.combo=0;p.wrong[q.key]=Math.min(3,(p.wrong[q.key]||0)+1)}
+    const r=srsMark(p,q.key,true);L.srs=r;
+    if(r==='up')L.moved++;
+    if(r==='learnt'){L.learnt++;addCoins(p,10);L.earned+=10;L.gain+=10}
+  }else{L.combo=0;L.srs=srsMark(p,q.key,false)}
   L.results.push(correct);
   if(p.todayCount>=DAILY_GOAL&&p.goalDay!==dayStr()){p.goalDay=dayStr();addCoins(p,100);L.goalBonus=100;setTimeout(()=>toast('יעד יומי הושלם! ‎+100 נקודות'),300)}
   save(p);render();
@@ -261,7 +291,7 @@ function answer(correct,chosen){
 function finishLesson(){
   const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;
   L.rewards=[[L.boost?'נקודות מתשובות (כולל בוסטר x2)':'נקודות מתשובות',L.earned]];
-  if(ok===ROUND){addCoins(p,50);p.perfect++;L.rewards.push(['בונוס סבב מושלם',50])}
+  if(ok===L.len&&L.len>=5){addCoins(p,50);p.perfect++;L.rewards.push(['בונוס סבב מושלם',50])}
   if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
   if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
   L.ticket=false;if(ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;L.ticket=true}
@@ -348,7 +378,7 @@ function renderHub(){
   </main>`;
 }
 function renderLearnHome(){
-  const p=cur();const b=bandOf(p.grade);const wrongN=Object.keys(p.wrong||{}).length;
+  const p=cur();const b=bandOf(p.grade);const st=srsStats(p),wrongN=st.due;
   const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
   const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
   const groups=[
@@ -367,7 +397,13 @@ function renderLearnHome(){
     ['build','בניית משפט','מסדרים מילים למשפט באנגלית','‎+5'],
     ['grammar','דקדוק','משלימים את המשפט',''],
     ['reading','הבנת הנקרא','קוראים קטע ועונים','‎+10',READING[b].length?'':'off'],
-    ['review','חזרה על טעויות',wrongN?wrongN+' פריטים מחכים לחזרה':'אין טעויות כרגע','',wrongN?'':'off']]]];
+    ['review','חזרה חכמה על טעויות',wrongN?(wrongN===1?'פריט אחד מחכה':wrongN+' פריטים מחכים')+' לחזרה היום':st.later?'החזרה הבאה '+whenText(st.next):'אין טעויות כרגע',wrongN?String(wrongN):'',wrongN?'':'off']]]];
+  const BOXN=['היום','מחר','3 ימים','שבוע','שבועיים'];
+  const srsBox=`<div class="box srsbox"><h3>🔁 החזרות שלי</h3>
+        <div class="srsbars">${st.boxes.map((c,i)=>`<div class="sb"><b class="num">${c}</b><i style="height:${Math.min(46,4+c*4)}px"></i><span>${i===0?'טעויות':'שלב '+i}</span></div>`).join('')}<div class="sb done"><b class="num">${st.mastered}</b><i style="height:${Math.min(46,4+st.mastered*2)}px"></i><span>נלמדו</span></div></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0">כל טעות חוזרת אחרי יום, 3 ימים, שבוע ושבועיים. 5 תשובות נכונות בזמן והיא נלמדה (‎+10).${st.due?'':st.later?' החזרה הבאה '+whenText(st.next)+'.':''}</p>
+        ${st.due?`<button class="btn green small" style="margin-top:8px" data-act="start" data-mode="review">חזרה עכשיו (${st.due})</button>`:''}</div>`;
+  const srsBanner=st.due?`<button class="srsbanner" data-act="start" data-mode="review"><span>🔁</span><b>${st.due} ${st.due===1?'פריט מחכה':'פריטים מחכים'} לחזרה היום</b><span class="muted">${st.due===1?'שאלה אחת':Math.min(ROUND,st.due)+' שאלות'} · חוזרים עליהן כדי שלא יישכחו</span><em>להתחיל &larr;</em></button>`:'';
   const modeBtn=m=>`
         <button class="mode ${m[4]&&m[4]!=='off'?m[4]:''}" data-act="start" data-mode="${m[0]}" ${m[4]==='off'?'disabled style="opacity:.5;cursor:not-allowed"':''}>
           ${m[3]?`<span class="tag">${m[3]}</span>`:''}<b>${m[1]}</b><span>${m[2]}</span></button>`;
@@ -375,11 +411,13 @@ function renderLearnHome(){
   <div class="learn-grid">
     <div>
       <div class="section-title"><h2>מה לומדים היום?</h2><span class="muted">${BAND_NAMES[b]} · ${ROUND} שאלות בסבב</span></div>
+      ${srsBanner}
       <div class="muted" style="font-size:14px">רמת קושי</div>
       <div class="diff">${[1,2,3].map(d=>`<button class="chip" aria-pressed="${UI.diff===d}" data-act="diff" data-d="${d}">${DIFF[d].name}<span class="num">${DIFF[d].pts} נק׳</span></button>`).join('')}</div>
       ${groups.map(g=>`${g[0]?`<h3 class="modegroup">${g[0]}</h3>`:''}<div class="modes">${g[1].map(modeBtn).join('')}</div>`).join('')}
     </div>
     <aside class="side">
+      ${srsBox}
       <div class="box"><h3>הקראה</h3><button class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
         <p class="muted" style="font-size:13px;margin:8px 0 0">${canSpeak()?'עומדים עם העכבר על מילה באנגלית ושומעים אותה. בטלפון נוגעים במילה.':'הדפדפן הזה לא תומך בהקראה.'}</p></div>
       <div class="box"><h3>יעד יומי</h3><div class="ringrow"><div class="ring" style="--p:${pct}"><div>${today}/${DAILY_GOAL}</div></div>
@@ -404,7 +442,7 @@ function optButtons(q,L){
 }
 function renderLesson(){
   const L=LS.lesson,q=L.q;
-  const prog=Array.from({length:ROUND},(_,i)=>`<span class="${i<L.results.length?(L.results[i]?'ok':'no'):(i===L.i?'now':'')}"></span>`).join('');
+  const prog=Array.from({length:L.len||ROUND},(_,i)=>`<span class="${i<L.results.length?(L.results[i]?'ok':'no'):(i===L.i?'now':'')}"></span>`).join('');
   let prompt='',inputs='';
   const sp=(t,big)=>`<button class="speak ${big?'big':''}" data-act="speak" data-t="${esc(t)}" aria-label="השמעה">${I.speaker}</button>`;
   if(q.type==='en2he'){prompt=`<span class="qword en">${say(q.w.en)}</span>${canSpeak()?sp(q.w.en):''}`;inputs=optButtons(q,L)}
@@ -449,14 +487,14 @@ function renderLesson(){
     else if(q.type==='odd')ans=`<span class="en"><b>${say(q.odd)}</b></span> שייכת ל${esc(q.other.he)}. השאר הן ${esc(q.cat.he)}.`;
     else if(q.type==='grammar')ans=`<span class="en">${sayWords(q.g.s.replace('___',q.g.o[q.g.a]))}</span><br>${esc(q.g.h)}`;
     else ans=`התשובה: <span class="${q.optLang==='en'?'en':''}">${esc(q.q.o[q.q.a])}</span>`;
-    fb=`<div class="feedback ${ok?'ok':'no'}"><div><b>${ok?pick(['מצוין!','כל הכבוד!','גול!','בדיוק!']):'לא נורא, ממשיכים'}</b><p>${ans}</p></div>
-      <button class="btn ${ok?'green':'primary'}" data-act="next">${L.i+1>=ROUND?'לסיכום':'הבא'} &larr;</button></div>`;
+    fb=`<div class="feedback ${ok?'ok':'no'}"><div><b>${ok?pick(['מצוין!','כל הכבוד!','גול!','בדיוק!']):'לא נורא, ממשיכים'}</b><p>${ans}</p>${L.srs?`<p class="srsnote">${{learnt:'🎓 נלמד סופית! יוצא מהחזרות (‎+10)',up:'🔁 עלה שלב בחזרה החכמה',new:'🔁 נכנס לחזרה החכמה: נחזור עליו בקרוב',reset:'🔁 חוזר להתחלה בחזרה החכמה'}[L.srs]}</p>`:''}</div>
+      <button class="btn ${ok?'green':'primary'}" data-act="next">${L.i+1>=(L.len||ROUND)?'לסיכום':'הבא'} &larr;</button></div>`;
   }
   return `<div class="lesson">
     <div class="lhead"><button class="btn small ghost" data-act="quitLesson">יציאה</button><div class="progress">${prog}</div>
       <span class="combo ${L.combo>1?'':'off'}">רצף ×${L.combo}</span></div>
     <div class="qcard">
-      <div class="qtype"><span>${TYPE_INFO[q.type].name} · ${DIFF[q.d].name}</span><span class="num">${L.i+1}/${ROUND}</span></div>
+      <div class="qtype"><span>${TYPE_INFO[q.type].name} · ${DIFF[q.d].name}</span><span class="num">${L.i+1}/${L.len||ROUND}</span></div>
       <div class="qprompt">${prompt}</div>${inputs}${fb}
       ${L.answered&&L.gain?`<div class="float">+${L.gain}</div>`:''}
     </div>
@@ -488,15 +526,17 @@ function renderFlash(){
     <div style="display:flex;gap:10px;justify-content:center;margin-top:10px">
       <button class="btn small ghost" data-act="flashPrev" ${F.i?'':'disabled'}>&rarr; הקודם</button>
       <button class="btn small ghost" data-act="flashNext">דילוג &larr;</button></div>
-    <p class="muted" style="text-align:center;font-size:13px;margin-top:10px">רווח הופך את הכרטיס, חיצים מעבירים. מילים ש"עוד לא" יופיעו ב"חזרה על טעויות".</p>
+    <p class="muted" style="text-align:center;font-size:13px;margin-top:10px">רווח הופך את הכרטיס, חיצים מעבירים. מילים ש"עוד לא" יופיעו ב"חזרה חכמה" מחר, בעוד 3 ימים, בשבוע ובשבועיים.</p>
   </div>`;
 }
 function renderSummary(){
   const L=LS.lesson,p=cur();const ok=L.results.filter(Boolean).length;const total=L.rewards.reduce((s,r)=>s+r[1],0);
-  const msg=ok===ROUND?'סבב מושלם!':ok>=8?'משחק מצוין!':ok>=6?'עבודה טובה!':'כל אימון מקדם. עוד סבב?';
+  const n=L.len||ROUND,fr=ok/n;const msg=ok===n?'סבב מושלם!':fr>=.8?'משחק מצוין!':fr>=.6?'עבודה טובה!':'כל אימון מקדם. עוד סבב?';
+  const st=srsStats(p);
+  const srsLine=(L.learnt||L.moved||L.mode==='review')?`<div class="srssum">${L.learnt?`<b>${L.learnt}</b> פריטים נלמדו סופית ויצאו מהחזרות (‎+10 לכל אחד). `:''}${L.moved?`<b>${L.moved}</b> עלו שלב ויחזרו בעוד כמה ימים. `:''}${st.due?`עוד <b>${st.due}</b> מחכים לחזרה היום.`:st.later?`החזרה הבאה ${whenText(st.next)}.`:'אין יותר טעויות לחזרה!'}</div>`:'';
   return `<div class="summary">
     <h2 style="font-size:30px">${msg}</h2>
-    <div class="bigscore num" style="margin:14px 0 4px">${ok}/${ROUND}</div><div class="muted">תשובות נכונות · הרצף הארוך: ${L.best}</div>
+    <div class="bigscore num" style="margin:14px 0 4px">${ok}/${n}</div><div class="muted">תשובות נכונות · הרצף הארוך: ${L.best}</div>${srsLine}
     <div class="reward-list">${L.rewards.map(r=>`<div><span>${r[0]}</span><b>+${r[1]}</b></div>`).join('')}
       <div style="background:var(--accent);color:var(--accent-ink)"><span><b style="font-family:inherit">סה״כ</b></span><b>+${total}</b></div>
       ${L.ticket?`<div><span>כרטיס למשחק ליגה</span><b>+1</b></div>`:(ok<6?`<div><span>כרטיס למשחק</span><span class="muted">צריך 6 נכונות</span></div>`:'')}
@@ -583,8 +623,8 @@ function renderShop(){
    ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
-  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button></div>`;
-  return seg+(UI.league==='ai'?renderAiLeague():renderFriends());
+  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button>${typeof renderCup==='function'?`<button class="chip" aria-pressed="${UI.league==='cup'}" data-act="lseg" data-s="cup">🏆 גביע</button>`:''}</div>`;
+  return seg+(UI.league==='ai'?renderAiLeague():UI.league==='cup'&&typeof renderCup==='function'?renderCup():renderFriends());
 }
 function ticketsBox(p){
   return `<div class="box"><h3>כרטיסים: <span class="num">${p.tickets}/${MAX_TICKETS}</span></h3><p class="muted" style="margin:0;font-size:14px">כל משחק עולה כרטיס אחד. מקבלים כרטיס על כל סבב לימוד עם 6 תשובות נכונות ומעלה.</p>
@@ -1151,8 +1191,11 @@ function endMatch(early){
   if(!M||M.over)return;M.over=true;M.running=false;
   const p=cur();const [a,b]=M.score;const o=M.opp;
   const res=(early&&a<=b)?'loss':a>b?'win':a===b?'draw':'loss';
-  let reward,champ=false,tip='';
-  if(o.kind==='ai'){
+  let reward,champ=false,tip='',cupTitle=null;
+  if(o.kind==='cup'){
+    if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
+    const r=typeof cupResult==='function'?cupResult(res,a,b):{reward:10,tip:''};reward=r.reward;tip=r.tip;cupTitle=r.title;
+  }else if(o.kind==='ai'){
     if(res==='win'){reward=60+o.i*15;p.wins++;if(o.i===p.stage)p.stage++}else if(res==='draw'){reward=25;p.draws++}else{reward=10;p.losses++}
     if(p.stage>=OPP.length){champ=true;p.seasons++;p.season++;p.stage=0;reward+=300}
     tip=res==='loss'?'שדרגו את החלוץ והשוער ונסו שוב. כל סבב לימוד מקרב אתכם לניצחון.':champ?'עונה חדשה נפתחת עם יריבות חזקות יותר. בונוס אליפות: 300 נקודות!':(res==='win'&&o.i+1===p.stage?'היריבה הבאה נפתחה בליגה.':'');
@@ -1168,13 +1211,13 @@ function endMatch(early){
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();
-  const title=champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
+  const title=cupTitle==='זוכי הגביע!'?cupTitle:o.kind==='cup'&&res==='draw'?(cupTitle?'עולים בפנדלים!':'הודחתם בפנדלים'):o.kind==='cup'&&res==='win'?'עולים שלב!':champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
   $('#mextra').innerHTML=`<div class="chance"><div class="card result"><h3 style="font-size:34px">${title}</h3>
     <div class="bigscore num" style="margin:10px 0">${a} : ${b}</div>
     <p style="color:#9fc3ad;margin:0 0 6px">נגד <span dir="auto">${esc(o.name)}</span></p>
     <p style="font-size:20px;margin:8px 0"><b class="num">+${reward}</b> נקודות</p>
     ${tip?`<p style="color:#cfe6d7">${tip}</p>`:''}
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">חזרה לליגה</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
   if(res==='win')confetti();
 }
 function closeMatch(tab){if(M)cancelAnimationFrame(M.raf);M=null;renderMatch();UI.tab=tab;render();Backend.ping('menu')}
@@ -1228,8 +1271,8 @@ document.addEventListener('click',e=>{
     case 'flashFlip':LS.flash.flip=!LS.flash.flip;render();break;
     case 'flashNext':flashMove(1);break;
     case 'flashPrev':flashMove(-1);break;
-    case 'flashKnow':{const F=LS.flash;F.known++;const k='v:'+F.list[F.i].en;if(p.wrong[k]){delete p.wrong[k];save(p)}flashMove(1);break}
-    case 'flashLearn':{const F=LS.flash;F.learn++;const k='v:'+F.list[F.i].en;p.wrong[k]=Math.max(1,p.wrong[k]||0);save(p);flashMove(1);break}
+    case 'flashKnow':{const F=LS.flash;F.known++;const k='v:'+F.list[F.i].en;if(srsMark(p,k,true))save(p);flashMove(1);break}
+    case 'flashLearn':{const F=LS.flash;F.learn++;const k='v:'+F.list[F.i].en;srsAdd(p,k);save(p);flashMove(1);break}
     case 'flashAgain':startFlash();break;
     case 'flashQuit':LS.flash=null;render();Backend.ping('menu');break;
     case 'typeHint':LS.lesson.q.hint=true;render();setTimeout(()=>{const i=$('#typeIn');if(i)i.focus()},30);break;
@@ -1268,7 +1311,7 @@ document.addEventListener('click',e=>{
     case 'copyLink':{const t=inviteText(el.dataset.c,el.dataset.n,true);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('ההזמנה הועתקה. אפשר להדביק בווטסאפ או בקבוצת הכיתה')).catch(()=>toast(inviteUrl(el.dataset.c)));break}
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
-      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{p.wrong[C.q.key]=Math.min(3,(p.wrong[C.q.key]||0)+1)}save(p);renderChance();break}
+      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12:0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;

@@ -83,8 +83,8 @@ function duelAnswer(i){
   D.res[D.k]=D.res[D.k].concat(ok);
   if(D.mode==='online'||D.k===0){                 // only the signed-in student's answers earn points
     const p=cur();touchDay(p);p.answered++;p.todayCount++;
-    if(ok){const g=questionPoints(q,0);addCoins(p,g);D.coins+=g;p.correct++;if(p.wrong[q.key]){p.wrong[q.key]--;if(p.wrong[q.key]<=0)delete p.wrong[q.key]}}
-    else p.wrong[q.key]=Math.min(3,(p.wrong[q.key]||0)+1);
+    if(ok){const g=questionPoints(q,0);addCoins(p,g);D.coins+=g;p.correct++;srsMark(p,q.key,true)}
+    else srsMark(p,q.key,false);
     save(p);
   }
   if(D.mode==='online')Backend.updateDuel(D.id,{[D.me?'rb':'ra']:D.res[D.me]}).catch(e=>toast(e.message));

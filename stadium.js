@@ -85,6 +85,7 @@ function oppStad(o){
 }
 function venueFor(p,o){
   const mine=hasStad(p),theirs=!!oppStad(o);if(!mine&&!theirs)return 'neutral';
+  if(o.venue)return o.venue==='home'&&mine?'home':o.venue==='away'&&theirs?'away':'neutral';   // cup ties have a set venue
   let turn;if(o.kind==='ai')turn=(o.i+p.season)%2===0;else{const ls=(p.lstats||{})[o.code]||{w:0,d:0,l:0};turn=(ls.w+ls.d+ls.l)%2===0}
   if(turn)return mine?'home':'neutral';   // your home game, but you have no stadium yet
   return theirs?'away':'neutral';
@@ -115,6 +116,7 @@ function venueStrip(){
   if(!M)return '';const v=M.venue,p=cur(),pc=x=>Math.round(x*100);
   if(v==='home'){const o=M.ost;return `<div class="venue home">🏠 משחק בית · <b>${esc(M.stadName)}</b> · <span class="num">${fmt(M.att)}</span> צופים · לכם ‎+${pc(stHomeBonus(p,M.att))}%, ליריבה ‎-${pc(awayPenalty(M.att))}%${o?` <small>(האצטדיון שלהם: ${fmt(o.cap)} מקומות)</small>`:''}</div>`}
   if(v==='away')return `<div class="venue away">✈️ משחק חוץ ב<b dir="auto">${esc(M.stadName)}</b> · <span class="num">${fmt(M.att)}</span> צופים נגדכם · להם ‎+${pc(stBonusL(M.ost.L,M.att))}%, לכם ‎-${pc(awayPenalty(M.att))}%${hasStad(p)?` <small>(שלכם: ${fmt(stCap(p))} מקומות)</small>`:''}</div>`;
+  if(M.opp.kind==='cup'&&M.opp.venue==='neutral')return `<div class="venue">🏆 גמר הגביע במגרש ניטרלי: לאף קבוצה אין יתרון ביתיות.</div>`;
   if(hasStad(p)||M.ost)return `<div class="venue">⚪ מגרש ניטרלי: ${hasStad(p)?'ליריבה אין אצטדיון, אז אין משחק חוץ.':'אין לכם עדיין אצטדיון, אז משחק הבית שלכם נערך במגרש ניטרלי.'}</div>`;
   return `<div class="venue">⚪ מגרש ניטרלי. בונים אצטדיון בלשונית הקבוצה, ואז יש משחקי בית וחוץ.</div>`;
 }
