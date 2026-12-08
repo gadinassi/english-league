@@ -41,7 +41,7 @@ function renderClub(){
   // lineup: bench players can replace a starter for good
   const bench=p.bench||[];
   const lineup=bench.length?bench.map(b=>{const s=p.players.filter(x=>x.pos===b.pos);
-    return `<div class="lurow"><span class="num n">${b.num}</span><b>${esc(b.name)}</b><span class="muted">${POS_HE[b.pos]} · ${SQ_STAT[b.pos]} <span class="num">${mainStat(b)}</span></span>
+    return `<div class="lurow"><span class="num n">${b.num}</span><b>${esc(b.name)}</b><button class="linkbtn" data-act="benchRename" data-k="${esc(b.id)}" aria-label="שינוי השם של ${esc(b.name)}">✏️</button><span class="muted">${POS_HE[b.pos]} · ${SQ_STAT[b.pos]} <span class="num">${mainStat(b)}</span></span>
       <span class="lubtns">${s.map(x=>`<button class="btn small" data-act="promote" data-k="${esc(b.id)}" data-s="${x.id}">להרכב במקום ${esc(x.name)} (<span class="num">${mainStat(x)}</span>)</button>`).join('')}</span></div>`}).join('')
     :'<p class="muted" style="margin:0">אין שחקנים על הספסל. קונים בחנות, בשוק השחקנים, או מקבלים מהאקדמיה.</p>';
   // history
@@ -55,6 +55,7 @@ function renderClub(){
      <input id="stname" class="namein" value="${esc(typeof stadOf==='function'?stadOf(p).name:(c.st||('אצטדיון '+p.team).slice(0,20)))}" maxlength="24"></div>
      <div class="clubstats"><div><small>שווי המועדון</small><b class="num">${fmt(value)}</b></div><div><small>אליפויות</small><b>${p.seasons?'🏆'.repeat(Math.min(p.seasons,5))+(p.seasons>5?`<span class="num">×${p.seasons}</span>`:''):'<span class="num">0</span>'}</b></div>
      <div><small>ניצחונות · תיקו · הפסדים</small><b><span class="num">${p.wins}</span> · <span class="num">${p.draws}</span> · <span class="num">${p.losses}</span></b></div><div><small>שערים</small><b class="num">${p.goalsFor}</b></div></div></div>
+   ${typeof coachBox==='function'?coachBox(p):''}
    <div class="box"><h3>📋 טקטיקה</h3><p class="muted" style="margin:0 0 10px">איך הקבוצה משחקת. אפשר לשנות גם באמצע משחק.</p><div class="tacs">${tac}</div></div>
    <div class="box"><h3>🏋️ אימון יומי</h3><p class="muted" style="margin:0 0 10px">פעם ביום, חינם. האימון נותן ‎+${tb} לתחום אחד במשחק הבא בליגה.${trained&&!c.train?' כבר התאמנתם היום, והאימון נוצל.':trained?' מחר אפשר להתאמן שוב.':''}</p>${train}<div class="buyrow">${trainBtns}</div></div>
    <h3 class="shop-group">מתקני המועדון</h3><div class="shop-grid">${fac}</div>

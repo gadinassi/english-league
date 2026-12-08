@@ -19,7 +19,7 @@ function shopTransfers(p){
      <p>${SQ_STAT[t.pos]} <b class="num">${main}</b> · מהירות <b class="num">${st.spd}</b>. נכנס כמחליף עם כוח מלא.</p>
      <div class="buyrow">${full?'<span class="badge">הספסל מלא</span>':buyBtn(p,'buyPlayer',t.pos+t.tier,t.cost)}</div></div>`}).join('');
   const mine=bench.length?bench.map(b=>`<div class="item"><div class="ihead"><div class="iicon celico num">${b.num}</div><div><b>${esc(b.name)}</b><div class="muted" style="font-size:13px">${POS_HE[b.pos]} · ${SQ_STAT[b.pos]} <span class="num">${mainStat(b)}</span></div></div></div>
-     <div class="buyrow"><button class="btn small ghost" data-act="sellPlayer" data-k="${esc(b.id)}">מכירה ב-<span class="num">${Math.round(b.cost/2)}</span></button></div></div>`).join('')
+     <div class="buyrow"><button class="btn small" data-act="benchRename" data-k="${esc(b.id)}">✏️ שינוי שם</button><button class="btn small ghost" data-act="sellPlayer" data-k="${esc(b.id)}">מכירה ב-<span class="num">${Math.round(b.cost/2)}</span></button></div></div>`).join('')
     :'<p class="muted">עדיין אין שחקנים על הספסל.</p>';
   return `<h3 class="shop-group">שוק השחקנים</h3><p class="muted shop-note">קונים שחקני ספסל. במשחק, כשהכוח של שחקן יורד, מכניסים מחליף רענן (עד ${MAX_SUBS} חילופים במשחק). מחליף נכנס רק לעמדה שלו.</p>
    <div class="shop-grid">${offers}</div>
@@ -34,12 +34,12 @@ function newBenchPlayer(p,pos,tier,cost){
 
 /* ---------- match: stamina, live ratings, substitutions ---------- */
 function initSquad(){
-  const p=cur(),fit=!!(p.items||{}).fitcoach;
+  const p=cur(),fit=!!(p.items||{}).fitcoach,cd=typeof coachDrain==='function'?coachDrain():1;
   M.lineup=SLOT.map(id=>P(p,id));M.subs=0;M.used=[];M.oppSubs=0;M.pen=[[null,null,null,null,null],[null,null,null,null,null]];
   if(typeof clubMatchStart==='function')clubMatchStart();
   M.oppBase={...M.opp.r};M.baseMe=baseMine();M.tiredSaid={};M.squadT=0;
-  [M.mine,M.theirs].forEach((arr,side)=>arr.forEach((pl,k)=>{pl.sta=100;pl.drain=(k===0?.3:.68)*(.85+Math.random()*.3)*(side===0&&fit?.75:1)}));
-  updateLive();
+  [M.mine,M.theirs].forEach((arr,side)=>arr.forEach((pl,k)=>{pl.sta=100;pl.drain=(k===0?.3:.68)*(.85+Math.random()*.3)*(side===0&&fit?.75:1)*(side===0?cd:1)}));
+  updateLive();if(typeof coachHello==='function')coachHello();
 }
 // Ratings of the players on the pitch right now (subs included), before tiredness and injuries
 function baseMine(){const p=cur(),r=ratings({...p,players:M.lineup.map((pl,k)=>({...pl,id:SLOT[k]}))});return typeof clubBonus==='function'?clubBonus(r):r}
@@ -113,7 +113,7 @@ Object.assign(PUND,{
   sub:{p:.8,f:()=>[['Smart move by the coach!','מהלך חכם של המאמן!'],['Now we have more energy on the pitch.','עכשיו יש לנו יותר אנרגיה על המגרש.']]}});
 
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act="buyPlayer"],[data-act="sellPlayer"],[data-act="subOpen"],[data-act="subDo"]');if(!el)return;
+  const el=e.target.closest('[data-act="buyPlayer"],[data-act="sellPlayer"],[data-act="subOpen"],[data-act="subDo"],[data-act="benchRename"]');if(!el)return;
   const p=cur();if(!p)return;const k=el.dataset.k;
   switch(el.dataset.act){
     case 'buyPlayer':{const t=TRANSFERS.find(x=>x.pos+x.tier===k);if(!t||p.coins<t.cost||(p.bench||[]).length>=MAX_BENCH)return;
@@ -121,5 +121,23 @@ document.addEventListener('click',e=>{
     case 'sellPlayer':{const b=(p.bench||[]).find(x=>x.id===k);if(!b)return;p.bench=p.bench.filter(x=>x!==b);p.coins+=Math.round(b.cost/2);toast(b.name+' נמכר');save(p);render();break}
     case 'subOpen':if(!M)return;M.subPick=+k<0||M.subPick===+k?null:+k;renderSquad();break;
     case 'subDo':doSub(+k,el.dataset.b);break;
+    case 'benchRename':{const b=(p.bench||[]).find(x=>x.id===k);if(!b)return;UI.modal={type:'rename',id:k,name:b.name};renderModal();setTimeout(()=>{const i=$('#rn-name');if(i){i.focus();i.select()}},30);break}
   }
+});
+
+/* ---------- renaming a bench player ---------- */
+(window.MODALS=window.MODALS||{}).rename=m=>{const b=(cur().bench||[]).find(x=>x.id===m.id);if(!b)return '';
+  return `<div class="modal-bg" data-act="closeModalBg"><form class="modal" id="renameForm" novalidate><h2>✏️ שם חדש לשחקן</h2>
+    <p class="muted" style="margin-top:0">${POS_HE[b.pos]} · מספר <span class="num">${b.num}</span> · ${SQ_STAT[b.pos]} <span class="num">${mainStat(b)}</span></p>
+    <div class="field"><label for="rn-name">שם השחקן</label><input id="rn-name" maxlength="14" autocomplete="off" value="${esc(m.name)}"></div>
+    <div class="err" role="alert">${esc(m.err||'')}</div>
+    <div class="actions"><button class="btn primary" type="submit">שמירה</button><button class="btn ghost" type="button" data-act="closeModal">ביטול</button></div></form></div>`};
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='renameForm')return;e.preventDefault();const m=UI.modal,p=cur();if(!m||!p)return;
+  const b=(p.bench||[]).find(x=>x.id===m.id);if(!b)return;
+  const v=String($('#rn-name').value||'').replace(/\s+/g,' ').trim().slice(0,14);m.name=v;
+  const used=[...p.players,...(p.bench||[])].filter(x=>x!==b).some(x=>x.name===v);
+  m.err=v.length<2?'השם צריך לפחות 2 אותיות.':!/^[\p{L}\p{N} .'-]+$/u.test(v)?'אפשר להשתמש באותיות, מספרים, רווח, נקודה, גרש ומקף.':used?'יש כבר שחקן בקבוצה עם השם הזה.':'';
+  if(m.err){renderModal();return}
+  const old=b.name;b.name=v;UI.modal=null;renderModal();save(p);render();toast(`${old} נקרא עכשיו ${v}`);
 });

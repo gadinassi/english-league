@@ -40,7 +40,11 @@ const Backend = (() => {
     if (c.includes('weak-password')) return 'הסיסמה צריכה לפחות 6 תווים.';
     if (c.includes('too-many-requests')) return 'יותר מדי ניסיונות. חכו כמה דקות ונסו שוב.';
     if (c.includes('network')) return 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.';
-    if (c.includes('operation-not-allowed')) return 'הכניסה עם סיסמה לא הופעלה בפרויקט Firebase (ראו SETUP.md).';
+    if (c.includes('operation-not-allowed')) return 'סוג הכניסה הזה עוד לא הופעל בשרת. נסו כניסה עם שם משתמש וסיסמה.';
+    if (c.includes('popup-closed') || c.includes('cancelled-popup')) return 'חלון הכניסה של Google נסגר.';
+    if (c.includes('popup-blocked')) return 'הדפדפן חסם את חלון הכניסה של Google. אפשרו חלונות קופצים לאתר ונסו שוב.';
+    if (c.includes('unauthorized-domain')) return 'הכתובת הזאת לא מורשית לכניסה עם Google.';
+    if (c.includes('account-exists-with-different-credential')) return 'כבר יש חשבון אחר עם הפרטים האלה.';
     if (c.includes('permission-denied')) return 'אין הרשאה. בדקו את כללי האבטחה של Firestore (ראו SETUP.md).';
     return (e && e.message) || 'משהו השתבש. נסו שוב.';
   }
@@ -123,6 +127,45 @@ const Backend = (() => {
     }
     remember(u);
     return profile;
+  }
+  /* ---------- Google sign-in (cloud only; Google does not allow its sign-in window inside an app's WebView) ---------- */
+  async function googleStart() {
+    if (mode !== 'cloud') throw fail('input', 'כניסה עם Google עובדת רק כשהאתר מחובר לשרת.');
+    const prov = new fb.A.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+    let cred;
+    try { cred = await fb.A.signInWithPopup(fb.auth, prov) }
+    catch (e) { const c = String((e && e.code) || ''); throw fail(c.includes('popup-closed') || c.includes('cancelled-popup') ? 'cancel' : 'auth', authMessage(e)) }
+    uid = cred.user.uid;
+    const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'students', uid));
+    if (snap.exists()) { profile = snap.data(); track('l'); return { profile } }
+    // first visit: the student still picks a username, grade and team (only the first name is suggested, never the e-mail)
+    const first = String(cred.user.displayName || '').split(' ')[0].replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12);
+    return { needProfile: true, name: first };
+  }
+  async function googleFinish(username, makeProfile) {
+    if (mode !== 'cloud' || !fb.auth.currentUser) throw fail('auth', 'החיבור עם Google פג. סגרו את החלון והתחברו שוב.');
+    const u = validate(username, '------');
+    uid = fb.auth.currentUser.uid;
+    const p = makeProfile(u, uid); p.google = true;
+    try { await fb.F.setDoc(fb.F.doc(fb.db, 'students', uid), clone(p)) } catch (e) { throw fail('save', authMessage(e)) }
+    profile = p; track('s');
+    return profile;
+  }
+  async function googleCancel() { if (mode === 'cloud' && fb && !profile) { try { await fb.A.signOut(fb.auth) } catch (e) { } uid = null } }
+  // A Google account can add a password, so the same account also opens in the Android app with username + password
+  async function addPassword(pw) {
+    checkNew(pw);
+    if (mode !== 'cloud' || !profile || !fb.auth.currentUser) throw fail('auth', 'צריך להיות מחוברים.');
+    try { await fb.A.linkWithCredential(fb.auth.currentUser, fb.A.EmailAuthProvider.credential(emailOf(profile.name), pw)) }
+    catch (e) {
+      const c = String((e && e.code) || '');
+      if (c.includes('email-already-in-use') || c.includes('credential-already-in-use')) throw fail('auth', `שם המשתמש ${profile.name} כבר תפוס אצל משתמש שנכנס עם סיסמה, אז אי אפשר להוסיף לו סיסמה.`);
+      if (c.includes('provider-already-linked')) throw fail('auth', 'לחשבון הזה כבר יש סיסמה.');
+      if (c.includes('requires-recent-login')) throw fail('auth', 'צריך להתחבר שוב עם Google ואז להוסיף סיסמה.');
+      throw fail('auth', authMessage(e));
+    }
+    profile.pw = true; saveProfile(profile); remember(profile.name);
+    return createRecovery(pw);
   }
   async function signOut() {
     await leaveLobby();
@@ -212,7 +255,7 @@ const Backend = (() => {
   async function deleteAccount() {
     const p = profile; if (!p) return;
     if (mode === 'cloud') {
-      try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'recovery', recId(p.name))) } catch (e) { }
+      if (!p.google || p.pw) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'recovery', recId(p.name))) } catch (e) { } }
       for (const code of (p.leagues || [])) { try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'leagues', code, 'members', uid)) } catch (e) { } }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'students', uid)) } catch (e) { }
       try { await fb.F.deleteDoc(fb.F.doc(fb.db, 'presence', uid)) } catch (e) { }
@@ -578,7 +621,7 @@ const Backend = (() => {
 
   window.addEventListener('pagehide', () => { flushAll(); if (lobby.on && mode === 'cloud' && uid) fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)).catch(() => { }) });
   return {
-    init, signUp, signIn, signOut, deleteAccount, saveProfile, flushAll,
+    init, signUp, signIn, signOut, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
     ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts,
     createRecovery, changePassword, renewRecovery, recoverPassword,

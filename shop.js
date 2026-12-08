@@ -18,7 +18,7 @@ const SHOP_ICONS={
 
 // One-time purchases stored in p.items[k] = true
 const SHOP_ONCE={
- coaches:{title:'מאמנים',note:'כל מאמן מחזק תחום אחד בקבוצה לתמיד.',items:[
+ coaches:{title:'עוזרי מאמן',note:'כל עוזר מחזק תחום אחד בקבוצה לתמיד. את המאמן הראשי מחתימים בעמוד הקבוצה, בניהול המועדון.',items:[
   {k:'attcoach',name:'מאמן התקפה',desc:'‎+4 לדירוג ההתקפה.',cost:500,icon:'whistle'},
   {k:'midcoach',name:'מאמן קישור',desc:'‎+4 לדירוג הקישור, כלומר יותר הזדמנויות במשחק.',cost:500,icon:'board'},
   {k:'defcoach',name:'מאמן הגנה',desc:'‎+4 לדירוג ההגנה.',cost:450,icon:'shield'},

@@ -112,6 +112,7 @@ function ratings(p){
   let r={ATT:.6*f.sht+.2*f.spd+.2*m.sht,MID:.6*m.pas+.2*m.spd+.1*d1.pas+.1*d2.pas,DEF:.4*(d1.def+d2.def)+.1*(d1.spd+d2.spd),GK:.85*g.gk+.15*g.spd};
   const it=p.items||{};r.ATT+=it.attcoach?4:0;r.MID+=it.midcoach?4:0;r.DEF+=it.defcoach?4:0;r.GK+=it.gkcoach?4:0;
   if(it.fitcoach)for(const k in r)r[k]+=2;if(it.pitchpro)r.MID+=3;
+  if(typeof coachBonus==='function')coachBonus(p,r);
   for(const k in r){r[k]=Math.round(r[k]+(p.captain?3:0))}
   return r;
 }
@@ -339,6 +340,7 @@ function renderLogin(){
         <div class="err" id="l-err" role="alert">${esc(UI.authErr)}</div>
         <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>${I.lock}כניסה</button><button class="btn ghost" type="button" data-act="signupOpen">משתמש חדש</button></div>
         <button type="button" class="linkbtn" data-act="ac_forgot" style="margin-top:8px">שכחתי את הסיסמה</button>
+        ${googleBtn()}
         ${modeNote()}
       </form>
       <div class="howto" style="margin-top:0">
@@ -374,7 +376,7 @@ function renderHub(){
   <main class="wrap" style="padding-top:0">
     <nav class="tabs" role="tablist">${tabs.map(t=>`<button class="tab" role="tab" aria-selected="${UI.tab===t[0]}" data-act="tab" data-tab="${t[0]}">${t[2]}${t[1]}</button>`).join('')}</nav>
     <section class="panel">${body}</section>
-    <div class="hubfoot">${statsChip('foot')}${modeNote()}<span class="acctlinks"><button class="linkbtn" data-act="openSettings">הגדרות</button><button class="linkbtn" data-act="ac_pw">שינוי סיסמה</button><button class="linkbtn" data-act="ac_rc">קוד שחזור</button><button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></span></div>
+    <div class="hubfoot">${statsChip('foot')}${modeNote()}<span class="acctlinks"><button class="linkbtn" data-act="openSettings">הגדרות</button>${p.google&&!p.pw?'<button class="linkbtn" data-act="ac_addpw">הוספת סיסמה (לאפליקציה)</button>':'<button class="linkbtn" data-act="ac_pw">שינוי סיסמה</button><button class="linkbtn" data-act="ac_rc">קוד שחזור</button>'}<button class="linkbtn" data-act="askDeleteAccount">מחיקת החשבון</button></span></div>
   </main>`;
 }
 function renderLearnHome(){
@@ -761,14 +763,15 @@ function renderModal(){
   if(!m){L.innerHTML='';return}
   if(m.type==='signup'){
     L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><form class="modal" id="sform" novalidate>
-      <h2>משתמש חדש</h2>
+      <h2>${m.google?'מחוברים עם Google! עוד רגע מתחילים':'משתמש חדש'}</h2>
+      ${m.google?'<p class="muted" style="font-size:14px;margin:0 0 10px">בוחרים כינוי, כיתה וקבוצה. הכינוי הוא מה שהחברים יראו בליגה (לא השם המלא ולא המייל).</p>':''}
       <div class="field"><label for="f-name">שם משתמש (כינוי, לא שם מלא)</label><input id="f-name" maxlength="12" autocomplete="username" value="${esc(m.name)}" placeholder="לדוגמה: noa7"></div>
-      <div class="field"><label for="f-pass">סיסמה (לפחות 6 תווים)</label><input id="f-pass" type="password" autocomplete="new-password" value="${esc(m.pass)}"></div>
-      <div class="field"><label for="f-pass2">סיסמה שוב</label><input id="f-pass2" type="password" autocomplete="new-password" value="${esc(m.pass2)}"></div>
+      ${m.google?'':`<div class="field"><label for="f-pass">סיסמה (לפחות 6 תווים)</label><input id="f-pass" type="password" autocomplete="new-password" value="${esc(m.pass)}"></div>
+      <div class="field"><label for="f-pass2">סיסמה שוב</label><input id="f-pass2" type="password" autocomplete="new-password" value="${esc(m.pass2)}"></div>`}
       <div class="field"><label>כיתה</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${m.grade===g}" data-act="pickGrade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
       <div class="field"><label for="f-team">שם הקבוצה</label><input id="f-team" maxlength="22" autocomplete="off" value="${esc(m.team)}" placeholder="לדוגמה: הכוכבים"></div>
       <div class="field"><label>צבע הקבוצה</label><div class="swatches">${COLORS.map(c=>`<button type="button" style="background:${c}" aria-label="צבע" aria-pressed="${m.color===c}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div></div>
-      <p class="muted" style="font-size:13px;margin:0 0 6px">שמרו את הסיסמה במקום בטוח. אין אפשרות לשחזר אותה דרך מייל.</p>
+      ${m.google?'<p class="muted" style="font-size:13px;margin:0 0 6px">בפעם הבאה נכנסים בלחיצה על "התחברות עם Google".</p>':'<p class="muted" style="font-size:13px;margin:0 0 6px">שמרו את הסיסמה במקום בטוח. אין אפשרות לשחזר אותה דרך מייל.</p>'}
       <div class="err" role="alert">${esc(m.err||'')}</div>
       <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>יצירה והתחלה</button><button class="btn ghost" type="button" data-act="closeModal">ביטול</button></div>
     </form></div>`;
@@ -776,6 +779,7 @@ function renderModal(){
   }else if(typeof renderPrizeModal==='function'&&renderPrizeModal(L,m)){
   }else if(typeof renderGiftModal==='function'&&renderGiftModal(L,m)){
   }else if(typeof renderAccountModal==='function'&&renderAccountModal(L,m)){
+  }else if(window.MODALS&&MODALS[m.type]){L.innerHTML=MODALS[m.type](m);
   }else if(m.type==='deleteAccount'){
     L.innerHTML=`<div class="modal-bg" data-act="closeModalBg"><div class="modal"><h2>למחוק את החשבון?</h2>
       <p>כל הנקודות, הקבוצה וההתקדמות של ${esc(cur()?.name)} יימחקו, והקבוצה תוסר מכל הליגות. אי אפשר לשחזר.</p>
@@ -784,6 +788,8 @@ function renderModal(){
   }
 }
 function syncForm(){const m=UI.modal;if(!m||m.type!=='signup')return;['name','pass','pass2','team'].forEach(k=>{const el=$('#f-'+k);if(el)m[k]=el.value})}
+// closing the Google "first time" form signs the half-made Google session out again
+function dropModal(){const m=UI.modal;UI.modal=null;renderModal();if(m&&m.google)Backend.googleCancel()}
 
 /* ============ MATCH ============ */
 let M=null;
@@ -811,8 +817,8 @@ function startMatch(opp){
 function shotP(side){
   const p=cur(),o=M.opp.r;
   const it=p.items||{};
-  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(0):0),.12,.9);
-  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(1):0),.08,.85);
+  if(side===0)return clamp(.35+(M.me.ATT-o.GK)/100*.8+abilCount(p,'power')*.10+(M.energy?.08:0)+(it.fans?.04:0)+(it.analyst?.05:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(0):0)+(typeof coachShot==='function'?coachShot(0):0),.12,.9);
+  return clamp(.35+(o.ATT-(M.me.DEF*.5+M.me.GK*.5))/100*.8-abilCount(p,'gloves')*.10-abilCount(p,'wall')*.06-(M.energy?.05:0)-(it.drums?.04:0)-(M.fx&&M.fx.wind?.05:0)+(typeof tacticMod==='function'?tacticMod(1):0)+(typeof coachShot==='function'?coachShot(1):0),.08,.85);
 }
 function pickHolder(){
   if(Math.random()<.25)M.poss=Math.random()<(M.me.MID/(M.me.MID+M.opp.r.MID))?0:1;
@@ -1109,19 +1115,25 @@ function triggerEvent(e){
   M.running=false;const min=Math.floor(M.minute)+"' ";
   if(e.side===1){
     setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};fx('comm','attack');
-    setTimeout(()=>{if(!M)return;const goal=Math.random()<shotP(1);let wait=1500;fx('sfx','kick');
-      if(goal){M.score[1]++;wait=3700;fx('startCel',1);M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name);
-        fx('comm','against');fx('sfx','groan');fx('goalFx',1);
-        if(M.varArmed){M.varArmed=false;wait=4400;
-          setTimeout(()=>{if(!M)return;fx('specialBanner','📺 בדיקת VAR');fx('comm','varchk');fx('sfx','beep');
-            setTimeout(()=>{if(!M)return;if(Math.random()<.5){M.score[1]--;updateScore();fx('specialBanner','הגול נפסל!');fx('comm','varno');fx('sfx','cheer');setLog(min+'ה-VAR פסל את הגול של '+M.opp.name)}else fx('comm','varyes')},1700)},1300)}}
-      else{M.tgt={x:.18,y:Math.random()<.5?.2:.8};showBanner(pick(['הצלה!','חסימה!','מעל המשקוף!']));setLog(min+'ההגנה שלכם עצרה את הבעיטה');fx('comm','save');fx('sfx','cheer')}
-      updateScore();setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=0;M.running=true},wait)},1100);
+    // the student is the goalkeeper: picks where to dive. pr = goal chance when the dive is right, pw = when it is wrong
+    setTimeout(()=>{if(!M)return;const q=shotP(1),gk=typeof coachKeep==='function'?coachKeep():0;
+      M.chance={keep:true,phase:'shoot',min,pr:clamp(q*.35-gk,.03,.9),pw:Math.min(.95,q*1.35)};renderChance();fx('comm','keepask')},1100);
   }else{
     M.shooting=true;M.tgt=e.pen?{x:.86,y:.5}:{x:.8,y:.5};
     if(e.pen){setLog(min+'פנדל לטובתכם!');fx('specialBanner','🎯 פנדל!');fx('comm','pen');fx('sfx','whistle')}else{setLog(min+'הזדמנות שלכם!');fx('comm','chance')}
     setTimeout(()=>{if(!M)return;const q=buildQuestion(cur(),pick(['en2he','he2en','grammar']),Math.min(UI.diff,2));M.chance={phase:'q',q,boost:0,answered:false,pen:!!e.pen};renderChance()},e.pen?1600:700);
   }
+}
+// After the keeper card closes: the opponent's goal (with a VAR check when armed) or the save, then play goes on
+function keepDone(C){
+  const min=C.min;let wait=400;
+  if(C.goal){M.score[1]++;wait=3700;fx('startCel',1);M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name);
+        fx('goalFx',1);
+        if(M.varArmed){M.varArmed=false;wait=4400;
+          setTimeout(()=>{if(!M)return;fx('specialBanner','📺 בדיקת VAR');fx('comm','varchk');fx('sfx','beep');
+            setTimeout(()=>{if(!M)return;if(Math.random()<.5){M.score[1]--;updateScore();fx('specialBanner','הגול נפסל!');fx('comm','varno');fx('sfx','cheer');setLog(min+'ה-VAR פסל את הגול של '+M.opp.name)}else fx('comm','varyes')},1700)},1300)}}
+  else{M.tgt={x:.18,y:Math.random()<.5?.2:.8};showBanner(C.miss==='save'?pick(['הצלה!','איזו עצירה!','השוער שלכם!']):'מעל המשקוף!')}
+  updateScore();setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=0;M.running=true},wait);
 }
 const MATCH_BALL='<svg width="26" height="26" viewBox="0 0 24 24"><defs><radialGradient id="mbHl" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#f1f1f1"/><stop offset="1" stop-color="#8d8d8d"/></radialGradient></defs><circle cx="12" cy="12" r="11" fill="url(#mbHl)" stroke="#333" stroke-width=".8"/><path d="M12 7.4l3.4 2.5-1.3 4H9.9l-1.3-4z" fill="#1a1a1a"/><path d="M12 7.4V2.4M15.4 9.9l4.6-1.5M14.1 13.9l2.8 4M9.9 13.9l-2.8 4M8.6 9.9L4 8.4" stroke="#1a1a1a" stroke-width="1.2"/><path d="M3 7l2-4 3 1z M21 7l-2-4-3 1z M8 22l-2-3 3-1z M16 22l2-3-3-1z" fill="#1a1a1a" opacity=".85"/></svg>';
 function renderChance(){
@@ -1148,9 +1160,17 @@ function renderChance(){
     const E=endOf();
     const MISS={save:['השוער הציל!','השוער ניחש את הכיוון ועצר את הכדור.'],over:['מעל המשקוף!','הבעיטה הייתה גבוהה מדי ועפה מעל השער.'],wide:['ליד הקורה!','הכדור עבר ממש ליד השער. כמעט!']};
     const keepT=C.dive?`transform:translate(${zoneX[C.dive]*.85}px,${C.dive==='C'?-6:10}px) rotate(${C.dive==='L'?-70:C.dive==='R'?70:0}deg)`:'';
-    const zl={L:'שמאל',C:'מרכז',R:'ימין'};const kc=safeColor(M.opp.c),mc=safeColor(cur().color);
-    L.innerHTML=`<div class="chance"><div class="card"><h3>${shot?(C.goal?(C.call?'<span class="gooool">GOOOOOOOOOOOLLLLLLL!</span>':'גוווול!'):MISS[C.miss][0]):'בחרו לאן לבעוט'}</h3>
-      <p style="margin:4px 0 0;color:#9fc3ad">${shot?(C.goal?(C.dive===shot?'השוער ניחש נכון, אבל הבעיטה חזקה מדי!':'השוער קפץ לצד השני. הכדור ברשת!'):MISS[C.miss][1]):'סיכוי משוער: '+Math.round(C.p*100)+'%. השוער מנסה לנחש את הכיוון.'}</p>
+    const zl={L:'שמאל',C:'מרכז',R:'ימין'},K=C.keep;const kc=safeColor(K?cur().color:M.opp.c),mc=safeColor(K?M.opp.c:cur().color);
+    // keeper mode: the student dives, the opponent shoots
+    const KMISS={save:['🧤 הצלה!','קפצתם לכיוון הנכון ועצרתם את הכדור!'],over:['מעל המשקוף!','קפצתם לצד השני, אבל הבעיטה עפה מעל השער. מזל!'],wide:['ליד הקורה!','קפצתם לצד השני, אבל הכדור עבר ליד השער. איזה מזל!']};
+    const pct=v=>`<b class="num">${Math.round(v*100)}%</b>`,gkName=K?esc(P(cur(),'gk').name):'';
+    const title=K?(shot?(C.goal?'גול ליריבה':KMISS[C.miss][0]):'🧤 אתם השוער! לאן לקפוץ?')
+      :shot?(C.goal?(C.call?'<span class="gooool">GOOOOOOOOOOOLLLLLLL!</span>':'גוווול!'):MISS[C.miss][0]):'בחרו לאן לבעוט';
+    const sub=K?(shot?(C.goal?(C.dive===shot?'קפצתם נכון, אבל הבעיטה הייתה חזקה מדי.':'הבעיטה הלכה לצד השני. הכדור ברשת.'):KMISS[C.miss][1])
+        :`${esc(M.opp.name)} בועטים, ו${gkName} בשער. אם תקפצו לכיוון של הבעיטה: סיכוי עצירה ${pct(1-C.pr)}. לכיוון הלא נכון: ${pct(1-C.pw)}. השוער שלכם חזק יותר = יותר עצירות.`)
+      :shot?(C.goal?(C.dive===shot?'השוער ניחש נכון, אבל הבעיטה חזקה מדי!':'השוער קפץ לצד השני. הכדור ברשת!'):MISS[C.miss][1]):'סיכוי משוער: '+Math.round(C.p*100)+'%. השוער מנסה לנחש את הכיוון.';
+    L.innerHTML=`<div class="chance"><div class="card ${K?'keepcard':''}"><h3>${title}</h3>
+      <p style="margin:4px 0 0;color:#9fc3ad">${sub}</p>
       <div class="goal"><div class="stands"></div><div class="net"></div><div class="frame"></div><div class="spot"></div>
         <svg class="keeper" viewBox="0 0 56 86" style="${keepT}"><defs><linearGradient id="kSh" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
           <g class="kbody ${shot?'still':''}"><rect x="17" y="58" width="9" height="24" rx="4" fill="#e9b48f"/><rect x="30" y="58" width="9" height="24" rx="4" fill="#e9b48f"/>
@@ -1170,7 +1190,7 @@ function renderChance(){
           <text x="30" y="42" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="13" fill="#fff" stroke="#000" stroke-width=".6">9</text>
           <circle cx="30" cy="13" r="10" fill="#e9b48f"/><path d="M20 12a10 10 0 0 1 20 0z" fill="#2b1d14"/></svg>
         <div class="ballx" style="${tf(E)}">${MATCH_BALL}</div>
-        <div class="zones">${['L','C','R'].map(z=>`<button data-act="shoot" data-z="${z}" ${shot?'disabled':''} aria-label="${zl[z]}">${shot?'':zl[z]}</button>`).join('')}</div></div>
+        <div class="zones">${['L','C','R'].map(z=>`<button data-act="${K?'dive':'shoot'}" data-z="${z}" ${shot?'disabled':''} aria-label="${K?'לקפוץ ל':''}${zl[z]}">${shot?'':(K?'🧤 ':'')+zl[z]}</button>`).join('')}</div></div>
       ${shot?`<div style="text-align:left"><button class="btn primary" data-act="afterShot">המשך המשחק &larr;</button></div>`:''}</div></div>`;
     if(shot&&!C.animated){C.animated=true;const b=L.querySelector('.ballx'),k=L.querySelector('.keeper'),gl=L.querySelector('.goal'),sh=L.querySelector('.bshadow'),net=L.querySelector('.net');
       let e=E;if(C.miss==='wide'&&gl){C.gw=Math.round(gl.clientWidth*.47+18);e=endOf(C.gw);b.style.transform=`translate(${e.x}px,${e.y}px) scale(${e.s})`;sh.style.transform=`translate(${e.x*.92}px,${e.y*.4}px) scale(.45)`}
@@ -1220,6 +1240,20 @@ function endMatch(early){
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
   if(res==='win')confetti();
 }
+const GLOGO='<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+// "Sign in with Google": in the browser only. Google blocks its sign-in window inside an app's WebView.
+function googleBtn(){
+  if(Backend.mode!=='cloud')return '';
+  if(window.IN_APP)return '<p class="muted" style="font-size:13px;margin:12px 0 0">נרשמתם עם Google באתר? באפליקציה נכנסים עם שם משתמש וסיסמה. מוסיפים סיסמה באתר, למטה בעמוד: "הוספת סיסמה".</p>';
+  return `<div class="orline"><span>או</span></div><button type="button" class="btn gbtn" data-act="googleLogin" ${UI.busy?'disabled':''}>${GLOGO}התחברות עם Google</button>`;
+}
+async function doGoogle(){
+  if(UI.busy)return;UI.busy=true;UI.authErr='';render();
+  try{const r=await Backend.googleStart();UI.busy=false;
+    if(r.profile){enterHub();toast('ברוכים השבים, '+r.profile.name+'!');return}
+    UI.modal={type:'signup',google:true,name:r.name||'',pass:'',pass2:'',team:'',grade:5,color:pick(COLORS)};render();renderModal();
+  }catch(e){UI.busy=false;UI.authErr=e.code==='cancel'?'':e.message;render()}
+}
 function closeMatch(tab){if(M)cancelAnimationFrame(M.raf);M=null;renderMatch();UI.tab=tab;render();Backend.ping('menu')}
 
 /* ============ AUTH ACTIONS ============ */
@@ -1230,6 +1264,12 @@ async function doLogin(){
 }
 async function doSignup(){
   syncForm();const m=UI.modal;
+  if(m.google){UI.busy=true;m.err='';renderModal();
+    try{const team=(m.team||'').trim().slice(0,22);
+      await Backend.googleFinish(m.name,(name,uid)=>newProfile(name,uid,m.grade,team||('הקבוצה של '+name),m.color));
+      UI.modal=null;UI.busy=false;renderModal();enterHub();toast('ברוכים הבאים! קיבלתם 60 נקודות וכרטיס למשחק');
+    }catch(e){m.err=e.message;UI.busy=false;renderModal()}
+    return}
   if(m.pass!==m.pass2){m.err='שתי הסיסמאות לא זהות.';renderModal();return}
   UI.busy=true;m.err='';renderModal();
   try{
@@ -1260,8 +1300,9 @@ document.addEventListener('click',e=>{
     case 'pickRecent':{const u=$('#l-user');u.value=el.dataset.n;$('#l-pass').focus();break}
     case 'pickGrade':syncForm();UI.modal.grade=+el.dataset.g;renderModal();break;
     case 'pickColor':syncForm();UI.modal.color=el.dataset.c;renderModal();break;
-    case 'closeModal':UI.modal=null;renderModal();break;
-    case 'closeModalBg':if(e.target===el){UI.modal=null;renderModal()}break;
+    case 'closeModal':dropModal();break;
+    case 'closeModalBg':if(e.target===el)dropModal();break;
+    case 'googleLogin':doGoogle();break;
     case 'logout':doLogout();break;
     case 'askDeleteAccount':UI.modal={type:'deleteAccount'};renderModal();break;
     case 'confirmDeleteAccount':Backend.deleteAccount().then(()=>{UI.modal=null;UI.view='login';render();toast('החשבון נמחק')}).catch(err=>{UI.modal.err=err.message;renderModal()});break;
@@ -1312,14 +1353,19 @@ document.addEventListener('click',e=>{
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
       p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5)}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
-    case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12:0),.1,.95);renderChance();break}
+    case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12+(typeof coachPen==='function'?coachPen():0):0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
       C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
       if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5};C.call=M.golden||Math.random()<.4}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
       setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':C.miss==='save'?'השוער הציל':C.miss==='over'?'הבעיטה עפה מעל המשקוף':'הבעיטה עברה ליד הקורה'));renderChance();
       fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx(C.call&&typeof goalCall==='function'?'goalCall':'comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm',C.miss==='save'?'miss':C.miss);fx('sfx','groan')}},450);break}
-    case 'afterShot':{const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!',false,'goal');fx('startCel',0);fx('goalFx',0);fx('sfx','cheer')}
+    case 'dive':{const C=M.chance;if(!C||!C.keep||C.shot)break;C.dive=el.dataset.z;const r=Math.random();C.shot=r<.3?'C':r<.65?'L':'R';
+      C.goal=Math.random()<(C.dive===C.shot?C.pr:C.pw);C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
+      setLog(C.min+(C.goal?'גול של '+M.opp.name:C.miss==='save'?P(p,'gk').name+' עצר את הבעיטה!':'הבעיטה של '+M.opp.name+' החטיאה'));renderChance();fx('sfx','kick');
+      setTimeout(()=>{if(!M)return;if(C.goal){fx('comm','against');fx('sfx','groan')}else{fx('comm',C.miss==='save'?'keepsave':'save',P(p,'gk').name);fx('sfx','cheer')}},450);break}
+    case 'afterShot':{if(M.chance&&M.chance.keep){const C=M.chance;M.chance=null;renderChance();keepDone(C);break}
+      const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!',false,'goal');fx('startCel',0);fx('goalFx',0);fx('sfx','cheer')}
       if(M.golden){M.golden=false;if(g){addCoins(p,50);save(p);setTimeout(()=>{fx('comm','goldgoal');toast('גול זהב! ‎+50 נקודות')},900)}}setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?3900:400);break}
     case 'endEarly':endMatch(true);break;
     case 'closeMatch':closeMatch('league');break;
@@ -1341,7 +1387,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
   if(M&&M.chance){const C=M.chance;if(C.phase==='q'&&!C.answered&&/^[1-4]$/.test(e.key)){const b=document.querySelector(`[data-act="copt"][data-i="${+e.key-1}"]`);if(b)b.click()}return}
-  if(UI.modal&&e.key==='Escape'){UI.modal=null;renderModal();return}
+  if(UI.modal&&e.key==='Escape'){dropModal();return}
   if(LS.flash&&UI.tab==='learn'&&UI.view==='hub'&&LS.flash.i<LS.flash.list.length){
     if(e.key===' '){e.preventDefault();LS.flash.flip=!LS.flash.flip;render()}
     else if(e.key==='ArrowLeft')flashMove(1);else if(e.key==='ArrowRight')flashMove(-1);return}

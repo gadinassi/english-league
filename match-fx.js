@@ -59,20 +59,52 @@ const PUND={
   fog:{p:.7,f:()=>[['The keepers will have a hard time now.','לשוערים יהיה קשה עכשיו.']]},
   snow:{p:.7,f:()=>[['Careful! The grass is very slippery.','זהירות! הדשא חלקלק מאוד.']]},
 };
-function mVoice(){if(MFX.pv!==undefined)return MFX.pv;const vs=canSpeak()?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];
-  if(!vs.length)return null;MFX.pv=vs.find(v=>/david|george|daniel|guy|ryan|mark|male/i.test(v.name))||vs[1]||vs[0];return MFX.pv}
+/* ---------- the voices: a commentary crew per match (commentator + pundit), and the stadium announcer ----------
+   Each voice asks the browser for an English voice of its accent (lang) and sex (rx = voice names to prefer),
+   and sounds different through rate and pitch even where the device has only one voice (the Android app). */
+const MALE=/\bmale|david|george|daniel|guy|ryan|mark|james|thomas|arthur|oliver|eric|christopher|liam|william|rishi|prabhat|ravi/i,FEMALE=/female|zira|hazel|susan|aria|jenny|libby|sonia|natasha|samantha|karen|moira|tessa|kate|catherine|heera|neerja|emma|clara/i;
+const CREWS=[
+  {c:{n:'ג׳ק',ico:'🎙️',lang:'en-GB',rx:MALE,rate:1.05,pitch:1.15},p:{n:'ג׳ורג׳',ico:'🧑‍💼',lang:'en-GB',rx:MALE,rate:.95,pitch:.8}},
+  {c:{n:'מייק',ico:'🎙️',lang:'en-US',rx:MALE,rate:1.12,pitch:1.05},p:{n:'סוזן',ico:'👩‍💼',lang:'en-US',rx:FEMALE,rate:.97,pitch:1.1}},
+  {c:{n:'אמה',ico:'🎙️',lang:'en-GB',rx:FEMALE,rate:1.08,pitch:1.2},p:{n:'הקפטן לשעבר',ico:'🧔',lang:'en-US',rx:MALE,rate:.9,pitch:.7}},
+  {c:{n:'סטיב',ico:'🎙️',lang:'en-AU',rx:MALE,rate:1.1,pitch:1},p:{n:'קייט',ico:'👩‍💼',lang:'en-AU',rx:FEMALE,rate:.95,pitch:1.05}},
+  {c:{n:'ראג׳',ico:'🎙️',lang:'en-IN',rx:MALE,rate:1.06,pitch:1.05},p:{n:'פריה',ico:'👩‍💼',lang:'en-IN',rx:FEMALE,rate:.95,pitch:1.1}}];
+const ANNOUNCER={n:'כרוז האצטדיון',ico:'📢',lang:'en-GB',rx:MALE,rate:.82,pitch:.6};
+// the crew: chosen in the strip (saved), or a different one every match
+const crewSel=()=>{const v=localStorage.getItem('el_crew');return v!==null&&CREWS[+v]?+v:-1};
+function crew(){if(!M)return CREWS[0];if(M.crew==null)M.crew=crewSel()>=0?crewSel():rnd(CREWS.length);return CREWS[M.crew]}
+const spec=who=>who==='a'?ANNOUNCER:who==='p'?crew().p:crew().c;
+const voiceCache={};
+function voiceFor(s){
+  const key=s.lang+(s.rx===FEMALE?'f':'m');if(voiceCache[key]!==undefined)return voiceCache[key];
+  const vs=canSpeak()?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];if(!vs.length)return null;
+  const acc=vs.filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(s.lang.toLowerCase()));
+  return voiceCache[key]=acc.find(v=>s.rx.test(v.name))||vs.find(v=>s.rx.test(v.name))||acc[0]||null;
+}
 function mSay(en,who){
   if(!MFX.voice||!canSpeak())return;
-  try{const u=new SpeechSynthesisUtterance(en);u.lang='en-GB';
-    if(who==='p'){u.rate=.95;u.pitch=.8;const v=mVoice();if(v)u.voice=v}else{u.rate=1.05;u.pitch=1.15;speechSynthesis.cancel()}
-    speechSynthesis.speak(u)}catch(e){}
+  try{const s=spec(who),u=new SpeechSynthesisUtterance(en);u.lang=s.lang;u.rate=s.rate;u.pitch=s.pitch;const v=voiceFor(s);if(v)u.voice=v;
+    if(who!=='p')speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 }
+// The stadium announcer: a few formal lines over the loudspeakers, instead of the pundit
+const ANN={
+  kickoff:[["Welcome, everyone, to today's match. Please enjoy the game.",'ברוכים הבאים למשחק של היום. תהנו!'],['Ladies and gentlemen, the match is about to begin.','גבירותיי ורבותיי, המשחק מתחיל.']],
+  goal:[['Ladies and gentlemen, that is a goal!','גבירותיי ורבותיי, זה גול!'],['Goal for our team!','גול לקבוצה שלנו!']],
+  against:[['Goal for the other team.','גול לקבוצה היריבה.']],
+  sub:[['A substitution for our team.','חילוף בקבוצה שלנו.']],
+  oppsub:[['A substitution for the other team.','חילוף בקבוצה היריבה.']],
+  half:[['That is the end of the first half. Fifteen minutes break.','זה סוף המחצית הראשונה. הפסקה של רבע שעה.']],
+  full:[['That is full time. Thank you for coming, and get home safely.','המשחק הסתיים. תודה שבאתם, ודרך צלחה הביתה.']],
+  varchk:[['The referee is checking the video. Please wait.','השופט בודק את הווידאו. נא להמתין.']],
+  injury:[['The medical team is coming onto the pitch.','הצוות הרפואי עולה למגרש.']]};
+function announce(kind,id){const L=ANN[kind];if(!L||!M||(id!==undefined&&id!==M.talkId))return;const l=pick(L);showTalk(l[0],l[1],'a');mSay(l[0],'a')}
 function showTalk(en,he,who,cls){
   M.comm={en,he,who};M.lastTalk=performance.now();const el=$('#mcommtxt');
   if(el){el.innerHTML=talkHtml(M.comm,cls);el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh')}
-  const mic=document.querySelector('.mcomm .mic');if(mic)mic.textContent=who==='p'?'🧑‍💼':'🎙️';
+  const mic=document.querySelector('.mcomm .mic');if(mic)mic.textContent=spec(who).ico;
 }
-function talkHtml(c,cls){return `<span class="who ${c.who==='p'?'p':''}">${c.who==='p'?'הפרשן':'הקריין'}</span><span class="en ${cls||''}">${esc(c.en)}</span><span class="he">${esc(c.he)}</span>`}
+function talkHtml(c,cls){const s=spec(c.who),role=c.who==='a'?'':c.who==='p'?'הפרשן ':'הקריין ';
+  return `<span class="who ${c.who==='p'?'p':c.who==='a'?'a':''}">${role}${s.n}</span><span class="en ${cls||''}">${esc(c.en)}</span><span class="he">${esc(c.he)}</span>`}
 // The pundit answers a moment after the commentator; a newer line from the commentator cancels him
 function pundit(kind,id){
   const P=PUND[kind];if(!P||!M)return;const L=pick(P.f());if(!L)return;
@@ -82,15 +114,18 @@ function pundit(kind,id){
 function comm(kind,name){
   const lines=COMM[kind];if(!lines||!M)return;const L=pick(lines);
   // A Hebrew name inside a spoken English line sounds wrong: say "the player" there, keep the name in the Hebrew line
-  const enName=/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(name||'')?name:(kind==='goal'?'our striker':'the player');
+  const enName=/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(name||'')?name:(kind==='goal'?'our striker':kind==='keepsave'?'our keeper':'the player');
   const en0=L[0].replace('{n}',enName),en=en0.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase()),he=L[1].replace('{n}',name||'');
   const id=M.talkId=(M.talkId||0)+1;
   showTalk(en,he,'c');mSay(en,'c');
-  const P=PUND[kind];if(P&&Math.random()<P.p)setTimeout(()=>pundit(kind,id),en.length*62+900);
+  const after=en.length*62+900,P=PUND[kind];
+  if(ANN[kind]&&Math.random()<(kind==='kickoff'||kind==='full'||kind==='half'?.6:.35))setTimeout(()=>announce(kind,id),after);
+  else if(P&&Math.random()<P.p)setTimeout(()=>pundit(kind,id),after);
 }
+function crewLabel(){const k=crew();return `🎙️ ${k.c.n} ו${k.p.n}${crewSel()<0?' · מתחלפים':''}`}
 function commStrip(){const c=M&&M.comm;
-  return `<div class="mcomm"><span class="mic" aria-hidden="true">${c&&c.who==='p'?'🧑‍💼':'🎙️'}</span><div class="txt" id="mcommtxt" aria-live="polite">${c?talkHtml(c):''}</div>
-    <button class="vbtn" data-act="mfx_voice" aria-pressed="${MFX.voice}">${MFX.voice?'🔊 קריינות':'🔇 בלי קול'}</button></div>`}
+  return `<div class="mcomm"><span class="mic" aria-hidden="true">${c?spec(c.who).ico:'🎙️'}</span><div class="txt" id="mcommtxt" aria-live="polite">${c?talkHtml(c):''}</div>
+    <div class="vbtns"><button class="vbtn" data-act="mfx_voice" aria-pressed="${MFX.voice}">${MFX.voice?'🔊 קריינות':'🔇 בלי קול'}</button><button class="vbtn crewbtn" data-act="mfx_crew" title="להחליף את צוות השידור">${crewLabel()}</button></div></div>`}
 
 /* ---------- sounds, made on the fly (no files) ---------- */
 let AC=null;
@@ -261,6 +296,14 @@ function drawFxOver(g,c){
 }
 
 document.addEventListener('click',e=>{
+  const cb=e.target.closest('[data-act="mfx_crew"]');
+  if(cb&&M){// cycle: crew 1, 2 ... 5 (kept for the next matches), then back to "a different crew every match"
+    const sel=crewSel();let next;
+    if(sel<0){next=(M.crew+1)%CREWS.length;localStorage.setItem('el_crew',String(next))}
+    else if(sel+1<CREWS.length){next=sel+1;localStorage.setItem('el_crew',String(next))}
+    else{next=0;localStorage.removeItem('el_crew')}
+    M.crew=next;cb.textContent=crewLabel();const k=crew();
+    showTalk('Hello, everyone! Nice to be here.',`שלום לכולם! כאן ${k.c.n}, ואיתי ${k.p.n}.`,'c');mSay('Hello, everyone! Nice to be here.','c');return}
   const el=e.target.closest('[data-act="mfx_voice"]');if(!el)return;
   MFX.voice=!MFX.voice;localStorage.setItem('el_comm',MFX.voice?'1':'0');if(!MFX.voice&&canSpeak())speechSynthesis.cancel();
   el.setAttribute('aria-pressed',MFX.voice);el.textContent=MFX.voice?'🔊 קריינות':'🔇 בלי קול';
@@ -297,3 +340,17 @@ function shoutGoal(){
   oscs.forEach(o=>{o.start(t);o.stop(t+D+.05)});vib.start(t);vib.stop(t+D+.05);
   return D;
 }
+
+/* ---------- more lines, so the commentators repeat themselves less ---------- */
+[['attack',[['Watch out! They are running at our goal!','זהירות! הם רצים לשער שלנו!'],['Here comes the danger!','הנה מגיעה הסכנה!']]],
+ ['goal',[['GOAL! Brilliant! {n} makes no mistake!','גול! מבריק! {n} לא טועה!'],['GOAL! Into the top corner! What a player, {n}!','גול! לחיבורים! איזה שחקן {n}!']]],
+ ['against',[['They score. We must answer quickly.','הם כובשים. צריך להגיב מהר.'],['A goal for the other team. Heads up!','גול לקבוצה השנייה. להרים את הראש!']]],
+ ['save',[['Off the target! Lucky for us.','לא למסגרת! מזל שלנו.'],['Wide of the goal! Phew!','החוצה! פיו!']]],
+ ['chance',[['The ball is with our striker. Now!','הכדור אצל החלוץ שלנו. עכשיו!'],['A great pass! One against the keeper!','מסירה נהדרת! אחד על אחד מול השוער!']]],
+ ['miss',[['The keeper guessed right this time.','השוער ניחש נכון הפעם.']]],
+ ['kickoff',[['Here we go! Good luck to both teams!','מתחילים! בהצלחה לשתי הקבוצות!']]]
+].forEach(([k,lines])=>{if(COMM[k])COMM[k].push(...lines)});
+Object.assign(COMM,{
+  keepask:[['A shot is coming! You are the goalkeeper!','בעיטה בדרך! אתם השוער!'],['They shoot! Where will our keeper dive?','הם בועטים! לאן השוער שלנו יקפוץ?']],
+  keepsave:[['What a save by {n}!','איזו הצלה של {n}!'],['{n} flies and stops it! Amazing!','{n} עף ועוצר! מדהים!'],['Saved! The keeper read it perfectly!','הצלה! השוער קרא את זה מושלם!']]});
+Object.assign(PUND,{keepsave:{p:.7,f:()=>[['Great reaction. That is a top goalkeeper.','תגובה נהדרת. זה שוער ברמה גבוהה.'],['He went the right way. Clever!','הוא קפץ לצד הנכון. חכם!']]}});
