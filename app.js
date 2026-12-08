@@ -1361,7 +1361,7 @@ window.addEventListener('resize',()=>{if(M)draw()});
 
 /* ============ ADS ============ */
 function setupAds(){
-  const C=window.APP_CONFIG||{};const box=$('#adFooter');if(!box||!C.adsenseClient||!C.adsenseSlot)return;
+  const C=window.APP_CONFIG||{};const box=$('#adFooter');if(!box||!C.adsenseClient||!C.adsenseSlot||window.IN_APP)return;
   box.innerHTML=`<div class="ad-label">פרסומת</div><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(C.adsenseClient)}" data-ad-slot="${esc(C.adsenseSlot)}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
   try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}
 }

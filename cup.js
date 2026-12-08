@@ -12,7 +12,10 @@ const CUP_ROUND=['רבע גמר','חצי גמר','גמר'];
 const CUP_VENUE=['home','away','neutral'];
 const CUP_PRIZE={win:[40,60,250],lose:15};
 
-const cupOf=p=>p.cup||null;
+// Firestore cannot store arrays inside arrays. Older cup saves kept the ties as [[a,b],...]: flatten them.
+function cupOf(p){const c=p.cup||null;if(c&&c.hist)c.hist.forEach(h=>{if(h.pairs){h.alive=[].concat(...h.pairs);delete h.pairs}});return c}
+window.fixProfile=p=>{cupOf(p)};   // run by Backend before every save
+const pairsOf=a=>{const out=[];for(let i=0;i<a.length;i+=2)out.push([a[i],a[i+1]]);return out};
 const myLevel=p=>{const r=ratings(p);return Math.round((r.ATT+r.MID+r.DEF+r.GK)/4)};
 // The 7 rivals are drawn around your own level, so the cup is always a fair fight
 function cupDraw(p){
@@ -23,7 +26,7 @@ function cupDraw(p){
   p.cup={id:Date.now(),teams:[teams[0]].concat(rest),round:0,alive:[0,1,2,3,4,5,6,7],hist:[],over:false,won:false,pens:null};
   save(p);
 }
-const cupPairs=c=>{const a=c.alive,out=[];for(let i=0;i<a.length;i+=2)out.push([a[i],a[i+1]]);return out};
+const cupPairs=c=>pairsOf(c.alive);
 function cupRival(c){const pr=cupPairs(c).find(x=>x[0]===0||x[1]===0);return pr?(pr[0]===0?pr[1]:pr[0]):null}
 function cupOppStr(c,k){return clamp(c.teams[k].str+c.round*3,35,97)}
 // A small stadium for the rival, growing with its strength (shown when you play away)
@@ -48,7 +51,7 @@ function cupResult(res,a,b){
     if(i===0||j===0){next.push(through?0:k);continue}
     const si=cupOppStr(c,i),sj=cupOppStr(c,j);next.push(Math.random()<si/(si+sj)?i:j);
   }
-  c.hist.push({r,opp:k,a,b,pens,through,pairs:cupPairs(c),win:next.slice()});
+  c.hist.push({r,opp:k,a,b,pens,through,alive:c.alive.slice(),win:next.slice()});   // flat arrays only: Firestore rejects nested arrays
   c.alive=next;c.pens=pens;
   let reward,tip;
   if(!through){c.over=true;reward=CUP_PRIZE.lose;tip=`הודחתם ב${CUP_ROUND[r]}${pens?` בפנדלים ${pens[0]}:${pens[1]}`:''}. אפשר להגריל גביע חדש בלשונית הגביע.`}
@@ -67,7 +70,7 @@ function cupBracket(c){
   const cols=[];
   for(let r=0;r<3;r++){
     const h=c.hist.find(x=>x.r===r);let pairs;
-    if(h)pairs=h.pairs;else if(r===c.round&&!c.over)pairs=cupPairs(c);else pairs=null;
+    if(h)pairs=pairsOf(h.alive);else if(r===c.round&&!c.over)pairs=cupPairs(c);else pairs=null;
     const n=[4,2,1][r];let html='';
     if(pairs){const won=h?new Set(h.win):null;
       html=pairs.map(pr=>`<div class="cuptie">${cupTeamRow(c,pr[0],won)}${cupTeamRow(c,pr[1],won)}${h&&(pr[0]===0||pr[1]===0)?`<small class="num">${h.a}:${h.b}${h.pens?` (פנדלים ${h.pens[0]}:${h.pens[1]})`:''}</small>`:''}</div>`).join('');

@@ -235,6 +235,7 @@ const Backend = (() => {
   async function flushProfile() {
     clearTimeout(timers.p); timers.p = null;
     const p = profile; if (!p) return;
+    if (typeof window.fixProfile === 'function') try { window.fixProfile(p) } catch (e) { }
     if (mode === 'local') {
       const acc = lsGet(LS_ACC, {}); const k = keyOf(p.name);
       if (acc[k]) { acc[k].profile = clone(p); if (!lsSet(LS_ACC, acc)) notify('השמירה בדפדפן נכשלה.') }
