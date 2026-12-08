@@ -533,10 +533,15 @@ const Backend = (() => {
       L.push(data); lsSet(LS_GIFTS, L.slice(-200)); return true;
     }
     const F = fb.F, day = Math.floor(Date.now() / 864e5);
+    // Count this browser's sends per day, so a refusal by the server is not mistaken for the daily limit.
+    const SK = 'el-gifts-sent-' + uid, sent = lsGet(SK, { d: 0, n: 0 }); if (sent.d !== day) { sent.d = day; sent.n = 0 }
+    if (sent.n >= 5) throw fail('limit', 'אפשר לשלוח עד 5 מתנות ביום. נסו שוב מחר.');
     for (const d of [day, day + 1, day - 1]) for (let n = 0; n < 5; n++) {
-      try { await F.setDoc(F.doc(fb.db, 'gifts', uid + '_' + d + '_' + n), data); return true }
+      try { await F.setDoc(F.doc(fb.db, 'gifts', uid + '_' + d + '_' + n), data); sent.n++; lsSet(SK, sent); return true }
       catch (e) { if (e.code !== 'permission-denied') throw fail('save', authMessage(e)) }
     }
+    // Every slot refused. If this browser sent fewer than 5 today, the server rules refused the gift (e.g. rules not published).
+    if (sent.n < 5) { console.warn('gift: every gifts/ slot was refused by the security rules (published rules may be missing the gifts block)'); throw fail('rules', 'השרת לא אישר את שליחת המתנה. הנקודות לא ירדו. נסו שוב מאוחר יותר.') }
     throw fail('limit', 'אפשר לשלוח עד 5 מתנות ביום. נסו שוב מחר.');
   }
   async function claimGifts() {
