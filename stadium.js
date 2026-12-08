@@ -40,13 +40,16 @@ function stadOf(p){
 }
 const stLv=(p,k)=>stadOf(p).parts[k]||0;
 const hasStad=p=>stLv(p,'main')>0;
-const stCorners=p=>[[-1,1],[1,1],[-1,-1],[1,-1]].filter(([sx,sy])=>stLv(p,sy>0?'main':'east')&&stLv(p,sx<0?'north':'south'));
-const stCap=p=>ST_STANDS.reduce((n,k)=>n+(stLv(p,k)?SPARTS[k].seats[stLv(p,k)-1]:0),0)+(stLv(p,'corner')?Math.round(SPARTS.corner.seats[stLv(p,'corner')-1]*stCorners(p).length/4):0);
+const stCornersL=L=>[[-1,1],[1,1],[-1,-1],[1,-1]].filter(([sx,sy])=>(L[sy>0?'main':'east']||0)&&(L[sx<0?'north':'south']||0));
+const stCorners=p=>stCornersL(stadOf(p).parts);
+const stCapL=L=>ST_STANDS.reduce((n,k)=>n+(L[k]?SPARTS[k].seats[Math.min(SPARTS[k].max,L[k])-1]:0),0)+(L.corner?Math.round(SPARTS.corner.seats[Math.min(3,L.corner)-1]*stCornersL(L).length/4):0);
+const stCap=p=>stCapL(stadOf(p).parts);
 const stAtt=p=>Math.min(stCap(p),Math.round(stCap(p)*stFill(p)*(1+.1*stLv(p,'park')+.15*stLv(p,'rail')+.05*stLv(p,'gate'))));
 function stFill(p){const h=((p.club||{}).hist||[]).slice(-5);const f=h.length?h.reduce((n,x)=>n+(x.r==='w'?1:x.r==='d'?.5:0),0)/h.length:.6;return .5+.45*f}
 const stIncomeFor=(p,att)=>Math.round(att/500)+5*stLv(p,'lights')+5*stLv(p,'screen')+[0,15,35,60][stLv(p,'vip')]+[0,10,25,45][stLv(p,'shop')]+[0,8,18,30][stLv(p,'food')]+[0,10,20,35][stLv(p,'museum')]+5*stLv(p,'fire')
   +[0,12,28,45][stLv(p,'hotel')]+8*stLv(p,'solar')+15*stLv(p,'blimp');
-const stHomeBonus=(p,att)=>.02+.03*Math.min(1,att/30000)+.005*stLv(p,'roof')+.01*stLv(p,'screen')+.01*stLv(p,'statue');
+const stBonusL=(L,att)=>.02+.03*Math.min(1,att/30000)+.005*(L.roof||0)+.01*(L.screen||0)+.01*(L.statue||0);
+const stHomeBonus=(p,att)=>stBonusL(stadOf(p).parts,att);
 function stNeed(p,k){const m=stLv(p,'main');if(k==='main'||k==='crew')return '';if(!m)return 'קודם בונים יציע מרכזי';
   if((k==='roof'||k==='vip')&&m<2)return 'צריך יציע מרכזי ברמה 2';
   if(k==='screen'&&!stLv(p,'north')&&!stLv(p,'south'))return 'צריך קודם יציע שער';
@@ -57,36 +60,69 @@ const stProg=b=>b?Math.max(0,Math.min(1,(Date.now()-b.t0)/(b.t1-b.t0))):0;
 const stRushCost=b=>Math.max(10,Math.ceil((b.t1-Date.now())/6000));
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
-/* ---------- home and away ---------- */
-function venueFor(p,o){
-  if(!hasStad(p))return 'neutral';
-  if(o.kind==='ai')return (o.i+p.season)%2===0?'home':'away';
-  const ls=(p.lstats||{})[o.code]||{w:0,d:0,l:0};return (ls.w+ls.d+ls.l)%2===0?'home':'away';
+/* ---------- home and away ----------
+   Both stadiums count. At home you play in yours (your crowd, your bonus); away you play in the opponent's:
+   a friend's real stadium (shared on their league row as `stad`), or an AI team's stadium that grows with
+   its strength. The bigger and louder the home stadium, the bigger its home advantage. */
+const ST_SUM=['main','east','north','south','corner','roof','lights','screen','vip','statue','fire'];
+// What the league table shares about your stadium (published with the league row)
+function stadSummary(p){
+  if(!p||!hasStad(p))return null;const L={};ST_SUM.forEach(k=>{if(stLv(p,k))L[k]=stLv(p,k)});
+  return {n:stadOf(p).name,L,cap:stCap(p),att:stAtt(p)};
 }
-function venueTag(i){const p=cur();if(!p||!hasStad(p))return '';return (i+p.season)%2===0?'🏠 בית · ':'✈️ חוץ · '}
+window.stadSummary=stadSummary;
+// AI teams: the stronger the team, the bigger the stadium
+function aiStad(i){
+  const n=typeof OPP!=='undefined'?OPP.length:8,m=Math.min(5,1+Math.floor(i*5/n)),L={main:m,lights:Math.min(4,m)};
+  if(m>1){L.east=m-1;L.screen=Math.min(3,m-1)}if(m>2){L.north=L.south=m-2;L.roof=Math.min(3,m-2)}if(m>3){L.vip=m-3;L.corner=m-3}if(m>4)L.statue=1;
+  const cap=stCapL(L);return {n:'אצטדיון '+(OPP[i]?OPP[i].name:''),L,cap,att:Math.round(cap*(.7+.04*i))};
+}
+// The opponent's stadium for the current match (null = they have none)
+function oppStad(o){
+  if(!o)return null;if(o.kind==='ai')return aiStad(o.i);
+  const s=o.st;if(!s||!s.L||!s.L.main)return null;const cap=stCapL(s.L);
+  return {n:String(s.n||('אצטדיון '+o.name)).slice(0,24),L:s.L,cap,att:Math.min(cap,Math.max(0,+s.att||0))};
+}
+function venueFor(p,o){
+  const mine=hasStad(p),theirs=!!oppStad(o);if(!mine&&!theirs)return 'neutral';
+  let turn;if(o.kind==='ai')turn=(o.i+p.season)%2===0;else{const ls=(p.lstats||{})[o.code]||{w:0,d:0,l:0};turn=(ls.w+ls.d+ls.l)%2===0}
+  if(turn)return mine?'home':'neutral';   // your home game, but you have no stadium yet
+  return theirs?'away':'neutral';
+}
+function venueTag(i){const p=cur();if(!p)return '';const v=venueFor(p,{kind:'ai',i});
+  return v==='home'?'🏠 בית · ':v==='away'?`✈️ חוץ (${fmt(aiStad(i).cap)} מקומות) · `:''}
+// The stadium being played in: levels, colour, name, crowd
+function venueStad(){
+  if(!M||!M.venue||M.venue==='neutral')return null;const p=cur();
+  if(M.venue==='home')return {L:stadOf(p).parts,col:safeColor(p.color),name:M.stadName,team:p.team,cap:stCap(p)};
+  const o=M.ost;return o?{L:o.L,col:safeColor(M.opp.c),name:o.n,team:M.opp.name,cap:o.cap}:null;
+}
 function stadMatchStart(){
-  const p=cur();M.venue=venueFor(p,M.opp);M.att=0;
+  const p=cur();M.ost=oppStad(M.opp);M.venue=venueFor(p,M.opp);M.att=0;
   if(M.venue==='home'){const cap=stCap(p);M.att=Math.min(cap,Math.round(stAtt(p)*(.95+Math.random()*.1)));M.stadName=stadOf(p).name}
+  if(M.venue==='away'){M.att=Math.min(M.ost.cap,Math.round(M.ost.att*(.95+Math.random()*.1)));M.stadName=M.ost.n}
   if(M.venue!=='neutral')setTimeout(()=>{if(M&&!M.over&&!M.chance)comm(M.venue,M.venue==='home'?M.stadName:M.opp.name)},6500);
 }
+// The away side is hurt more by a big, loud stadium; the home side gets that stadium's own bonus
+const awayPenalty=att=>.01+.02*Math.min(1,att/30000);
 function venueMod(side){
   if(!M||!M.venue||M.venue==='neutral')return 0;
-  if(M.venue==='home')return side?-.02:stHomeBonus(cur(),M.att);
-  return side?.02:-.02;
+  if(M.venue==='home')return side?-awayPenalty(M.att):stHomeBonus(cur(),M.att);
+  return side?stBonusL(M.ost.L,M.att):-awayPenalty(M.att);
 }
 function stadIncome(){return M&&M.venue==='home'?stIncomeFor(cur(),M.att):0}
 function venueStrip(){
-  if(!M)return '';const v=M.venue;
-  if(v==='home')return `<div class="venue home">🏠 משחק בית · <b>${esc(M.stadName)}</b> · <span class="num">${fmt(M.att)}</span> צופים · יתרון ביתיות ‎+${Math.round(stHomeBonus(cur(),M.att)*100)}%</div>`;
-  if(v==='away')return `<div class="venue away">✈️ משחק חוץ באצטדיון של <span dir="auto">${esc(M.opp.name)}</span> · הקהל נגדכם: ‎-2%</div>`;
+  if(!M)return '';const v=M.venue,p=cur(),pc=x=>Math.round(x*100);
+  if(v==='home'){const o=M.ost;return `<div class="venue home">🏠 משחק בית · <b>${esc(M.stadName)}</b> · <span class="num">${fmt(M.att)}</span> צופים · לכם ‎+${pc(stHomeBonus(p,M.att))}%, ליריבה ‎-${pc(awayPenalty(M.att))}%${o?` <small>(האצטדיון שלהם: ${fmt(o.cap)} מקומות)</small>`:''}</div>`}
+  if(v==='away')return `<div class="venue away">✈️ משחק חוץ ב<b dir="auto">${esc(M.stadName)}</b> · <span class="num">${fmt(M.att)}</span> צופים נגדכם · להם ‎+${pc(stBonusL(M.ost.L,M.att))}%, לכם ‎-${pc(awayPenalty(M.att))}%${hasStad(p)?` <small>(שלכם: ${fmt(stCap(p))} מקומות)</small>`:''}</div>`;
+  if(hasStad(p)||M.ost)return `<div class="venue">⚪ מגרש ניטרלי: ${hasStad(p)?'ליריבה אין אצטדיון, אז אין משחק חוץ.':'אין לכם עדיין אצטדיון, אז משחק הבית שלכם נערך במגרש ניטרלי.'}</div>`;
   return `<div class="venue">⚪ מגרש ניטרלי. בונים אצטדיון בלשונית הקבוצה, ואז יש משחקי בית וחוץ.</div>`;
 }
 // The far stand in the broadcast view: your stadium at home, a full stadium in the opponent's colours away
 function stadBg(g,V){
-  if(!M||!M.venue||M.venue==='neutral')return;
-  const p=cur(),{w,st}=V,home=M.venue==='home',col=home?safeColor(p.color):safeColor(M.opp.c);
-  const lv=home?stLv(p,'main'):3,rows=[0,3,5,7,7,7][lv],ry0=st*.16,rh=(st-ry0)/7,top=ry0+(7-rows)*rh;
-  const roof=home?stLv(p,'roof'):2,lamps=home?[0,2,4,6,8][stLv(p,'lights')]:6;
+  const S=venueStad();if(!S)return;
+  const {w,st}=V,L=S.L,col=S.col,lv=Math.min(5,L.main||0),rows=[0,3,5,7,7,7][lv],ry0=st*.16,rh=(st-ry0)/7,top=ry0+(7-rows)*rh;
+  const roof=L.roof||0,lamps=[0,2,4,6,8][Math.min(4,L.lights||0)];
   let gr=g.createLinearGradient(0,0,0,st);gr.addColorStop(0,'#081428');gr.addColorStop(1,'#1d3a5c');g.fillStyle=gr;g.fillRect(0,0,w,st);
   for(let i=0;i<40;i++){g.fillStyle='rgba(255,255,255,'+(.3+(i*37%10)/20)+')';g.fillRect((i*97%100)/100*w,(i*53%100)/100*top*.9,1.2,1.2)}
   if(rows<7){g.fillStyle='#3b4652';g.fillRect(0,top-rh*.5,w,rh*.5)}
@@ -98,23 +134,24 @@ function stadBg(g,V){
   const ly=roof?Math.max(ry0*.5,top-rh*2.2):Math.max(4,top-rh*1.6);
   for(let i=0;i<lamps;i++){const lx=w*(i+.5)/lamps;gr=g.createRadialGradient(lx,ly,1,lx,ly,w*.06);gr.addColorStop(0,'rgba(255,250,225,.95)');gr.addColorStop(.12,'rgba(255,245,200,.5)');gr.addColorStop(1,'rgba(255,245,200,0)');
     g.fillStyle=gr;g.fillRect(lx-w*.06,ly-w*.06,w*.12,w*.12);g.fillStyle='#fffbe8';g.fillRect(lx-w*.012,ly-2,w*.024,4)}
-  const scr=home?stLv(p,'screen'):1;
+  const scr=L.screen||0;
   if(scr){const sw=w*(.13+.04*scr),sh=st*.34,sx=w*.5-sw/2,sy=Math.max(2,Math.min(top-sh-2,st*.08));
     g.fillStyle='#0a0d12';g.fillRect(sx-2,sy-2,sw+4,sh+4);gr=g.createLinearGradient(0,sy,0,sy+sh);gr.addColorStop(0,'#1d2a44');gr.addColorStop(1,'#0e1626');g.fillStyle=gr;g.fillRect(sx,sy,sw,sh);
     g.fillStyle='#fff';g.font=`800 ${Math.round(sh*.34)}px Rubik,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
-    g.fillText(home?p.team:M.opp.name,w/2,sy+sh*.36);g.fillStyle=col;g.fillRect(sx+sw*.2,sy+sh*.68,sw*.6,sh*.1)}
-  if(home&&stLv(p,'vip')){const vy=top+rh*.15,vw=w*(stLv(p,'vip')>1?.5:.32);g.fillStyle='rgba(120,180,230,.75)';g.fillRect(w/2-vw/2,vy,vw,rh*.7);
+    g.fillText(S.team,w/2,sy+sh*.36);g.fillStyle=col;g.fillRect(sx+sw*.2,sy+sh*.68,sw*.6,sh*.1)}
+  if(L.vip){const vy=top+rh*.15,vw=w*(L.vip>1?.5:.32);g.fillStyle='rgba(120,180,230,.75)';g.fillRect(w/2-vw/2,vy,vw,rh*.7);
     g.fillStyle='rgba(255,236,170,.9)';for(let x=w/2-vw/2+3;x<w/2+vw/2-3;x+=8)g.fillRect(x,vy+rh*.2,4,rh*.3)}
   // the stadium name on a board at the front of the stand
   const bh=Math.max(7,Math.round((V.top-st)*.5)),bw=w*.32;g.fillStyle=col;g.fillRect(w/2-bw/2,st,bw,bh);
   g.fillStyle='#fff';g.font=`800 ${Math.max(6,Math.round(bh*.62))}px Rubik,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
-  g.fillText(home?M.stadName:'אצטדיון '+M.opp.name,w/2,st+bh/2+.5,bw-6);g.direction='ltr';
+  g.fillText(S.name,w/2,st+bh/2+.5,bw-6);g.direction='ltr';
 }
 function stadCrowd(crowd){
-  if(!M||!M.venue||M.venue==='neutral')return crowd;
-  const p=cur(),home=M.venue==='home',col=home?safeColor(p.color):safeColor(M.opp.c);
-  const rows=home?[0,3,5,7,7,7][stLv(p,'main')]:7,fill=home?Math.min(1,M.att/Math.max(1,stCap(p))):.97;
-  return crowd.filter(cr=>cr.r>=7-rows&&Math.random()<fill).map((cr,i)=>({...cr,c:i%10<6?col:i%10<8?'#ffffff':cr.c}));
+  const S=venueStad();if(!S)return crowd;
+  const rows=[0,3,5,7,7,7][Math.min(5,S.L.main||0)],fill=Math.min(1,M.att/Math.max(1,S.cap));
+  // home fans wear the home colour; in away games a small block of your travelling fans sits on the right
+  const away=M.venue==='away',mine=safeColor(cur().color);
+  return crowd.filter(cr=>cr.r>=7-rows&&Math.random()<fill).map((cr,i)=>({...cr,c:away&&cr.x>.84?(i%3?mine:'#ffffff'):i%10<6?S.col:i%10<8?'#ffffff':cr.c}));
 }
 
 /* ---------- 3D model of the stadium ---------- */

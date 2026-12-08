@@ -253,7 +253,8 @@ const Backend = (() => {
   function card(p, code) {
     const ls = (p.lstats && p.lstats[code]) || { lp: 0, w: 0, d: 0, l: 0 };
     return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade, av: p.av || '',
-      ratings: window.teamRatings ? window.teamRatings(p) : null, xp: p.earned || 0, correct: p.correct || 0,
+      ratings: window.teamRatings ? window.teamRatings(p) : null, stad: window.stadSummary ? window.stadSummary(p) : null,
+      xp: p.earned || 0, correct: p.correct || 0,
       streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now(),
       lastSeen: Date.now(), act: presence.act };
   }
@@ -343,7 +344,7 @@ const Backend = (() => {
         const isMe = profile && keyOf(pr.name) === keyOf(profile.name);
         return { uid: pr.uid || ('local-' + keyOf(pr.name)), name: pr.name, team: pr.team, color: pr.color, kit: pr.kit, grade: pr.grade,
           lastSeen: isMe ? Date.now() : 0, act: isMe ? presence.act : 'off',
-          ratings: window.teamRatings ? window.teamRatings(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
+          ratings: window.teamRatings ? window.teamRatings(pr) : null, stad: window.stadSummary ? window.stadSummary(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
       });
       return { code, info: { name: 'ליגת המחשב הזה', owner: null }, members };
     }
