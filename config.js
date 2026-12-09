@@ -16,7 +16,7 @@ window.APP_CONFIG = {
   // Google AdSense. The publisher id is the same one used across gadinassi.github.io.
   adsenseClient: "ca-pub-8028256336722063",
   // Optional: a display ad unit id (AdSense > Ads > By ad unit). When empty, only Auto ads run.
-  adsenseSlot: "",
+  adsenseSlot: "6458705245",
 
   // Internal: the fake e-mail domain used to turn a username into a Firebase login. Never change after launch.
   loginDomain: "students.gadinassi.github.io"
