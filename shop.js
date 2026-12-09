@@ -58,6 +58,7 @@ const BALLS={
  neon:{name:'כדור ניאון',cost:220,sw:'radial-gradient(#eaffd0,#39ff14 55%,#0a8f3c)'},
  galaxy:{name:'כדור גלקסיה',cost:260,sw:'radial-gradient(#c9a6ff,#5b2aa8 55%,#12082a)'}};
 function ballFill(g,kind,r){
+  if(typeof evBallFill==='function'){const f=evBallFill(g,kind,r);if(f)return f}
   if(kind==='gold'){const gr=g.createRadialGradient(-r*.3,-r*.3,1,0,0,r);gr.addColorStop(0,'#fff3b0');gr.addColorStop(1,'#d4a017');return gr}
   if(kind==='fire'){const gr=g.createRadialGradient(-r*.2,-r*.2,1,0,0,r);gr.addColorStop(0,'#ffe066');gr.addColorStop(.6,'#ff6a00');gr.addColorStop(1,'#b3200e');return gr}
   if(kind==='ice'){const gr=g.createRadialGradient(-r*.3,-r*.3,1,0,0,r);gr.addColorStop(0,'#ffffff');gr.addColorStop(.6,'#9fd8ff');gr.addColorStop(1,'#3d8fd1');return gr}
@@ -82,7 +83,7 @@ function shopExtra(p){
     return `<div class="item"><div class="ihead"><div class="iicon">${shopIcon(b.icon)}</div><div><b>${b.name}</b>${priceTag(b.cost)}</div></div>
      <p>${b.desc}</p><p style="font-size:13px">במלאי: <b class="num">${have}</b> מתוך <span class="num">${max}</span></p>
      <div class="buyrow">${have>=max?'<span class="badge on">המלאי מלא</span>':buyBtn(p,'buyBoost',b.k,b.cost)}</div></div>`}).join('');
-  const balls=Object.entries(BALLS).map(([k,b])=>{const own=k==='classic'||(p.balls||[]).includes(k);const on=(p.ball||'classic')===k;
+  const balls=Object.entries(BALLS).filter(([k,b])=>typeof ballVisible!=='function'||ballVisible(p,k,b)).map(([k,b])=>{const own=k==='classic'||(p.balls||[]).includes(k);const on=(p.ball||'classic')===k;
     return `<div class="item"><div class="ihead"><div class="iicon ballsw" style="background:${b.sw}"></div><div><b>${b.name}</b>${priceTag(b.cost)}</div></div>
      <div class="buyrow">${on?'<span class="badge on">במשחק עכשיו</span>':own?`<button class="btn small" data-act="useBall" data-k="${k}">לשחק איתו</button>`:buyBtn(p,'buyBall',k,b.cost)}</div></div>`}).join('');
   const sel=p.celSel&&ownsCel(p,p.celSel)?p.celSel:'';

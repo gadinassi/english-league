@@ -100,6 +100,32 @@ service cloud.firestore {
                     && request.resource.data.claimed == true;
     }
 
+    // Player transfers between friends: the seller's bench player travels inside the offer (pl), with a price.
+    // Only the buyer may answer (accepted / declined); only the seller may cancel an open offer or mark an answered one done.
+    match /offers/{id} {
+      allow create: if request.auth != null
+                    && request.resource.data.keys().hasOnly(['from', 'fn', 'ft', 'to', 'tn', 'pl', 'price', 'status', 'done', 't'])
+                    && request.resource.data.from == request.auth.uid
+                    && request.resource.data.to is string && request.resource.data.to.size() < 64 && request.resource.data.to != request.auth.uid
+                    && request.resource.data.status == 'open' && request.resource.data.done == false
+                    && request.resource.data.price is int && request.resource.data.price >= 0 && request.resource.data.price <= 2000
+                    && request.resource.data.pl is map && request.resource.data.pl.size() <= 6
+                    && request.resource.data.fn is string && request.resource.data.fn.size() <= 20
+                    && request.resource.data.ft is string && request.resource.data.ft.size() <= 30
+                    && request.resource.data.tn is string && request.resource.data.tn.size() <= 20;
+      allow read: if request.auth != null && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow update: if request.auth != null && (
+          (resource.data.to == request.auth.uid && resource.data.status == 'open'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+            && request.resource.data.status in ['accepted', 'declined'])
+       || (resource.data.from == request.auth.uid && resource.data.status == 'open' && resource.data.done == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'done'])
+            && request.resource.data.status == 'cancelled' && request.resource.data.done == true)
+       || (resource.data.from == request.auth.uid && resource.data.status in ['accepted', 'declined'] && resource.data.done == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']) && request.resource.data.done == true));
+      allow delete: if false;
+    }
+
     match /stats/{day} {
       allow read: if isAdmin();
       allow create: if day.matches('d[0-9]{8}')

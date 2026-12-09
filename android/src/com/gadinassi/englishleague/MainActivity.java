@@ -1,6 +1,10 @@
 package com.gadinassi.englishleague;
 
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -117,6 +121,24 @@ public class MainActivity extends Activity {
             tts.setPitch(Math.max(.5f, Math.min(2f, pitch)));
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "el");
         }
+        // Schedule a notification at atMillis (wall clock). The same id replaces an earlier one.
+        @JavascriptInterface
+        public void notify(int id, String title, String text, double atMillis) {
+            askPermission();
+            Intent i = new Intent(MainActivity.this, NotifyReceiver.class).putExtra("id", id).putExtra("title", title).putExtra("text", text);
+            PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+            long at = Math.max(System.currentTimeMillis() + 1000, (long) atMillis);
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        }
+        @JavascriptInterface
+        public void cancel(int id) {
+            Intent i = new Intent(MainActivity.this, NotifyReceiver.class);
+            PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, id, i, PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+            if (pi != null) ((AlarmManager) getSystemService(ALARM_SERVICE)).cancel(pi);
+        }
+        @JavascriptInterface
+        public boolean canNotify() { return true; }
         @JavascriptInterface
         public void stop() { if (ttsReady) tts.stop(); }
         @JavascriptInterface
@@ -126,6 +148,16 @@ public class MainActivity extends Activity {
             i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
             runOnUiThread(() -> startActivity(Intent.createChooser(i, "שיתוף")));
         }
+    }
+
+    boolean asked = false;
+    void askPermission() {
+        if (asked || Build.VERSION.SDK_INT < 33) return;
+        asked = true;
+        runOnUiThread(() -> {
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        });
     }
 
     @Override

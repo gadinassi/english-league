@@ -33,7 +33,7 @@ function coachBox(p){
   const mine=coachOf(p);
   const head=mine?`<div class="coachnow"><div class="cface">${mine.ico}</div><div><small class="muted">${mine.g==='f'?'המאמנת הראשית שלכם':'המאמן הראשי שלכם'}</small><b>${mine.n} <span class="muted">"${mine.nick}"</span></b>
       <div class="muted" style="font-size:13px">${mine.st}</div><div class="cbons">${bonusText(mine.b)}</div><div class="cspec">⚡ ${mine.sp}</div></div>
-      <button class="btn small ghost" data-act="fireCoach">שחרור</button></div>`
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="btn small green" data-act="ct_open">💬 שיחה</button><button class="btn small ghost" data-act="fireCoach">שחרור</button></div></div>`
     :`<p class="muted" style="margin:0 0 10px">אין לקבוצה מאמן ראשי. מאמן מוסיף לדירוגים של הקבוצה ונותן יכולת מיוחדת בכל משחק. אפשר להחזיק מאמן אחד בכל פעם.</p>`;
   const list=Object.entries(COACHES).filter(([k])=>k!==p.coach).map(([k,c])=>`<div class="item"><div class="ihead"><div class="iicon celico">${c.ico}</div><div><b>${c.n} "${c.nick}"</b>${priceTag(c.cost)}</div></div>
       <p><span class="muted">${c.st}</span><br>${bonusText(c.b)}<br>⚡ ${c.sp}</p>

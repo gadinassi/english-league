@@ -298,7 +298,7 @@ const Backend = (() => {
     const ls = (p.lstats && p.lstats[code]) || { lp: 0, w: 0, d: 0, l: 0 };
     return { uid, name: p.name, team: p.team, color: p.color, kit: p.kit || 'base', grade: p.grade, av: p.av || '',
       ratings: window.teamRatings ? window.teamRatings(p) : null, stad: window.stadSummary ? window.stadSummary(p) : null,
-      xp: p.earned || 0, correct: p.correct || 0,
+      xp: p.earned || 0, correct: p.correct || 0, wk: p.wk || null, wkp: p.wkp || null, dly: p.daily || null,
       streak: p.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l, updated: Date.now(),
       lastSeen: Date.now(), act: presence.act };
   }
@@ -388,7 +388,7 @@ const Backend = (() => {
         const isMe = profile && keyOf(pr.name) === keyOf(profile.name);
         return { uid: pr.uid || ('local-' + keyOf(pr.name)), name: pr.name, team: pr.team, color: pr.color, kit: pr.kit, grade: pr.grade,
           lastSeen: isMe ? Date.now() : 0, act: isMe ? presence.act : 'off',
-          ratings: window.teamRatings ? window.teamRatings(pr) : null, stad: window.stadSummary ? window.stadSummary(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
+          ratings: window.teamRatings ? window.teamRatings(pr) : null, stad: window.stadSummary ? window.stadSummary(pr) : null, xp: pr.earned || 0, correct: pr.correct || 0, wk: pr.wk || null, wkp: pr.wkp || null, dly: pr.daily || null, streak: pr.streak || 0, lp: ls.lp, w: ls.w, d: ls.d, l: ls.l };
       });
       return { code, info: { name: 'ליגת המחשב הזה', owner: null }, members };
     }
@@ -619,11 +619,59 @@ const Backend = (() => {
     return got;
   }
 
+  /* ---------- player transfers between friends (offers/{id}) ----------
+     The seller's bench player travels inside the offer. The buyer accepts (and pays) or declines; the seller's
+     browser then settles: points in, or the player back on the bench, and marks the offer done. */
+  const LS_OFFERS = 'el-offers-v1', offerSubs = new Set(), offersChanged = () => setTimeout(() => offerSubs.forEach(f => f()), 0);
+  async function sendOffer(to, tn, pl, price) {
+    if (!profile) throw fail('auth', 'צריך להתחבר קודם.');
+    const me = giftMe();
+    if (!to || to === me) throw fail('input', 'אי אפשר להציע שחקן לעצמכם.');
+    price = Math.max(0, Math.min(2000, Math.round(+price || 0)));
+    const data = { from: me, fn: String(profile.name).slice(0, 20), ft: String(profile.team || '').slice(0, 30), to, tn: String(tn || '').slice(0, 20),
+      pl: { pos: pl.pos, num: pl.num | 0, name: String(pl.name).slice(0, 14), st: pl.st, cost: pl.cost | 0 }, price, status: 'open', done: false, t: Date.now() };
+    if (mode === 'local') { const L = lsGet(LS_OFFERS, []); data.id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); L.push(data); lsSet(LS_OFFERS, L.slice(-100)); offersChanged(); return data.id }
+    try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'offers'), data); return ref.id }
+    catch (e) { throw fail(e.code === 'permission-denied' ? 'rules' : 'save', e.code === 'permission-denied' ? 'השרת עוד לא מאפשר העברות שחקנים. השחקן נשאר אצלכם.' : authMessage(e)) }
+  }
+  // cb({incoming:[open offers to me], outgoing:[my offers not settled yet]})
+  function watchOffers(cb) {
+    if (!profile) return () => { };
+    const me = giftMe();
+    if (mode === 'local') {
+      const fire = () => { const L = lsGet(LS_OFFERS, []); cb({ incoming: L.filter(o => o.to === me && o.status === 'open'), outgoing: L.filter(o => o.from === me && !o.done) }) };
+      const h = e => { if (e.key === LS_OFFERS) fire() }; addEventListener('storage', h); offerSubs.add(fire); setTimeout(fire, 0);
+      return () => { removeEventListener('storage', h); offerSubs.delete(fire) };
+    }
+    if (!fb || !uid) return () => { };
+    const F = fb.F, st = { incoming: [], outgoing: [] }, send = () => cb({ incoming: st.incoming.slice(), outgoing: st.outgoing.slice() });
+    const a = F.onSnapshot(F.query(F.collection(fb.db, 'offers'), F.where('to', '==', uid), F.where('status', '==', 'open'), F.limit(20)),
+      s => { st.incoming = s.docs.map(d => ({ id: d.id, ...d.data() })); send() }, e => console.warn('offers in', e && e.code));
+    const b = F.onSnapshot(F.query(F.collection(fb.db, 'offers'), F.where('from', '==', uid), F.where('done', '==', false), F.limit(20)),
+      s => { st.outgoing = s.docs.map(d => ({ id: d.id, ...d.data() })); send() }, e => console.warn('offers out', e && e.code));
+    return () => { a(); b() };
+  }
+  // The buyer answers. Returns false when the offer is no longer open (cancelled meanwhile).
+  async function answerOffer(id, accept) {
+    const status = accept ? 'accepted' : 'declined';
+    if (mode === 'local') { const L = lsGet(LS_OFFERS, []), o = L.find(x => x.id === id); if (!o || o.status !== 'open') return false; o.status = status; lsSet(LS_OFFERS, L); offersChanged(); return true }
+    const ref = fb.F.doc(fb.db, 'offers', id);
+    return fb.F.runTransaction(fb.db, async tx => { const s = await tx.get(ref); if (!s.exists() || s.data().status !== 'open') return false; tx.update(ref, { status }); return true });
+  }
+  // The seller: cancel an open offer (true = cancelled, false = the buyer already answered), or mark an answered one done.
+  async function closeOffer(id, cancel) {
+    if (mode === 'local') { const L = lsGet(LS_OFFERS, []), o = L.find(x => x.id === id); if (!o || o.done) return false; if (cancel) { if (o.status !== 'open') return false; o.status = 'cancelled' } o.done = true; lsSet(LS_OFFERS, L); offersChanged(); return true }
+    const ref = fb.F.doc(fb.db, 'offers', id);
+    return fb.F.runTransaction(fb.db, async tx => { const s = await tx.get(ref); if (!s.exists()) return false; const d = s.data(); if (d.done) return false;
+      if (cancel) { if (d.status !== 'open') return false; tx.update(ref, { status: 'cancelled', done: true }) } else { if (d.status === 'open') return false; tx.update(ref, { done: true }) }
+      return true });
+  }
+
   window.addEventListener('pagehide', () => { flushAll(); if (lobby.on && mode === 'cloud' && uid) fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)).catch(() => { }) });
   return {
     init, signUp, signIn, signOut, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts,
+    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),

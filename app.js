@@ -265,6 +265,7 @@ const questionPoints=(q,combo)=>DIFF[q.d].pts+TYPE_INFO[q.type].bonus+Math.min(c
 
 /* ============ LESSON FLOW ============ */
 function startLesson(mode){
+  if(mode==='daily'&&typeof startDaily==='function')return startDaily();
   const p=cur();
   let len=ROUND;
   if(mode==='review'){const st=srsStats(p);if(!st.due){toast(st.later?'אין חזרות להיום. החזרה הבאה '+whenText(st.next)+'.':'אין כרגע טעויות לחזרה. כל הכבוד!');return}len=Math.min(ROUND,st.due)}
@@ -277,7 +278,8 @@ function nextQuestion(){
   if(L.i>=L.len){finishLesson();return}
   // A word may come back as a different exercise type, but never twice in the same round.
   Q_USED=L.used;Q_TODAY=todaySet(p);let q,tries=0;
-  try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey||solvedNow(qid(q)))&&tries<12)}finally{Q_USED=null;Q_TODAY=null}
+  if(L.list){q=L.list[L.i];Q_USED=null;Q_TODAY=null}
+  else try{do{q=buildQuestion(p,L.mode,UI.diff);tries++}while((L.used.has(qid(q))||q.key===L.lastKey||solvedNow(qid(q)))&&tries<12)}finally{Q_USED=null;Q_TODAY=null}
   markUsed(L.used,q);L.q=q;L.lastKey=q.key;L.answered=false;L.chosen=null;L.gain=0;L.srs='';
   render();
   if(q.type==='listen')setTimeout(()=>speak(q.w.en),350);
@@ -290,7 +292,7 @@ function answer(correct,chosen){
   if(correct){
     const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1));L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
-    const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);
+    const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);if(typeof wkAdd==='function')wkAdd(p,'c');
     if(r==='up')L.moved++;
     if(r==='learnt'){L.learnt++;addCoins(p,10);L.earned+=10;L.gain+=10}
   }else{L.combo=0;L.srs=srsMark(p,q.key,false)}
@@ -307,7 +309,8 @@ function finishLesson(){
   if(p.bonusDay!==dayStr()&&ok>=5){const b=15*Math.min(p.streak,10);p.bonusDay=dayStr();addCoins(p,b);L.rewards.push(['בונוס התמדה ('+p.streak+' ימים ברצף)',b])}
   if(L.goalBonus)L.rewards.push(['יעד יומי (20 תשובות)',L.goalBonus]);
   L.ticket=false;if(ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;L.ticket=true}
-  L.done=true;save(p);render();Backend.ping('menu');Backend.track('q');if(ok>=8)confetti();
+  if(L.mode==='daily'&&typeof dailyFinish==='function')dailyFinish(L,ok);
+  L.done=true;save(p);render();Backend.ping('menu');Backend.track('q');if(ok>=8||(L.mode==='daily'&&ok===L.len))confetti();
 }
 
 /* ============ RENDER ============ */
@@ -424,7 +427,7 @@ function renderLearnHome(){
   <div class="learn-grid">
     <div>
       <div class="section-title"><h2>מה לומדים היום?</h2><span class="muted">${BAND_NAMES[b]} · ${ROUND} שאלות בסבב</span></div>
-      ${srsBanner}
+      ${typeof eventBanner==='function'?eventBanner():''}${typeof dailyBanner==='function'?dailyBanner():''}${typeof coachTalkBanner==='function'?coachTalkBanner():''}${srsBanner}
       <div class="muted" style="font-size:14px">רמת קושי</div>
       <div class="diff">${[1,2,3].map(d=>`<button class="chip" aria-pressed="${UI.diff===d}" data-act="diff" data-d="${d}">${DIFF[d].name}<span class="num">${DIFF[d].pts} נק׳</span></button>`).join('')}</div>
       ${groups.map(g=>`${g[0]?`<h3 class="modegroup">${g[0]}</h3>`:''}<div class="modes">${g[1].map(modeBtn).join('')}</div>`).join('')}
@@ -636,8 +639,8 @@ function renderShop(){
    ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
-  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button>${typeof renderCup==='function'?`<button class="chip" aria-pressed="${UI.league==='cup'}" data-act="lseg" data-s="cup">🏆 גביע</button>`:''}</div>`;
-  return seg+(UI.league==='ai'?renderAiLeague():UI.league==='cup'&&typeof renderCup==='function'?renderCup():renderFriends());
+  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button>${typeof renderCup==='function'?`<button class="chip" aria-pressed="${UI.league==='cup'}" data-act="lseg" data-s="cup">🏆 גביע</button>`:''}${typeof renderClasses==='function'?`<button class="chip" aria-pressed="${UI.league==='classes'}" data-act="lseg" data-s="classes">🏫 ליגת כיתות</button>`:''}${typeof eventChip==='function'?eventChip():''}</div>`;
+  return seg+(UI.league==='ai'?renderAiLeague():UI.league==='cup'&&typeof renderCup==='function'?renderCup():UI.league==='classes'&&typeof renderClasses==='function'?renderClasses():UI.league==='event'&&typeof renderEvent==='function'?renderEvent():renderFriends());
 }
 function ticketsBox(p){
   return `<div class="box"><h3>כרטיסים: <span class="num">${p.tickets}/${MAX_TICKETS}</span></h3><p class="muted" style="margin:0;font-size:14px">כל משחק עולה כרטיס אחד. מקבלים כרטיס על כל סבב לימוד עם 6 תשובות נכונות ומעלה.</p>
@@ -690,7 +693,7 @@ function renderFriends(){
           <td class="num">${m.w||0}-${m.d||0}-${m.l||0}</td><td class="num"><b>${m.lp||0}</b></td><td class="num hide-sm">${fmt(m.xp)}</td>
           <td>${isMe?'<span class="status">אתם</span>':`<button class="btn small primary" data-act="challenge" data-u="${esc(m.uid)}" ${p.tickets<1||!m.ratings?'disabled':''}>אתגר</button>`}
           ${!isMe&&on&&cloud&&UI.lcode!=='LOCAL'?`<button class="btn small green" data-act="d_invite" data-u="${esc(m.uid)}" title="דו קרב פנדלים בזמן אמת">דו קרב</button>`:''}
-          ${!isMe&&m.name!==p.name&&typeof giftBtn==='function'?giftBtn(m.uid,m.name,m.team):''}
+          ${!isMe&&m.name!==p.name&&typeof giftBtn==='function'?giftBtn(m.uid,m.name,m.team):''}${!isMe&&m.name!==p.name&&typeof tradeBtn==='function'?tradeBtn(m.uid,m.name,m.team):''}
           ${owner?`<button class="linkbtn" data-act="kick" data-u="${esc(m.uid)}" title="הסרה מהליגה">הסרה</button>`:''}</td></tr>`}).join('');
       table=`${chips}<div class="box">
         <div class="section-title" style="margin-bottom:6px"><h2 style="font-size:22px">${esc(D.info.name)} ${UI.lcode!=='LOCAL'?`<span class="status">${D.info.public?'פתוחה':'עם קוד'}</span>`:''}</h2>
@@ -705,7 +708,8 @@ function renderFriends(){
         <p class="muted" style="font-size:13px;margin:8px 0 0">מאתגרים חבר ומשחקים מול הקבוצה שלו. ניצחון 3 נקודות ליגה, תיקו נקודה אחת. ליד חבר מחובר יש גם כפתור דו קרב: פנדלים בזמן אמת, כל בעיטה היא שאלה.</p></div>`;
     }
   }else table=`<div class="box"><h3>עוד לא בליגה</h3><p class="muted" style="margin:0">הצטרפו עם קוד שקיבלתם מהמורה או מחבר, או פתחו ליגה חדשה.</p></div>`;
-  return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}${openBox(p)}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
+  const D2=UI.lcode&&UI.ldata&&UI.ldata.code===UI.lcode&&UI.ldata.info?UI.ldata:null;
+  return `<div class="learn-grid"><div style="display:flex;flex-direction:column;gap:12px">${table}${D2&&typeof leagueExtras==='function'?leagueExtras(D2):''}${openBox(p)}</div><aside class="side">${joinBox}${ticketsBox(p)}</aside></div>`;
 }
 function openBox(p){
   if(Backend.mode!=='cloud')return `<div class="box"><h3>ליגות פתוחות</h3><p class="muted" style="margin:0;font-size:14px">ליגות פתוחות לכולם יופיעו כאן כשהאתר מחובר לשרת.</p></div>`;
@@ -1226,6 +1230,9 @@ function endMatch(early){
   if(o.kind==='cup'){
     if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
     const r=typeof cupResult==='function'?cupResult(res,a,b):{reward:10,tip:''};reward=r.reward;tip=r.tip;cupTitle=r.title;
+  }else if(o.kind==='event'&&typeof eventResult==='function'){
+    if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
+    const r=eventResult(res,a,b);reward=r.reward;tip=r.tip;cupTitle=r.title;
   }else if(o.kind==='ai'){
     if(res==='win'){reward=60+o.i*15;p.wins++;if(o.i===p.stage)p.stage++}else if(res==='draw'){reward=25;p.draws++}else{reward=10;p.losses++}
     if(p.stage>=OPP.length){champ=true;p.seasons++;p.season++;p.stage=0;reward+=300}
@@ -1239,16 +1246,17 @@ function endMatch(early){
   if(p.items&&p.items.sponsor)reward=Math.round(reward*1.25);
   const gate=typeof clubIncome==='function'?clubIncome():0;if(gate){reward+=gate;tip=(tip?tip+' ':'')+`🏟️ ${M.att?fmt(M.att)+' צופים. ':''}הכנסות מכרטיסים: ‎+${gate}.`}
   if(typeof clubAfterMatch==='function')clubAfterMatch(res,a,b,o.name);
+  if(typeof wkAdd==='function'){wkAdd(p,'m');if(res==='win')wkAdd(p,'v')}
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();
-  const title=cupTitle==='זוכי הגביע!'?cupTitle:o.kind==='cup'&&res==='draw'?(cupTitle?'עולים בפנדלים!':'הודחתם בפנדלים'):o.kind==='cup'&&res==='win'?'עולים שלב!':champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
+  const title=o.kind==='event'&&cupTitle?cupTitle:cupTitle==='זוכי הגביע!'?cupTitle:o.kind==='cup'&&res==='draw'?(cupTitle?'עולים בפנדלים!':'הודחתם בפנדלים'):o.kind==='cup'&&res==='win'?'עולים שלב!':champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
   $('#mextra').innerHTML=`<div class="chance"><div class="card result"><h3 style="font-size:34px">${title}</h3>
     <div class="bigscore num" style="margin:10px 0">${a} : ${b}</div>
     <p style="color:#9fc3ad;margin:0 0 6px">נגד <span dir="auto">${esc(o.name)}</span></p>
     <p style="font-size:20px;margin:8px 0"><b class="num">+${reward}</b> נקודות</p>
     ${tip?`<p style="color:#cfe6d7">${tip}</p>`:''}
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':o.kind==='event'?'חזרה לאירוע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
   if(res==='win')confetti();
 }
 const GLOGO='<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -1363,7 +1371,7 @@ document.addEventListener('click',e=>{
     case 'copyLink':{const t=inviteText(el.dataset.c,el.dataset.n,true);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('ההזמנה הועתקה. אפשר להדביק בווטסאפ או בקבוצת הכיתה')).catch(()=>toast(inviteUrl(el.dataset.c)));break}
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
-      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5);markSolved(p,C.q)}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
+      p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5);markSolved(p,C.q);if(typeof wkAdd==='function')wkAdd(p,'c')}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12+(typeof coachPen==='function'?coachPen():0):0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
       let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
@@ -1373,10 +1381,11 @@ document.addEventListener('click',e=>{
       fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx(C.call&&typeof goalCall==='function'?'goalCall':'comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm',C.miss==='save'?'miss':C.miss);fx('sfx','groan')}},450);break}
     case 'dive':{const C=M.chance;if(!C||!C.keep||C.shot)break;C.dive=el.dataset.z;const r=Math.random();C.shot=r<.3?'C':r<.65?'L':'R';
       C.goal=Math.random()<(C.dive===C.shot?C.pr:C.pw);C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
+      if(C.miss==='save'&&typeof wkAdd==='function'){wkAdd(p,'s');save(p)}
       setLog(C.min+(C.goal?'גול של '+M.opp.name:C.miss==='save'?P(p,'gk').name+' עצר את הבעיטה!':'הבעיטה של '+M.opp.name+' החטיאה'));renderChance();fx('sfx','kick');
       setTimeout(()=>{if(!M)return;if(C.goal){fx('comm','against');fx('sfx','groan')}else{fx('comm',C.miss==='save'?'keepsave':'save',P(p,'gk').name);fx('sfx','cheer')}},450);break}
     case 'afterShot':{if(M.chance&&M.chance.keep){const C=M.chance;M.chance=null;renderChance();keepDone(C);break}
-      const g=M.chance.goal;M.chance=null;renderChance();if(g){showBanner('גוווול!',false,'goal');fx('startCel',0);fx('goalFx',0);fx('sfx','cheer')}
+      const g=M.chance.goal;M.chance=null;renderChance();if(g&&typeof wkAdd==='function')wkAdd(p,'g');if(g){showBanner('גוווול!',false,'goal');fx('startCel',0);fx('goalFx',0);fx('sfx','cheer')}
       if(M.golden){M.golden=false;if(g){addCoins(p,50);save(p);setTimeout(()=>{fx('comm','goldgoal');toast('גול זהב! ‎+50 נקודות')},900)}}setTimeout(()=>{if(!M)return;M.shooting=false;M.tgt={x:.5,y:.5};M.poss=1;M.running=true},g?3900:400);break}
     case 'endEarly':endMatch(true);break;
     case 'closeMatch':closeMatch('league');break;

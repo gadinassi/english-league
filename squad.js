@@ -23,7 +23,7 @@ function shopTransfers(p){
     :'<p class="muted">עדיין אין שחקנים על הספסל.</p>';
   return `<h3 class="shop-group">שוק השחקנים</h3><p class="muted shop-note">קונים שחקני ספסל. במשחק, כשהכוח של שחקן יורד, מכניסים מחליף רענן (עד ${MAX_SUBS} חילופים במשחק). מחליף נכנס רק לעמדה שלו.</p>
    <div class="shop-grid">${offers}</div>
-   <h3 class="shop-group">הספסל שלכם <span class="num">${bench.length}/${MAX_BENCH}</span></h3><div class="shop-grid">${mine}</div>`;
+   <h3 class="shop-group">הספסל שלכם <span class="num">${bench.length}/${MAX_BENCH}</span></h3><div class="shop-grid">${mine}</div>${typeof tradeOutBox==='function'?tradeOutBox():''}`;
 }
 function newBenchPlayer(p,pos,tier,cost){
   const taken=new Set([...p.players,...(p.bench||[])].map(x=>x.name)),nums=new Set([...p.players,...(p.bench||[])].map(x=>x.num));
