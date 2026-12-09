@@ -910,3 +910,9 @@ body.in-match #adFooter{display:none}
 #mmove{position:absolute;left:8px;right:8px;bottom:8px;z-index:4}
 #mmove .mmove{margin:0;background:rgba(12,30,20,.93);backdrop-filter:blur(3px);box-shadow:0 6px 24px rgba(0,0,0,.4)}
 @media (max-width:600px){#mmove{position:static}#mmove .mmove{border-radius:0;border-width:1px 0 0}.mmove{padding:8px}.mmhead{margin-bottom:6px;font-size:14px}.mmopt{padding:6px 4px}.mmopt b{font-size:14px}.mmopt span{font-size:12px}.mmico{font-size:17px}}
+.site-intro{margin-top:30px;padding:16px 18px;border:2px solid var(--line);border-radius:18px;background:var(--surface);font-size:14px;color:var(--ink-soft)}
+.site-intro h2{font-size:18px;margin:0 0 8px;color:var(--ink)}
+.site-intro h3{font-size:15px;margin:14px 0 6px;color:var(--ink)}
+.site-intro p,.site-intro li{line-height:1.7}
+.site-intro ul{padding-inline-start:22px;margin:6px 0}
+body.in-match .site-intro{display:none}
