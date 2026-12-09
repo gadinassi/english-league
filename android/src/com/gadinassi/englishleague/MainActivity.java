@@ -139,6 +139,11 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface
         public boolean canNotify() { return true; }
+        // The installed versionCode, so the site can offer an update when a newer APK is published (app/version.json)
+        @JavascriptInterface
+        public int appVersion() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+        }
         @JavascriptInterface
         public void stop() { if (ttsReady) tts.stop(); }
         @JavascriptInterface

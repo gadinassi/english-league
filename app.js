@@ -635,7 +635,7 @@ function renderShop(){
    <p class="muted" style="margin-top:0">מרוויחים נקודות בלימוד ומשקיעים אותן בקבוצה. שדרוגי יכולות רגילים נמצאים בלשונית "הקבוצה".</p>
    <h3 class="shop-group">יכולות מיוחדות לשחקנים</h3><div class="shop-grid">${abil}</div>
    <h3 class="shop-group">לכל הקבוצה</h3><div class="shop-grid">${teamHtml}</div>
-   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>
+   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>${typeof awayShop==='function'?awayShop(p):''}
    ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
@@ -908,7 +908,7 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   const kickS=!kicking?0:(kp<.3?-kp/.3*.8:kp<.55?-.8+(kp-.3)/.25*2.2*kpow:(1.4*kpow)*(1-(kp-.55)/.45));
   const ready=pl.ready&&!pose&&!kicking&&amp<.6;
   const jump=pose==='jump'?Math.abs(Math.sin(t/150+pl.phase))*u*1.8:pose==='flip'?Math.abs(Math.sin(t/330))*u*3.4:pose==='dance'?Math.abs(Math.sin(t/170))*u*.45:0;const f=pl.face||1;
-  const jersey=pl.gk?(pl.side?'#7fd14b':'#ffcf3a'):col;const jkit=pl.gk?null:kit;
+  const jersey=pl.gk?(pl.side?'#7fd14b':(M&&M.gk0)||'#ffcf3a'):col;const jkit=pl.gk?null:kit;
   const shorts=pl.side?'#f3f3f3':'#1d2a22',socks=pl.gk?'#2a2a2a':pl.side?jersey:'#f4f4f4';
   const lean=pose==='dance'?Math.sin(t/170)*.28:slide?-.38*f:pose==='plane'?Math.sin(t/220)*.22:pose==='sad'?.14*f:kicking?-.12*f*Math.max(0,kickS):ready?.1*f:moving&&!cel?clamp(pl.spd*2.2,0,.24)*f:0;
   const bob=moving?-Math.abs(Math.cos(pl.phase))*u*.22*amp:ready?0:Math.sin(t/650+(pl.bx||0)*40)*u*.05;
@@ -1110,7 +1110,7 @@ function renderMatch(){
   document.body.classList.add('in-match');
   const p=cur();
   L.innerHTML=`<div class="match-bg"><div class="match-wrap">
-    <div class="board"><div class="tname"><span class="sw" style="background:${safeColor(p.color)}"></span><span dir="auto">${esc(p.team)}</span></div>
+    <div class="board"><div class="tname"><span class="sw" style="background:${M.mine[0].col}"></span><span dir="auto">${esc(p.team)}</span></div>
       <div><div class="score" id="mscore">${M.score[0]} : ${M.score[1]}</div><div class="clock" id="mclock">0'</div></div>
       <div class="tname right"><span dir="auto">${esc(M.opp.name)}</span><span class="sw" style="background:${safeColor(M.opp.c)}"></span></div></div>
     ${typeof venueStrip==='function'?venueStrip():''}
@@ -1175,7 +1175,7 @@ function renderChance(){
     const E=endOf();
     const MISS={save:['השוער הציל!','השוער ניחש את הכיוון ועצר את הכדור.'],over:['מעל המשקוף!','הבעיטה הייתה גבוהה מדי ועפה מעל השער.'],wide:['ליד הקורה!','הכדור עבר ממש ליד השער. כמעט!']};
     const keepT=C.dive?`transform:translate(${zoneX[C.dive]*.85}px,${C.dive==='C'?-6:10}px) rotate(${C.dive==='L'?-70:C.dive==='R'?70:0}deg)`:'';
-    const zl={L:'שמאל',C:'מרכז',R:'ימין'},K=C.keep;const kc=safeColor(K?cur().color:M.opp.c),mc=safeColor(K?M.opp.c:cur().color);
+    const zl={L:'שמאל',C:'מרכז',R:'ימין'},K=C.keep;const kc=safeColor(K?M.mine[0].col:M.opp.c),mc=safeColor(K?M.opp.c:M.mine[0].col);
     // keeper mode: the student dives, the opponent shoots
     const KMISS={save:['🧤 הצלה!','קפצתם לכיוון הנכון ועצרתם את הכדור!'],over:['מעל המשקוף!','קפצתם לצד השני, אבל הבעיטה עפה מעל השער. מזל!'],wide:['ליד הקורה!','קפצתם לצד השני, אבל הכדור עבר ליד השער. איזה מזל!']};
     const pct=v=>`<b class="num">${Math.round(v*100)}%</b>`,gkName=K?esc(P(cur(),'gk').name):'';
