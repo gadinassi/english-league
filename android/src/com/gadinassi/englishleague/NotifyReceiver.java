@@ -22,15 +22,15 @@ public class NotifyReceiver extends BroadcastReceiver {
     }
 
     @Override
-    public void onReceive(Context c, Intent in) {
+    public void onReceive(Context c, Intent in) { show(c, in.getIntExtra("id", 1), in.getStringExtra("title"), in.getStringExtra("text")); }
+
+    static void show(Context c, int id, String title, String text) {
         channel(c);
-        int id = in.getIntExtra("id", 1);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
-        String text = in.getStringExtra("text");
         b.setSmallIcon(R.drawable.ic_stat).setColor(0xFF23824A)
-         .setContentTitle(in.getStringExtra("title")).setContentText(text)
+         .setContentTitle(title).setContentText(text)
          .setStyle(new Notification.BigTextStyle().bigText(text))
          .setAutoCancel(true).setContentIntent(pi);
         try { c.getSystemService(NotificationManager.class).notify(id, b.build()); } catch (SecurityException e) { /* notifications are off */ }

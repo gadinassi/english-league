@@ -22,7 +22,16 @@ function ntPlan(){
   const last=e&&new Date(e.to+'T17:00:00').getTime()-864e5;
   ntSet(4,e&&!(s&&s.done)&&last>Date.now()?last:0,e?`${e.ico} מחר נגמר ${e.cup}!`:'',e?'נשאר יום אחד לזכות בגביע ובכדור המיוחד.':'');
 }
+// 1.4+: hand the sign-in to the app so it can check for gifts and offers every ~15 minutes while it is closed
+let ntPush='';
+function ntPushSync(){
+  if(!(window.AndroidApp&&typeof AndroidApp.setPush==='function'))return;
+  const c=typeof cur==='function'&&cur()&&Backend.pushCreds?Backend.pushCreds():null,sig=c?c.uid+'|'+c.rt:'-';
+  if(sig===ntPush)return;ntPush=sig;
+  try{if(c)AndroidApp.setPush(c.key,c.project,c.uid,c.rt);else AndroidApp.setPush('','','','')}catch(e){}
+}
 if(window.IN_APP||canNotify()){
+  setInterval(ntPushSync,15000);setTimeout(ntPushSync,5000);
   setInterval(ntPlan,20000);setTimeout(ntPlan,4000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')ntPlan()});
 }

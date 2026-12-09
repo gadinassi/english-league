@@ -167,6 +167,11 @@ const Backend = (() => {
     profile.pw = true; saveProfile(profile); remember(profile.name);
     return createRecovery(pw);
   }
+  // For the Android app's background check (gifts/offers while the app is closed): what it needs to read this student's own gifts
+  function pushCreds() {
+    if (mode !== 'cloud' || !fb || !uid || !fb.auth.currentUser) return null;
+    return { key: C.firebase.apiKey, project: C.firebase.projectId, uid, rt: fb.auth.currentUser.refreshToken };
+  }
   async function signOut() {
     await leaveLobby();
     await flushAll();
@@ -669,7 +674,7 @@ const Backend = (() => {
 
   window.addEventListener('pagehide', () => { flushAll(); if (lobby.on && mode === 'cloud' && uid) fb.F.deleteDoc(fb.F.doc(fb.db, 'lobby', uid)).catch(() => { }) });
   return {
-    init, signUp, signIn, signOut, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
+    init, signUp, signIn, signOut, pushCreds, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
     ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
     createRecovery, changePassword, renewRecovery, recoverPassword,

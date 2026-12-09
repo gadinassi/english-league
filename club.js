@@ -22,7 +22,7 @@ const RES_HE={w:'נ',d:'ת',l:'ה'};
 
 /* ---------- team tab segment ---------- */
 function teamSeg(){const s=UI.teamSeg||'players';
-  return `<div class="seg" role="tablist"><button class="chip" aria-pressed="${s==='players'}" data-act="teamSeg" data-s="players">⚽ השחקנים</button><button class="chip" aria-pressed="${s==='club'}" data-act="teamSeg" data-s="club">📋 ניהול המועדון</button>${typeof renderStadium==='function'?`<button class="chip" aria-pressed="${s==='stadium'}" data-act="teamSeg" data-s="stadium">🏟️ האצטדיון</button>`:''}</div>`}
+  return `<div class="seg" role="tablist"><button class="chip" aria-pressed="${s==='players'}" data-act="teamSeg" data-s="players">⚽ השחקנים</button><button class="chip" aria-pressed="${s==='club'}" data-act="teamSeg" data-s="club">📋 ניהול המועדון</button>${typeof renderStadium==='function'?`<button class="chip" aria-pressed="${s==='stadium'}" data-act="teamSeg" data-s="stadium">🏟️ האצטדיון</button>`:''}${typeof renderAlbum==='function'?`<button class="chip" aria-pressed="${s==='album'}" data-act="teamSeg" data-s="album">🃏 אלבום</button>`:''}</div>`}
 
 function renderClub(){
   const p=cur(),c=clubOf(p),today=dayStr();

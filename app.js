@@ -266,6 +266,7 @@ const questionPoints=(q,combo)=>DIFF[q.d].pts+TYPE_INFO[q.type].bonus+Math.min(c
 /* ============ LESSON FLOW ============ */
 function startLesson(mode){
   if(mode==='daily'&&typeof startDaily==='function')return startDaily();
+  if(mode==='speak'&&typeof startSpeak==='function')return startSpeak();
   const p=cur();
   let len=ROUND;
   if(mode==='review'){const st=srsStats(p);if(!st.due){toast(st.later?'אין חזרות להיום. החזרה הבאה '+whenText(st.next)+'.':'אין כרגע טעויות לחזרה. כל הכבוד!');return}len=Math.min(ROUND,st.due)}
@@ -398,7 +399,7 @@ function renderLearnHome(){
   const today=p.lastDay===dayStr()?p.todayCount:0;const pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
   const week=[];for(let i=6;i>=0;i--){const d=dayStr(new Date(Date.now()-i*864e5));week.push((p.weekDays||[]).includes(d))}
   const groups=[
-   ['',[['topics','שיעורים: לומדים נושא חדש','הסבר מותאם לגיל, דוגמאות ותרגול: Present Simple, s/es/ies ועוד','חדש','feature tpfeat'],['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],['duel','דו קרב פנדלים','שני שחקנים: כל תשובה נכונה היא בעיטה לשער','חדש','feature duelcard']]],
+   ['',[['topics','שיעורים: לומדים נושא חדש','הסבר מותאם לגיל, דוגמאות ותרגול: Present Simple, s/es/ies ועוד','חדש','feature tpfeat'],['mixed','סבב מעורב','כל סוגי התרגילים יחד','מומלץ','feature'],['speak','דיבור: אומרים באנגלית','אומרים מילים ומשפטים, והמיקרופון בודק את ההגייה','חדש'],['duel','דו קרב פנדלים','שני שחקנים: כל תשובה נכונה היא בעיטה לשער','חדש','feature duelcard']]],
    ['מילים',[
     ['vocab','אוצר מילים','מאנגלית לעברית ובחזרה',''],
     ['flash','כרטיסיות','לומדים מילים חדשות, בלי לחץ','לימוד'],
@@ -591,7 +592,7 @@ function pitchSVG(p,interactive){
    ${tokens}</svg>`;
 }
 function renderTeam(){
-  const seg=typeof teamSeg==='function'?teamSeg():'';if(seg&&UI.teamSeg==='club')return seg+renderClub();if(seg&&UI.teamSeg==='stadium'&&typeof renderStadium==='function')return seg+renderStadium();
+  const seg=typeof teamSeg==='function'?teamSeg():'';if(seg&&UI.teamSeg==='club')return seg+renderClub();if(seg&&UI.teamSeg==='album'&&typeof renderAlbum==='function')return seg+renderAlbum();if(seg&&UI.teamSeg==='stadium'&&typeof renderStadium==='function')return seg+renderStadium();
   const p=cur();const r=ratings(p);const pl=P(p,UI.selPlayer)||p.players[4];
   const statRows=POS_STATS[pl.pos].map(k=>{const v=pl.st[k];const c=upCost(v);const max=v>=99;
     return `<div class="statrow"><span>${STAT_HE[k]}</span><div class="bar"><i style="width:${v}%"></i></div>
@@ -635,7 +636,7 @@ function renderShop(){
    <p class="muted" style="margin-top:0">מרוויחים נקודות בלימוד ומשקיעים אותן בקבוצה. שדרוגי יכולות רגילים נמצאים בלשונית "הקבוצה".</p>
    <h3 class="shop-group">יכולות מיוחדות לשחקנים</h3><div class="shop-grid">${abil}</div>
    <h3 class="shop-group">לכל הקבוצה</h3><div class="shop-grid">${teamHtml}</div>
-   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>${typeof awayShop==='function'?awayShop(p):''}
+   <h3 class="shop-group">מדים</h3><div class="shop-grid">${kits}</div>${typeof awayShop==='function'?awayShop(p):''}${typeof atmosShop==='function'?atmosShop(p):''}
    ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
@@ -1256,7 +1257,7 @@ function endMatch(early){
     <p style="color:#9fc3ad;margin:0 0 6px">נגד <span dir="auto">${esc(o.name)}</span></p>
     <p style="font-size:20px;margin:8px 0"><b class="num">+${reward}</b> נקודות</p>
     ${tip?`<p style="color:#cfe6d7">${tip}</p>`:''}
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':o.kind==='event'?'חזרה לאירוע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button></div></div></div>`;
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':o.kind==='event'?'חזרה לאירוע':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button>${typeof interviewBtn==='function'?interviewBtn(res,a,b,o):''}</div></div></div>`;
   if(res==='win')confetti();
 }
 const GLOGO='<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -1307,7 +1308,7 @@ function enterHub(){
   Backend.startPresence();duelListen();setTimeout(refreshStats,1500);if(typeof checkPrizes==='function')setTimeout(checkPrizes,2500);if(typeof checkGifts==='function')setTimeout(checkGifts,5000);
   if(UI.pendingJoin)handlePendingJoin();
 }
-async function doLogout(){if(LS.duel)duelExit(true);duelUnlisten();LS.lesson=null;detachWatch();await Backend.signOut();UI.view='login';render()}
+async function doLogout(){if(LS.duel)duelExit(true);duelUnlisten();LS.lesson=null;detachWatch();await Backend.signOut();if(typeof ntPushSync==='function')ntPushSync();UI.view='login';render()}
 
 /* ============ EVENTS ============ */
 document.addEventListener('click',e=>{

@@ -10,7 +10,11 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import org.json.JSONArray;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -21,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.util.ArrayList;
 import java.util.Locale;
 
 /* "ליגת האנגלית" for Android: the website in a fullscreen WebView.
@@ -144,6 +149,19 @@ public class MainActivity extends Activity {
         public int appVersion() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
         }
+        // Speaking practice: listen once and answer through window.__elHeard(alternatives, error)
+        @JavascriptInterface
+        public void listen(String lang) { runOnUiThread(() -> startListen(lang == null ? "en-US" : lang)); }
+        // Background gift/offer check while the app is closed (cleared with an empty uid)
+        @JavascriptInterface
+        public void setPush(String key, String project, String uid, String rt) {
+            android.content.SharedPreferences sp = getSharedPreferences(GiftJob.PREFS, MODE_PRIVATE);
+            if (uid == null || uid.isEmpty() || rt == null || rt.isEmpty()) { sp.edit().clear().apply(); GiftJob.cancel(MainActivity.this); return; }
+            if (!uid.equals(sp.getString("uid", ""))) sp.edit().clear().apply();
+            sp.edit().putString("key", key).putString("project", project).putString("uid", uid).putString("rt", rt).apply();
+            askPermission();
+            GiftJob.schedule(MainActivity.this);
+        }
         @JavascriptInterface
         public void stop() { if (ttsReady) tts.stop(); }
         @JavascriptInterface
@@ -152,6 +170,44 @@ public class MainActivity extends Activity {
             i.setType("text/plain");
             i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
             runOnUiThread(() -> startActivity(Intent.createChooser(i, "שיתוף")));
+        }
+    }
+
+    SpeechRecognizer rec;
+    String pendingLang = null;
+    void heard(JSONArray alts, int err) {
+        String js = "window.__elHeard&&window.__elHeard(" + (alts == null ? "null" : alts.toString()) + "," + (err == 0 ? "null" : String.valueOf(err)) + ")";
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    }
+    void startListen(String lang) {
+        if (ttsReady) tts.stop();
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != PackageManager.PERMISSION_GRANTED) {
+            pendingLang = lang; requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, 8); return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { heard(null, 2); return; }
+        if (rec != null) rec.destroy();
+        rec = SpeechRecognizer.createSpeechRecognizer(this);
+        rec.setRecognitionListener(new RecognitionListener() {
+            public void onResults(Bundle b) {
+                ArrayList<String> r = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                JSONArray a = new JSONArray(); if (r != null) for (String s : r) a.put(s);
+                heard(a, a.length() == 0 ? 1 : 0);
+            }
+            public void onError(int e) { heard(null, e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? 9 : 1); }
+            public void onReadyForSpeech(Bundle b) {} public void onBeginningOfSpeech() {} public void onRmsChanged(float v) {}
+            public void onBufferReceived(byte[] b) {} public void onEndOfSpeech() {} public void onPartialResults(Bundle b) {} public void onEvent(int t, Bundle b) {}
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        rec.startListening(i);
+    }
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 8) {
+            String l = pendingLang; pendingLang = null;
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && l != null) startListen(l); else heard(null, 9);
         }
     }
 
@@ -176,5 +232,5 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
     @Override
-    protected void onDestroy() { if (tts != null) tts.shutdown(); if (web != null) web.destroy(); super.onDestroy(); }
+    protected void onDestroy() { if (rec != null) rec.destroy(); if (tts != null) tts.shutdown(); if (web != null) web.destroy(); super.onDestroy(); }
 }
