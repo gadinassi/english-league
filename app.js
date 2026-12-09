@@ -1117,7 +1117,7 @@ function renderMatch(){
       <div><div class="score" id="mscore">${M.score[0]} : ${M.score[1]}</div><div class="clock" id="mclock">0'</div></div>
       <div class="tname right"><span dir="auto">${esc(M.opp.name)}</span><span class="sw" style="background:${safeColor(M.opp.c)}"></span></div></div>
     ${typeof venueStrip==='function'?venueStrip():''}
-    <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div></div>
+    <div class="canvas-box"><canvas id="pitch" aria-label="המשחק"></canvas><div class="banner" id="mbanner"></div><div id="mmove"></div></div>
     <div class="mlog"><span class="ev" id="mlog">${esc(M.log)}</span><button class="btn small ghost" style="color:#eaf6ee;border-color:#2d5a3f" data-act="endEarly">סיום מוקדם</button></div>
     ${typeof commStrip==='function'?commStrip():''}
     ${typeof squadPanel==='function'?squadPanel():''}
@@ -1134,8 +1134,9 @@ function triggerEvent(e){
   if(e.side===1){
     setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};fx('comm','attack');
     // the student is the goalkeeper: picks where to dive. pr = goal chance when the dive is right, pw = when it is wrong
-    setTimeout(()=>{if(!M)return;const q=shotP(1),gk=typeof coachKeep==='function'?coachKeep():0;
-      M.chance={keep:true,phase:'shoot',min,pr:clamp(q*.35-gk,.03,.9),pw:Math.min(.95,q*1.35)};renderChance();fx('comm','keepask')},1100);
+    const keepStart=()=>{if(!M)return;const q=shotP(1),gk=typeof coachKeep==='function'?coachKeep():0;
+      M.chance={keep:true,phase:'shoot',min,pr:clamp(q*.35-gk,.03,.9),pw:Math.min(.95,q*1.35)};renderChance();fx('comm','keepask')};
+    setTimeout(()=>{if(!M)return;if(typeof tackleChance==='function')tackleChance(min,keepStart);else keepStart()},1100);
   }else{
     M.shooting=true;M.tgt=e.pen?{x:.86,y:.5}:{x:.8,y:.5};
     if(e.pen){setLog(min+'פנדל לטובתכם!');fx('specialBanner','🎯 פנדל!');fx('comm','pen');fx('sfx','whistle')}else{setLog(min+'הזדמנות שלכם!');fx('comm','chance')}
@@ -1143,6 +1144,17 @@ function triggerEvent(e){
   }
 }
 // After the keeper card closes: the opponent's goal (with a VAR check when armed) or the save, then play goes on
+// Your shot at zone z (L / C / R). The power meter (matchplay.js) may have added powB (accuracy) and powOver (risk of going over).
+function doShoot(z){
+  const C=M&&M.chance,p=cur();if(!C||C.shot)return;C.shot=z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
+  let pr=C.p+(C.powB||0);if(C.dive===C.shot)pr*=C.pow!=null&&C.pow<.25?.3:.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<clamp(pr,.03,.95);
+  C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');
+  if(C.powOver&&Math.random()<C.powOver){C.goal=false;C.miss='over'}
+  C.side=Math.random()<.5?-1:1;
+  if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5};C.call=M.golden||Math.random()<.4}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
+  setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':C.miss==='save'?'השוער הציל':C.miss==='over'?'הבעיטה עפה מעל המשקוף':'הבעיטה עברה ליד הקורה'));renderChance();
+  fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx(C.call&&typeof goalCall==='function'?'goalCall':'comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm',C.miss==='save'?'miss':C.miss);fx('sfx','groan')}},450);
+}
 function keepDone(C){
   const min=C.min;let wait=400;
   if(C.goal){M.score[1]++;wait=3700;fx('startCel',1);M.tgt={x:-.01,y:.5+(Math.random()-.5)*.15};showBanner('גול ליריבה',true);setLog(min+'גול של '+M.opp.name);
@@ -1379,12 +1391,7 @@ document.addEventListener('click',e=>{
     case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
       p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5);markSolved(p,C.q);if(typeof wkAdd==='function')wkAdd(p,'c')}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12+(typeof coachPen==='function'?coachPen():0):0),.1,.95);renderChance();break}
-    case 'shoot':{const C=M.chance;if(C.shot)break;C.shot=el.dataset.z;const r=Math.random();C.dive=r<.3?'C':r<.65?'L':'R';
-      let pr=C.p;if(C.dive===C.shot)pr*=.45;else pr=Math.min(.95,pr+.15);C.goal=Math.random()<pr;
-      C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
-      if(C.goal){M.score[0]++;updateScore();M.tgt={x:1.01,y:.5};C.call=M.golden||Math.random()<.4}else M.tgt={x:.85,y:Math.random()<.5?.15:.85};
-      setLog(Math.floor(M.minute)+"' "+(C.goal?'גול! '+P(p,'f1').name+' כבש':C.miss==='save'?'השוער הציל':C.miss==='over'?'הבעיטה עפה מעל המשקוף':'הבעיטה עברה ליד הקורה'));renderChance();
-      fx('sfx','kick');setTimeout(()=>{if(!M)return;if(C.goal){fx(C.call&&typeof goalCall==='function'?'goalCall':'comm','goal',P(p,'f1').name);fx('sfx','roar')}else{fx('comm',C.miss==='save'?'miss':C.miss);fx('sfx','groan')}},450);break}
+    case 'shoot':{const C=M.chance;if(C.shot||C.meter)break;if(typeof shotMeter==='function'&&shotMeter(C,el.dataset.z))break;doShoot(el.dataset.z);break}
     case 'dive':{const C=M.chance;if(!C||!C.keep||C.shot)break;C.dive=el.dataset.z;const r=Math.random();C.shot=r<.3?'C':r<.65?'L':'R';
       C.goal=Math.random()<(C.dive===C.shot?C.pr:C.pw);C.miss=C.goal?null:C.dive===C.shot?'save':(Math.random()<.5?'over':'wide');C.side=Math.random()<.5?-1:1;
       if(C.miss==='save'&&typeof wkAdd==='function'){wkAdd(p,'s');save(p)}
