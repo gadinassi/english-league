@@ -35,7 +35,7 @@ function duelQ(grade,round,used){
 }
 
 /* ---------- flow ---------- */
-function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade};render();duelOnlineStart();if(!DZ.invOff)duelListen()}
+function duelSetup(){const p=cur();LS.lesson=null;LS.flash=null;LS.duel={status:'setup',name:'',grade:p.grade,kind:(LS.duel&&LS.duel.kind)||UI.duelKind||'pen'};render();duelOnlineStart();if(!DZ.invOff)duelListen()}
 /* ---------- who can I duel right now ---------- */
 function duelOnlineStart(){
   if(Backend.mode!=='cloud')return;
@@ -68,7 +68,7 @@ function duelStartLocal(){
 }
 function duelTurn(D){return D.mode==='local'?(D.res[0].length<=D.res[1].length?0:1):D.me}
 function duelNext(){
-  const D=LS.duel;if(!D)return;clearTimeout(DZ.timer);
+  const D=LS.duel;if(!D)return;if(D.kind==='race'&&typeof raceNext==='function')return raceNext(D);clearTimeout(DZ.timer);
   if(duelOver(D.res)){duelFinish();return}
   const k=duelTurn(D);
   if(D.mode==='online'&&D.res[k].length>D.res[1-k].length){D.status='wait';D.q=null;render();return}
@@ -78,7 +78,7 @@ function duelNext(){
   DZ.timer=setTimeout(()=>duelAnswer(-1),DUEL_SECS*1000);
 }
 function duelAnswer(i){
-  const D=LS.duel;if(!D||D.status!=='play'||D.answered)return;clearTimeout(DZ.timer);
+  const D=LS.duel;if(D&&D.kind==='race')return;if(!D||D.status!=='play'||D.answered)return;clearTimeout(DZ.timer);
   const q=D.q,ok=i===q.answer;D.answered=true;D.chosen=i;D.last={k:D.k,ok,dir:Math.random()<.5?-1:1,late:i<0};
   D.res[D.k]=D.res[D.k].concat(ok);
   if(D.mode==='online'||D.k===0){                 // only the signed-in student's answers earn points
@@ -92,7 +92,7 @@ function duelAnswer(i){
   if(ok&&q.w&&q.type!=='listen')setTimeout(()=>speak(q.w.en),500);
 }
 function duelFinish(){
-  const D=LS.duel;if(!D||D.status==='done')return;clearTimeout(DZ.timer);D.status='done';
+  const D=LS.duel;if(D&&D.kind==='race'&&typeof raceFinish==='function')return raceFinish(D);if(!D||D.status==='done')return;clearTimeout(DZ.timer);D.status='done';
   const p=cur();let celebrate=false;
   if(D.mode==='online'){
     const my=duelScore(D.res[D.me]),their=duelScore(D.res[1-D.me]);
@@ -119,11 +119,12 @@ function duelExit(silent){
 /* ---------- online: invite, accept, live updates ---------- */
 async function duelInvite(uid){
   const m=(LS.duel&&LS.duel.status==='setup'&&duelCandidates().find(x=>x.uid===uid))||(UI.ldata&&UI.ldata.members.find(x=>x.uid===uid));if(!m)return;
-  const p=cur();duelOnlineStop();Backend.leaveLobby();
+  const p=cur(),race=!!(LS.duel&&LS.duel.status==='setup'&&LS.duel.kind==='race'&&typeof raceQs==='function');duelOnlineStop();Backend.leaveLobby();
+  const rqs=race?raceQs(Math.min(p.grade,m.grade||p.grade)):null;
   try{
-    const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade,ba:m.av||''});
+    const id=await Backend.createDuel({b:m.uid,bn:m.name,bt:m.team,bc:m.color,bg:m.grade,ba:m.av||'',...(race?{k:'race',rq:JSON.stringify(rqs)}:{})});
     LS.lesson=null;LS.flash=null;UI.tab='learn';
-    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade,av:m.av||''}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid,chat:[[],[]]};
+    LS.duel={mode:'online',id,me:0,P:[{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''},{name:m.name,team:m.team||'',color:safeColor(m.color),grade:m.grade||p.grade,av:m.av||''}],res:[[],[]],status:'inviting',coins:0,t0:Date.now(),ouid:m.uid,chat:[[],[]],kind:race?'race':'pen',qs:rqs};
     DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');render();window.scrollTo(0,0);
   }catch(e){toast(e.message)}
 }
@@ -140,6 +141,7 @@ function duelOnSnap(d){
   if(d.status==='cancelled'){toast('ההזמנה בוטלה');duelExit();return}
   D.res[1-D.me]=(D.me?d.ra:d.rb)||[];
   if(d.status==='done'&&d.quit&&d.quit!==Backend.uid){D.quitOther=true;duelFinish();return}
+  if(D.kind==='race'){if(typeof raceSnap==='function')raceSnap(D);return}
   if(D.status==='wait'){duelNext();return}
   if(duelOver(D.res)&&!(D.status==='play'&&D.answered)){duelFinish();return}
   const b=$('#duelBoard');if(b)b.outerHTML=duelBoard(D);
@@ -196,8 +198,8 @@ function showInvite(){
   if((LS.duel&&!['setup','inviting'].includes(LS.duel.status))||M||UI.view!=='hub'){L.innerHTML='';DZ.invT=setTimeout(showInvite,4000);return}
   L.innerHTML=`<div class="modal-bg"><div class="modal duelinv">
     <div class="dinv-ball">${I.ball}</div>
-    <h2>הזמנה לדו קרב!</h2>
-    <p><b>${esc(d.an)}</b>${d.at?' ('+esc(d.at)+')':''} מזמין אתכם לדו קרב פנדלים באנגלית. כל תשובה נכונה היא גול.</p>
+    <h2>${d.k==='race'?'הזמנה למרוץ שאלות!':'הזמנה לדו קרב!'}</h2>
+    <p><b>${esc(d.an)}</b>${d.at?' ('+esc(d.at)+')':''} ${d.k==='race'?'מזמין אתכם למרוץ שאלות: אותה שאלה לשניכם, מי שעונה נכון ראשון מבקיע.':'מזמין אתכם לדו קרב פנדלים באנגלית. כל תשובה נכונה היא גול.'}</p>
     <div class="actions"><button class="btn green" data-act="d_accept" data-id="${esc(d.id)}">קבלה, בואו נשחק</button><button class="btn ghost" data-act="d_decline" data-id="${esc(d.id)}">לא עכשיו</button></div></div></div>`;
   DZ.invT=setTimeout(showInvite,15000);   // drops the card once the invite is 3 minutes old
 }
@@ -207,7 +209,7 @@ async function duelAccept(id){
   const O=LS.duel;if(O&&O.mode==='online'&&O.status==='inviting'){Backend.updateDuel(O.id,{status:'cancelled'}).catch(()=>{});if(DZ.off){DZ.off();DZ.off=null}}
   duelOnlineStop();Backend.leaveLobby();
   const p=cur();LS.lesson=null;LS.flash=null;UI.tab='learn';
-  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade,av:d.aa||''},{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0,chat:[d.ca||[],d.cb||[]]};
+  LS.duel={mode:'online',id,me:1,P:[{name:d.an,team:d.at||'',color:safeColor(d.ac),grade:d.ag||p.grade,av:d.aa||''},{name:p.name,team:p.team,color:p.color,grade:p.grade,av:p.av||''}],res:[d.ra||[],d.rb||[]],status:'ready',coins:0,chat:[d.ca||[],d.cb||[]],kind:d.k==='race'?'race':'pen',qs:d.k==='race'&&d.rq?JSON.parse(d.rq):null};
   DZ.off=Backend.watchDuel(id,duelOnSnap);Backend.ping('duel');duelNext();window.scrollTo(0,0);
 }
 function duelDecline(id){DZ.seen.add(id);showInvite();Backend.updateDuel(id,{status:'declined'}).catch(()=>{})}
@@ -291,13 +293,14 @@ function duelSolution(q){
 function renderDuelSetup(){
   const D=LS.duel,cloud=Backend.mode==='cloud';
   return `<div class="duelsetup">
-    <div class="section-title"><h2>דו קרב פנדלים</h2><button class="btn small ghost" data-act="d_exit">חזרה</button></div>
-    <p class="muted" style="margin-top:0">כל שחקן בועט ${DUEL_ROUNDS} פנדלים. כל בעיטה היא שאלה באנגלית ברמה של הכיתה שלו: תשובה נכונה תוך ${DUEL_SECS} שניות היא גול. בתיקו ממשיכים לבעיטות הכרעה. השאלות נעשות קשות יותר מבעיטה לבעיטה.</p>
+    <div class="section-title"><h2>${D.kind==='race'?'⚡ מרוץ שאלות':'דו קרב פנדלים'}</h2><button class="btn small ghost" data-act="d_exit">חזרה</button></div>
+    ${typeof raceQs==='function'?`<div class="seg dkind"><button class="chip" aria-pressed="${D.kind!=='race'}" data-act="d_kind" data-k="pen">⚽ פנדלים</button><button class="chip" aria-pressed="${D.kind==='race'}" data-act="d_kind" data-k="race">⚡ מרוץ שאלות</button></div>`:''}
+    ${D.kind==='race'?`<p class="muted" style="margin-top:0">אותה שאלה מופיעה לשניכם באותו רגע. מי שעונה נכון ראשון מבקיע. ${RACE_N} שאלות, ${RACE_SECS} שניות לכל שאלה. על מסך אחד: שחקן 1 עונה במקשים 1–4 ושחקן 2 במקשים 7, 8, 9, 0 (או בנגיעה).</p>`:`<p class="muted" style="margin-top:0">כל שחקן בועט ${DUEL_ROUNDS} פנדלים. כל בעיטה היא שאלה באנגלית ברמה של הכיתה שלו: תשובה נכונה תוך ${DUEL_SECS} שניות היא גול. בתיקו ממשיכים לבעיטות הכרעה. השאלות נעשות קשות יותר מבעיטה לבעיטה.</p>`}
     <div class="duelopts">
       ${duelOnlineBox()}
       <form class="box" id="duelForm" novalidate>
         <h3>על המחשב הזה</h3>
-        <p class="muted" style="font-size:14px;margin:0 0 10px">שני שחקנים מול מסך אחד, כל אחד בתורו.</p>
+        <p class="muted" style="font-size:14px;margin:0 0 10px">${D.kind==='race'?'שני שחקנים מול מסך אחד, עונים יחד.':'שני שחקנים מול מסך אחד, כל אחד בתורו.'}</p>
         <div class="field"><label for="d-name">שם החבר</label><input id="d-name" maxlength="12" autocomplete="off" value="${esc(D.name)}" placeholder="לדוגמה: נועם"></div>
         <div class="field"><label>הכיתה של החבר</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${D.grade===g}" data-act="d_grade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
         <button class="btn primary" type="submit">${I.ball}מתחילים</button>
@@ -327,7 +330,8 @@ function duelOnlineBox(){
 function renderDuel(){
   const D=LS.duel;
   if(D.status==='setup')return renderDuelSetup();
-  const head=`<div class="lhead"><button class="btn small ghost" data-act="d_exit">${D.status==='done'?'סיום':'יציאה'}</button><b>דו קרב פנדלים</b><span class="combo off">${D.mode==='online'?'בזמן אמת':'על מחשב אחד'}</span></div>`;
+  if(D.kind==='race'&&D.status!=='inviting'&&typeof renderRace==='function')return renderRace(D);
+  const head=`<div class="lhead"><button class="btn small ghost" data-act="d_exit">${D.status==='done'?'סיום':'יציאה'}</button><b>${D.kind==='race'?'⚡ מרוץ שאלות':'דו קרב פנדלים'}</b><span class="combo off">${D.mode==='online'?'בזמן אמת':'על מחשב אחד'}</span></div>`;
   if(D.status==='inviting'){
     return `<div class="lesson">${head}<div class="qcard" style="text-align:center"><div class="dinv-ball spin">${I.ball}</div>
       <h2>מחכים ש${esc(D.P[1].name)} יקבל את ההזמנה...</h2><p class="muted">ההזמנה קופצת אצלו על המסך (גם אם הוא באמצע תרגול). אם שניכם הזמנתם זה את זה, המשחק יתחיל לבד. אם אין תגובה, בטלו ונסו שוב.</p>
@@ -373,6 +377,7 @@ document.addEventListener('click',e=>{
     case 'd_exit':if(D&&D.mode==='online'&&(D.status==='play'||D.status==='wait')&&!confirm('לצאת באמצע? היריב ינצח.'))break;duelExit();break;
     case 'd_again':{const P=D.P;LS.duel={mode:'local',P,res:[[],[]],status:'ready',coins:0};duelNext();break}
     case 'd_grade':D.grade=+el.dataset.g;D.name=($('#d-name')||{}).value||D.name;render();break;
+    case 'd_kind':if(D&&D.status==='setup'){D.kind=el.dataset.k==='race'?'race':'pen';UI.duelKind=D.kind;D.name=($('#d-name')||{}).value||D.name;render()}break;
     case 'd_toLeague':duelExit(true);UI.tab='league';UI.league='friends';render();break;
     case 'd_invite':duelInvite(el.dataset.u);break;
     case 'd_lobby':duelToggleLobby();break;
@@ -381,10 +386,10 @@ document.addEventListener('click',e=>{
     case 'd_decline':duelDecline(el.dataset.id);break;
   }
 });
-document.addEventListener('submit',e=>{if(e.target.id==='duelForm'){e.preventDefault();duelStartLocal()}});
+document.addEventListener('submit',e=>{if(e.target.id==='duelForm'){e.preventDefault();if(LS.duel&&LS.duel.kind==='race'&&typeof raceStartLocal==='function')raceStartLocal(($('#d-name')&&$('#d-name').value.trim().slice(0,12))||'אורח');else duelStartLocal()}});
 document.addEventListener('input',e=>{if(e.target.id==='d-name'&&LS.duel&&LS.duel.status==='setup')LS.duel.name=e.target.value});
 document.addEventListener('keydown',e=>{
-  const D=LS.duel;if(!D||UI.tab!=='learn'||UI.view!=='hub'||e.target.tagName==='INPUT'||D.status!=='play')return;
+  const D=LS.duel;if(!D||D.kind==='race'||UI.tab!=='learn'||UI.view!=='hub'||e.target.tagName==='INPUT'||D.status!=='play')return;
   if(!D.answered&&/^[1-4]$/.test(e.key)){const i=+e.key-1;if(i<D.q.options.length)duelAnswer(i)}
   else if(D.answered&&e.key==='Enter'){e.preventDefault();duelNext()}
 });

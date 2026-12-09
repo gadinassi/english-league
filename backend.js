@@ -431,6 +431,7 @@ const Backend = (() => {
     const data = { a: uid, an: p.name, at: p.team || '', ac: p.color || '#3a3f4a', ag: p.grade, aa: p.av || '',
       b: o.b, bn: o.bn || '', bt: o.bt || '', bc: o.bc || '#3a3f4a', bg: o.bg || p.grade, ba: o.ba || '',
       status: 'invite', ra: [], rb: [], created: now, updated: now };
+    if (o.k === 'race' && typeof o.rq === 'string' && o.rq.length < 30000) { data.k = 'race'; data.rq = o.rq }
     try { const ref = await fb.F.addDoc(fb.F.collection(fb.db, 'duels'), data); track('d'); return ref.id } catch (e) { throw fail('save', authMessage(e)) }
   }
   async function updateDuel(id, data) {

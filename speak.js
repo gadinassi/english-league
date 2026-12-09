@@ -80,7 +80,7 @@ document.addEventListener('click',e=>{
     case 'spk_skip':m.res.push({en:m.items[m.i].en,ok:false});m.tries=2;m.state='no';m.heard='';renderModal();break;
     case 'spk_next':
       if(m.state==='close'&&!m.res.find(r=>r.en===m.items[m.i].en))m.res.push({en:m.items[m.i].en,ok:false});
-      if(m.i+1>=SPK_N){m.done=true;const p=cur();p.speakRounds=(p.speakRounds||0)+1;if(m.ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;toast('🎟️ קיבלתם כרטיס למשחק!')}save(p);renderModal();render();if(m.ok>=SPK_N-1&&typeof confetti==='function')confetti();break}
+      if(m.i+1>=SPK_N){m.done=true;const p=cur();p.speakRounds=(p.speakRounds||0)+1;m.res.forEach(r=>{if(!r.ok&&typeof srsAdd==='function'&&VOCAB.some(b=>b.some(w=>w.en===r.en)))srsAdd(p,'v:'+r.en)});if(m.ok>=6&&p.tickets<MAX_TICKETS){p.tickets++;toast('🎟️ קיבלתם כרטיס למשחק!')}save(p);renderModal();render();if(m.ok>=SPK_N-1&&typeof confetti==='function')confetti();break}
       m.i++;m.tries=0;m.state='ready';m.heard='';renderModal();setTimeout(()=>speak(m.items[m.i].en),300);break;
     case 'spk_again':startSpeak();break;
   }
