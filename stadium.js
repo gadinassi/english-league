@@ -64,11 +64,11 @@ const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+'
    Both stadiums count. At home you play in yours (your crowd, your bonus); away you play in the opponent's:
    a friend's real stadium (shared on their league row as `stad`), or an AI team's stadium that grows with
    its strength. The bigger and louder the home stadium, the bigger its home advantage. */
-const ST_SUM=['main','east','north','south','corner','roof','lights','screen','vip','statue','fire'];
+const ST_SUM=Object.keys(SPARTS);
 // What the league table shares about your stadium (published with the league row)
 function stadSummary(p){
   if(!p||!hasStad(p))return null;const L={};ST_SUM.forEach(k=>{if(stLv(p,k))L[k]=stLv(p,k)});
-  return {n:stadOf(p).name,L,cap:stCap(p),att:stAtt(p)};
+  const s=stadOf(p);return {n:s.name,L,cap:stCap(p),att:stAtt(p),seat:s.seat||'blocks',mow:s.mow||'stripes'};
 }
 window.stadSummary=stadSummary;
 // AI teams: the stronger the team, the bigger the stadium
@@ -393,7 +393,7 @@ function dynItems(p,b,t){
 function clipNear(cs,zn){const out=[];for(let i=0;i<cs.length;i++){const a=cs[i],b=cs[(i+1)%cs.length],ia=a[2]>=zn,ib=b[2]>=zn;
   if(ia)out.push(a);if(ia!==ib){const k=(zn-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,zn])}}return out}
 function stadFrame(cv,t){
-  const p=cur();if(!p)return;const s=stadOf(p),b=s.build,prog=stProg(b);
+  const p=cv.id==='visitcv'?SV.vp:cur();if(!p)return;const s=stadOf(p),b=s.build,prog=stProg(b);
   const W=cv.parentElement.clientWidth,H=Math.round(Math.min(560,W<520?W*.8:W*.62)),dpr=Math.min(2,window.devicePixelRatio||1);
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px'}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
@@ -439,7 +439,7 @@ function stadFrame(cv,t){
     const tw=g.measureText(txt).width+16;g.fillStyle='rgba(0,0,0,.65)';g.fillRect(q[0]-tw/2,q[1]-14,tw,26);g.fillStyle='#ffd400';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,q[0],q[1]-1)}}
 }
 function stadLoop(t){
-  const cv=document.getElementById('stadcv');if(!cv){SV.raf=0;return}SV.raf=requestAnimationFrame(stadLoop);
+  const cv=document.getElementById('visitcv')||document.getElementById('stadcv');if(!cv){SV.raf=0;return}SV.raf=requestAnimationFrame(stadLoop);
   if(t-SV.last<33)return;SV.last=t;
   if(SV.auto&&!SV.drag)SV.yaw+=.0022;
   stadFrame(cv,t);
@@ -448,7 +448,7 @@ function stadLoop(t){
     if(bar)bar.style.width=(pr*100).toFixed(1)+'%';if(tm)tm.textContent=mmss(b.t1-Date.now());if(rc)rc.textContent=stRushCost(b)}
 }
 function stadStart(){
-  const cv=document.getElementById('stadcv');if(!cv)return;
+  const cv=document.getElementById('visitcv')||document.getElementById('stadcv');if(!cv)return;
   if(!cv._bound){cv._bound=1;
     cv.addEventListener('pointerdown',e=>{SV.drag={x:e.clientX,y:e.clientY};SV.auto=false;cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);const a=document.querySelector('[data-act="stView"][data-k="auto"]');if(a)a.setAttribute('aria-pressed','false')});
     cv.addEventListener('pointermove',e=>{if(!SV.drag)return;SV.yaw-=(e.clientX-SV.drag.x)*.008;SV.el=Math.max(.3,Math.min(1.25,SV.el+(e.clientY-SV.drag.y)*.004));SV.drag={x:e.clientX,y:e.clientY}});
@@ -487,7 +487,7 @@ function renderStadium(){
    ${seatBox}
    <p class="muted shop-note" style="margin-top:14px">בונים פרויקט אחד בכל פעם. הבנייה לוקחת זמן אמיתי: המנוף, הפיגומים והפועלים עובדים עד שהחלק מוכן.</p>
    ${cards}
-   <div class="box"><h3>🏠 משחקי בית ✈️ משחקי חוץ</h3><p class="muted" style="margin:0">עם אצטדיון, כל יריבה בליגה היא משחק בית או משחק חוץ (רואים את זה ליד כל יריבה). <b>בבית</b>: הקהל שלכם ביציעים, ‎+2% עד ‎+7% לסיכוי לגול, ‎-2% ליריבה, והכנסות מכרטיסים. <b>בחוץ</b>: הקהל של היריבה, ‎-2% לכם ו־‎+2% לה. כמה קהל מגיע תלוי בכושר האחרון של הקבוצה.</p></div>
+   <div class="box"><h3>🏠 משחקי בית ✈️ משחקי חוץ</h3><p class="muted" style="margin:0">עם אצטדיון, כל יריבה בליגה היא משחק בית או משחק חוץ (רואים את זה ליד כל יריבה). <b>בבית</b>: הקהל שלכם ביציעים, ‎+2% עד ‎+7% לסיכוי לגול, ‎-2% ליריבה, והכנסות מכרטיסים. <b>בחוץ</b>: הקהל של היריבה, ‎-2% לכם ו־‎+2% לה. כמה קהל מגיע תלוי בכושר האחרון של הקבוצה.</p><p class="muted" style="margin:8px 0 0">🏟️ רוצים לראות את האצטדיון של חבר? בלשונית הליגה, בטבלת החברים, לוחצים על <b>ביקור</b>.</p></div>
   </div>`;
 }
 function stadCheck(){
@@ -506,9 +506,14 @@ Object.assign(PUND,{
   away:{p:.9,f:()=>[['We must stay calm in a hostile stadium.','צריך להישאר רגועים באצטדיון עוין.']]}});
 
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act="stBuild"],[data-act="stRush"],[data-act="stView"],[data-act="stSeat"],[data-act="stMow"]');if(!el)return;
+  const el=e.target.closest('[data-act="stBuild"],[data-act="stRush"],[data-act="stView"],[data-act="stSeat"],[data-act="stMow"],[data-act="visit"],[data-act="vsView"]');if(!el)return;
   const p=cur();if(!p)return;const s=stadOf(p),k=el.dataset.k;
   switch(el.dataset.act){
+    case 'visit':{const m=UI.ldata&&UI.ldata.members.find(x=>x.uid===el.dataset.u);const v=m&&visitOf(m);if(!v)return;
+      SV.vp=v.p;SV.key='';SV.auto=true;SV.R=230;UI.modal={type:'visit',v};renderModal();break}
+    case 'vsView':{if(k==='night'){SV.night=!SV.night;SV.key='';el.setAttribute('aria-pressed',SV.night);el.textContent=SV.night?'☀️ יום':'🌙 לילה'}
+      else if(k==='auto'){SV.auto=!SV.auto;el.setAttribute('aria-pressed',SV.auto)}
+      else if(k==='in')SV.R=Math.max(110,SV.R-25);else if(k==='out')SV.R=Math.min(330,SV.R+25);break}
     case 'stBuild':{const sp=SPARTS[k],lv=stLv(p,k);if(!sp||s.build||lv>=sp.max||stNeed(p,k)||p.coins<sp.cost[lv])return;
       p.coins-=sp.cost[lv];const now=Date.now();s.build={k,lv:lv+1,t0:now,t1:now+stMinutes(p,sp.min[lv])*60000};save(p);SV.auto=true;render();
       toast(`🏗️ הבנייה התחילה: ${sp.n}. מוכן בעוד ${stMinutes(p,sp.min[lv])} דקות`);break}
@@ -522,6 +527,29 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='stadname'){const p=cur(),v=e.target.value.trim().slice(0,24);if(p&&v){stadOf(p).name=v;if(p.club)p.club.st=v.slice(0,20);save(p);toast('שם האצטדיון נשמר')}}
 });
+
+/* ---------- visiting a friend's stadium ----------
+   The league row of every member carries `stad` (name, part levels, seats, mowing pattern). It comes from another
+   student's browser, so it is checked part by part before it is drawn: only known parts, whole levels, within the maximum. */
+function visitOf(m){
+  const s=m&&m.stad;if(!s||!s.L||!(s.L.main>0))return null;
+  const parts={};ST_SUM.forEach(k=>{const n=Math.floor(+s.L[k]);if(n>0)parts[k]=Math.min(SPARTS[k].max,n)});if(!parts.main)return null;
+  const name=String(s.n||('אצטדיון '+m.team)).slice(0,24),team=String(m.team||'').slice(0,22);
+  const p={name:String(m.name||'').slice(0,12),team,color:safeColor(m.color),club:{hist:[]},
+    stad:{name,parts,build:null,seat:ST_SEATS[s.seat]?s.seat:'blocks',mow:ST_MOW[s.mow]?s.mow:'stripes'}};
+  return {p,owner:p.name,team,sn:name,cap:stCap(p),att:Math.min(stCap(p),Math.max(0,+s.att||0))};
+}
+(window.MODALS=window.MODALS||{}).visit=m=>{const v=m.v,L=v.p.stad.parts;
+  const parts=SP_GROUPS.flatMap(g=>g[2]).filter(k=>L[k]).map(k=>`<span class="vpart" title="${esc(SPARTS[k].n)}">${SPARTS[k].ico} ${esc(SPARTS[k].n)} <b class="num">${L[k]}/${SPARTS[k].max}</b></span>`).join('');
+  setTimeout(stadStart,0);
+  return `<div class="modal-bg" data-act="closeModalBg"><div class="modal visitmodal" role="dialog" aria-label="ביקור באצטדיון">
+    <h2>🏟️ ${esc(v.sn)}</h2><p class="muted" style="margin:0 0 10px">האצטדיון של ${esc(v.team)} (${esc(v.owner)})</p>
+    <div class="stview"><canvas id="visitcv" data-visit="1" aria-label="תצוגה תלת־ממדית של האצטדיון של ${esc(v.team)}"></canvas>
+      <div class="stctl"><button class="chip small" data-act="vsView" data-k="night" aria-pressed="${SV.night}">${SV.night?'☀️ יום':'🌙 לילה'}</button><button class="chip small" data-act="vsView" data-k="auto" aria-pressed="${SV.auto}">🔄 סיבוב</button><button class="chip small" data-act="vsView" data-k="in" aria-label="זום פנימה">➕</button><button class="chip small" data-act="vsView" data-k="out" aria-label="זום החוצה">➖</button></div>
+      <div class="sthint">גררו כדי לסובב ולהטות</div></div>
+    <div class="vstats"><div><small>מקומות ישיבה</small><b class="num">${fmt(v.cap)}</b></div><div><small>קהל צפוי</small><b class="num">${fmt(v.att)}</b></div></div>
+    <div class="vparts">${parts}</div>
+    <div class="actions"><button class="btn primary" data-act="closeModal">סגירה</button></div></div></div>`};
 
 /* ---------- more buildings around the stadium ---------- */
 const stMinutes=(p,m)=>Math.max(1,Math.round(m*(1-[0,.2,.35,.45][stLv(p,'crew')])*10)/10);

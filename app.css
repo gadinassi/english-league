@@ -916,3 +916,11 @@ body.in-match #adFooter{display:none}
 .site-intro p,.site-intro li{line-height:1.7}
 .site-intro ul{padding-inline-start:22px;margin:6px 0}
 body.in-match .site-intro{display:none}
+
+.visitmodal{width:min(760px,100%);padding:18px}
+.visitmodal h2{margin-bottom:2px}
+.vstats{display:flex;gap:28px;margin-top:12px}
+.vstats small{display:block;color:var(--ink-soft);font-size:12px;font-weight:700}
+.vstats b{font-size:20px}
+.vparts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.vpart{background:var(--bg,#f2f5f0);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
