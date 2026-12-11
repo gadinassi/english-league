@@ -924,3 +924,29 @@ body.in-match .site-intro{display:none}
 .vstats b{font-size:20px}
 .vparts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .vpart{background:var(--bg,#f2f5f0);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px}
+
+/* ---- coach talk and TV interview: a calmer, more realistic look (portrait, soft lights, small natural movements) ---- */
+.ctfig{background:radial-gradient(90% 60% at 50% 22%,rgba(255,255,255,.2),transparent 62%),radial-gradient(40% 30% at 12% 20%,rgba(255,214,140,.22),transparent 70%),radial-gradient(34% 26% at 88% 30%,rgba(140,190,255,.2),transparent 70%),linear-gradient(180deg,#3b4f61 0,#22313f 62%,#18232d 100%)}
+.ctfig::before{top:auto;bottom:0;height:34%;background:linear-gradient(transparent,rgba(0,0,0,.28))}
+.ctfig::after{display:none}
+.ctstage.iv .ctfig{background:radial-gradient(80% 55% at 50% 25%,rgba(255,255,255,.22),transparent 62%),repeating-linear-gradient(90deg,rgba(255,255,255,.045) 0 2px,transparent 2px 84px),linear-gradient(180deg,#1f4f8f 0,#173a6a 60%,#0f2747 100%)}
+.cfig{filter:drop-shadow(0 10px 14px rgba(0,0,0,.35))}
+.cfig .msmile,.cfig .mopen{opacity:0}
+.ctstage.happy .cfig .msmile,.ctstage.laugh .cfig .msmile{opacity:1}
+.ctstage.happy .cfig .mshut,.ctstage.laugh .cfig .mshut{opacity:0}
+.ctstage.talking .cfig .msmile{opacity:0}
+.ctstage.talking .cfig .mopen{opacity:1}
+.ctintro{display:flex;align-items:center;gap:10px}
+.tface{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;background:linear-gradient(#3b4f61,#22313f);display:inline-block}
+.tface.big{width:52px;height:52px}.tface svg{display:block;width:100%;height:100%}
+.tb.coach .tface{font-size:inherit}
+@keyframes ctBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.006,.994)}}
+@keyframes ctHop{0%,100%{transform:translateY(0)}45%{transform:translateY(-3px)}}
+@keyframes ctWave{from{transform:rotate(0)}to{transform:rotate(-12deg)}}
+@keyframes ctShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes ctTilt{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}
+@keyframes ctGesture{0%,100%{transform:rotate(0)}50%{transform:rotate(-9deg)}}
+@keyframes ctYap{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.cfig{-webkit-mask-image:linear-gradient(#000 86%,transparent 99%);mask-image:linear-gradient(#000 86%,transparent 99%)}
+.talkopt.rec{border-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--surface))}
+.rectag{background:#ffd400;color:#3a2f00;border-radius:999px;padding:1px 9px;font-weight:800;font-size:11px}
