@@ -97,6 +97,7 @@ const Backend = (() => {
       profile = makeProfile(u, uid);
       try { await fb.F.setDoc(fb.F.doc(fb.db, 'students', uid), clone(profile)) } catch (e) { throw fail('save', authMessage(e)) }
       track('s');
+      try { const url = (window.APP_CONFIG || {}).signupNotifyUrl; if (url) fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: u, team: String(profile.team || '').slice(0, 30), grade: profile.grade || '' }) }).catch(() => {}) } catch (e) {}
     } else {
       const acc = lsGet(LS_ACC, {});
       if (acc[keyOf(u)]) throw fail('auth', 'שם המשתמש הזה כבר קיים במחשב הזה.');

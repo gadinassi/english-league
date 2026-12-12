@@ -18,6 +18,9 @@ window.APP_CONFIG = {
   // Optional: a display ad unit id (AdSense > Ads > By ad unit). When empty, only Auto ads run.
   adsenseSlot: "6458705245",
 
+  // Optional: a Google Apps Script web-app URL (see notify-signup.gs). Every new account sends it a message, and the script e-mails the owner.
+  signupNotifyUrl: "",
+
   // Internal: the fake e-mail domain used to turn a username into a Firebase login. Never change after launch.
   loginDomain: "students.gadinassi.github.io"
 };
