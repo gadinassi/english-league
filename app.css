@@ -950,3 +950,15 @@ body.in-match .site-intro{display:none}
 .cfig{-webkit-mask-image:linear-gradient(#000 86%,transparent 99%);mask-image:linear-gradient(#000 86%,transparent 99%)}
 .talkopt.rec{border-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--surface))}
 .rectag{background:#ffd400;color:#3a2f00;border-radius:999px;padding:1px 9px;font-weight:800;font-size:11px}
+
+/* ---- mascot ---- */
+.mascotbox .masgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mascotbox .masspec{text-align:center}
+.mascotbox canvas.mascv{width:100%;max-width:170px;aspect-ratio:4/5;height:auto;display:block;margin:0 auto 6px;background:linear-gradient(#cfe8ff,#e9f6e3 70%,#7cc576 70%);border-radius:12px}
+.mascotbox .masprev{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-bottom:6px}
+.mascotbox .masprev canvas{margin:0;flex:0 0 auto;width:200px;max-width:44vw}
+.mascotbox .masside{flex:1 1 200px;min-width:0}
+.mascotbox .mastoggle{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px}
+.mascotbox .masslot{margin:14px 0 6px;font-size:15px}
+.mascotbox .item.masOn{outline:2px solid var(--green,#23824a)}
+.mascotbox .btn.on{background:#fff3c4}

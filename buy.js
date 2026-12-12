@@ -2,7 +2,7 @@
 /* ============ BUY: a clear "are you sure" window before every purchase, with what you get ============
    Loaded last. Catches clicks on purchase buttons in the capture phase, shows the details, and on "buy"
    replays the click with data-ok="1" so the original handler (shop/squad/club/stadium/coach) does the work. */
-const BUY_ACTS=['buyItem','buyBoost','buyBall','buyCel','buyPlayer','buyFac','stBuild','hireCoach'];
+const BUY_ACTS=['buyItem','buyBoost','buyBall','buyCel','buyPlayer','buyFac','stBuild','hireCoach','masBuy','masAdd','masSwap'];
 const arrow=(a,b)=>`<span class="num">${a}</span> ← <b class="num">${b}</b>`;
 
 function buyInfo(p,act,k){
@@ -34,6 +34,13 @@ function buyInfo(p,act,k){
       if(a.adv!==b.adv)rows.push(['יתרון ביתיות',arrow('‎+'+a.adv+'%','‎+'+b.adv+'%')]);
       if(rows.length===2)rows.push(['מה זה נותן','שינוי במראה של האצטדיון']);
       return {ico:sp.ico,name:sp.n,cost:sp.cost[lv],what:sp.d,rows,note:'הנקודות יורדות עכשיו, והשינוי נכנס לתוקף כשהבנייה מסתיימת. בונים פרויקט אחד בכל פעם, ואפשר לסיים מוקדם תמורת נקודות.'}}
+    case 'masBuy':{const s=MAS_SP[k];if(!s||p.mascot)return null;
+      return {ico:s.ico,name:'קמע: '+s.n,cost:s.cost,what:`קמע לקבוצה, ${s.n} בשם "${s.nm}" (אפשר לשנות שם). מעודד על הקו בכל משחק בית. רק מראה, בלי השפעה על התוצאה.`,
+        rows:[['מתי','מיד. יופיע במשחק הבית הבא'],['שדרוגים','אפשר להוסיף לו כובעים, משקפיים, תנועות ועוד בנקודות']]}}
+    case 'masSwap':{const s=MAS_SP[k],m=masOf(p);if(!s||!m)return null;
+      return {ico:s.ico,name:'להחליף את הקמע ל'+s.n,cost:250,what:'הקמע עובר לחיה אחרת. כל הפריטים ששילמתם עליהם נשארים.',rows:[['עכשיו',MAS_SP[m.sp].n],['אחרי הקנייה','<b>'+s.n+'</b>']]}}
+    case 'masAdd':{const x=MAS_ITEMS[k],m=masOf(p);if(!x||!m||m.own.includes(k))return null;
+      return {ico:x.ico,name:'לקמע: '+x.n,cost:x.cost,what:x.d+'. רק מראה, בלי השפעה על התוצאה.',rows:[['מתי','מולבש מיד ויופיע במשחקי הבית'],['לכמה זמן','לתמיד. אפשר להסיר ולהלביש שוב בלי לשלם']]}}
     case 'hireCoach':{const c=COACHES[k];if(!c)return null;const old=coachOf(p);
       const rows=[['תוספת לדירוגים',bonusText(c.b)],['יכולת מיוחדת',c.sp]];
       if(old)rows.push(['המאמן הנוכחי',`${old.n} "${old.nick}" ${old.g==='f'?'עוזבת':'עוזב'}, והנקודות ששילמתם לא חוזרות`]);

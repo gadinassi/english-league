@@ -56,6 +56,7 @@ function renderClub(){
      <div class="clubstats"><div><small>שווי המועדון</small><b class="num">${fmt(value)}</b></div><div><small>אליפויות</small><b>${p.seasons?'🏆'.repeat(Math.min(p.seasons,5))+(p.seasons>5?`<span class="num">×${p.seasons}</span>`:''):'<span class="num">0</span>'}</b></div>
      <div><small>ניצחונות · תיקו · הפסדים</small><b><span class="num">${p.wins}</span> · <span class="num">${p.draws}</span> · <span class="num">${p.losses}</span></b></div><div><small>שערים</small><b class="num">${p.goalsFor}</b></div></div></div>
    ${typeof coachBox==='function'?coachBox(p):''}
+   ${typeof mascotBox==='function'?mascotBox(p):''}
    <div class="box"><h3>📋 טקטיקה</h3><p class="muted" style="margin:0 0 10px">איך הקבוצה משחקת. אפשר לשנות גם באמצע משחק.</p><div class="tacs">${tac}</div></div>
    <div class="box"><h3>🏋️ אימון יומי</h3><p class="muted" style="margin:0 0 10px">פעם ביום, חינם. האימון נותן ‎+${tb} לתחום אחד במשחק הבא בליגה.${trained&&!c.train?' כבר התאמנתם היום, והאימון נוצל.':trained?' מחר אפשר להתאמן שוב.':''}</p>${train}<div class="buyrow">${trainBtns}</div></div>
    <h3 class="shop-group">מתקני המועדון</h3><div class="shop-grid">${fac}</div>
