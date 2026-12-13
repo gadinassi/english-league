@@ -92,6 +92,8 @@ function newProfile(name,uid,grade,team,color){
    wrong:{},players:makePlayers(),captain:false,energy:0,leagues:[],lstats:{},created:Date.now(),updated:Date.now()};
 }
 const cur=()=>Backend.profile;
+// The captain's armband (bought in the shop) is worn by one player slot (p.capId); default: the midfielder. Subs inherit the band.
+const capOf=p=>p&&p.captain?((p.players||[]).some(x=>x.id===p.capId)?p.capId:'m1'):null;
 const save=p=>Backend.saveProfile(p);
 function touchDay(p){
   const t=dayStr();
@@ -597,7 +599,8 @@ function pitchSVG(p,interactive){
       <circle cx="${x}" cy="${y}" r="6.6" fill="${fill}" stroke="#fff" stroke-width="1"/>
       <text x="${x}" y="${y+2.1}" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="5.6" fill="#fff" stroke="#000" stroke-width=".25" paint-order="stroke">${pl.num}</text>
       <text x="${x}" y="${y+11.6}" text-anchor="middle" font-family="Rubik,sans-serif" font-size="3.8" fill="#fff" font-weight="700">${esc(pl.name)}</text>
-      ${pl.ab.length?`<circle cx="${x+5.2}" cy="${y-5}" r="2.2" fill="#ffcf5a"/>`:''}</g>`}).join('');
+      ${pl.ab.length?`<circle cx="${x+5.2}" cy="${y-5}" r="2.2" fill="#ffcf5a"/>`:''}
+      ${capOf(p)===pl.id?`<circle cx="${x-5.2}" cy="${y-5}" r="2.5" fill="#ffd23a" stroke="#000" stroke-width=".35"/><text x="${x-5.2}" y="${y-3.9}" text-anchor="middle" font-family="Rubik,sans-serif" font-size="3.1" font-weight="800" fill="#000">C</text>`:''}</g>`}).join('');
   return `<svg class="pitchsvg" viewBox="0 0 100 110" role="img" aria-label="מגרש והשחקנים">${defs}
    <rect width="100" height="110" fill="#1f7a45"/>${stripes}
    <g fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".6"><rect x="4" y="4" width="92" height="102"/><line x1="4" y1="55" x2="96" y2="55"/><circle cx="50" cy="55" r="11"/>
@@ -623,7 +626,8 @@ function renderTeam(){
       <div style="margin-top:12px">${statRows}</div>
       <div class="abil-list">${pl.ab.length?pl.ab.map(a=>`<span class="badge on">${I[ABIL[a].icon]}${ABIL[a].name}</span>`).join(''):'<span class="muted" style="font-size:14px">אין עדיין יכולות מיוחדות. אפשר לקנות בחנות.</span>'}</div>
       <p class="muted" style="font-size:13px;margin:14px 0 0">כל שדרוג מוסיף 3 נקודות יכולת. ככל שהשחקן חזק יותר, השדרוג הבא יקר יותר.</p>
-      ${p.captain?`<p style="font-size:13px;margin:6px 0 0"><span class="badge on">${I.armband}סרט קפטן: ‎+3 לכל הדירוגים</span></p>`:''}
+      ${p.captain?`<div class="capbox"><span class="badge on">${I.armband}סרט קפטן: ‎+3 לכל הדירוגים</span>
+        ${capOf(p)===pl.id?`<p class="muted" style="font-size:13px;margin:8px 0 0">🎽 ${esc(pl.name)} הוא הקפטן. הסרט מופיע על הזרוע שלו במשחק.</p>`:`<p style="margin:8px 0 0"><button class="btn small" data-act="setCaptain" data-pl="${pl.id}">🎽 למנות את ${esc(pl.name)} לקפטן</button></p><p class="muted" style="font-size:13px;margin:6px 0 0">הקפטן עכשיו: ${esc((P(p,capOf(p))||{}).name||'')}. אפשר להחליף בכל רגע, בחינם.</p>`}</div>`:`<p class="muted" style="font-size:13px;margin:10px 0 0">🎽 סרט קפטן (‎+3 לכל הדירוגים) אפשר לקנות בחנות, ואז לבחור מי עונד אותו.</p>`}
     </div></div>`;
 }
 function renderShop(){
@@ -635,7 +639,7 @@ function renderShop(){
       <p>${a.desc}</p><p style="font-size:12px">מתאים ל: ${a.pos.map(x=>POS_HE[x]).join(', ')}</p>
       <div class="buyrow">${eligible.length?eligible.map(pl=>`<button class="btn small ${can?'green':''}" data-act="buyAbil" data-k="${k}" data-pl="${pl.id}" ${can?'':'disabled'}>ל${esc(pl.name)}</button>`).join(''):'<span class="badge on">נרכש לכל השחקנים</span>'}</div></div>`}).join('');
   const team=[
-    {k:'captain',name:'סרט קפטן',desc:'‎+3 לכל דירוגי הקבוצה. קונים פעם אחת.',cost:600,icon:'armband',owned:p.captain},
+    {k:'captain',name:'סרט קפטן',desc:'‎+3 לכל דירוגי הקבוצה. קונים פעם אחת, ובוחרים מי עונד אותו (אפשר להחליף בחינם).',cost:600,icon:'armband',owned:p.captain},
     {k:'energy',name:'משקה אנרגיה',desc:'למשחק הבא: יותר גולים לכם, פחות ליריב. עד 3 במלאי.',cost:120,icon:'can',owned:p.energy>=3,count:p.energy}];
   const teamHtml=team.map(t=>`<div class="item"><div class="ihead"><div class="iicon">${I[t.icon]}</div><div><b>${t.name}</b><div class="price">${I.coin}<span class="num">${t.cost}</span></div></div></div>
     <p>${t.desc}</p>${t.count!=null?`<p style="font-size:13px">במלאי: <b class="num">${t.count}</b></p>`:''}
@@ -839,6 +843,7 @@ function startMatch(opp){
     ...look(side?opp.name+k:p.players[k].name+p.name+k)}));
   M={opp:{...opp,r:{...opp.r}},me:{...me},energy,events,ei:0,minute:0,score:[0,0],running:true,ball:{x:.5,y:.5},tgt:{x:.5,y:.5},poss:0,holder:3,holdT:.8,
      mine:mk(0,safeColor(p.color)),theirs:mk(1,safeColor(opp.c)),last:performance.now(),log:'שריקת פתיחה!',chance:null,over:false,kit:p.kit,ballKind:p.ball||'classic'};
+  {const cid=capOf(p);if(cid)M.mine.forEach((pl,k)=>{pl.cap=p.players[k].id===cid})}
   if(typeof planSpecials==='function')planSpecials();
   if(typeof initSquad==='function')initSquad();
   renderMatch();M.raf=requestAnimationFrame(loop);Backend.ping('match');
@@ -968,6 +973,9 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
     if(pose==='sad'){mx=side*u*1.35;my=-u*4.05}else{mx=(sx+ex)/2+(moving&&!cel?side*u*.22*amp:0);my=(-u*3.35+ey)/2+(moving&&!cel?u*.3*amp:0)}
     g.strokeStyle=jkit==='galaxy'?'#4b2a7a':jkit==='gold'?'#d9a520':jkit==='neon'?'#2bd6a0':jkit==='flame'?'#ff5e1a':jersey;g.lineWidth=u*.46;g.beginPath();g.moveTo(sx,-u*3.35);g.lineTo(mx,my);g.stroke();
     g.strokeStyle=pl.skin;g.lineWidth=u*.38;g.beginPath();g.moveTo(mx,my);g.lineTo(ex,ey);g.stroke();
+    if(pl.cap&&side===-1){const k=.52,bx=sx+(mx-sx)*k,by=-u*3.35+(my+u*3.35)*k,dx=mx-sx,dy=my+u*3.35,l=Math.hypot(dx,dy)||1,ux=dx/l*u*.2,uy=dy/l*u*.2;
+      g.save();g.lineCap='butt';g.strokeStyle='#ffd23a';g.lineWidth=u*.62;g.beginPath();g.moveTo(bx-ux,by-uy);g.lineTo(bx+ux,by+uy);g.stroke();
+      g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=u*.08;g.beginPath();g.moveTo(bx-ux*1.05,by-uy*1.05);g.lineTo(bx+ux*1.05,by+uy*1.05);g.stroke();g.restore()}
     g.fillStyle=pl.gk?'#ff8a3d':pl.skin;g.beginPath();g.arc(ex,ey,u*(pl.gk?.32:.22),0,7);g.fill()};
   arm(-1);
   // torso: shoulders wider than the waist, light from above
@@ -1383,6 +1391,7 @@ document.addEventListener('click',e=>{
     case 'selPlayer':UI.selPlayer=el.dataset.pl;render();break;
     case 'upgrade':{const pl=P(p,UI.selPlayer);const k=el.dataset.st;const c=upCost(pl.st[k]);if(p.coins<c||pl.st[k]>=99)break;p.coins-=c;pl.st[k]=Math.min(99,pl.st[k]+3);save(p);render();toast(pl.name+': '+STAT_HE[k]+' עלתה ל-'+pl.st[k]);break}
     case 'buyAbil':{const k=el.dataset.k,a=ABIL[k];const pl=P(p,el.dataset.pl);if(p.coins<a.cost||pl.ab.includes(k))break;p.coins-=a.cost;pl.ab.push(k);if(k==='boots')pl.st.spd=Math.min(99,pl.st.spd+6);save(p);render();toast(pl.name+' קיבל: '+a.name);break}
+    case 'setCaptain':{if(!p.captain)return;const pl=P(p,el.dataset.pl);if(!pl)return;p.capId=pl.id;save(p);render();toast('🎽 '+pl.name+' הוא הקפטן החדש');break}
     case 'buyTeam':{const k=el.dataset.k;if(k==='captain'&&!p.captain&&p.coins>=600){p.coins-=600;p.captain=true;toast('סרט הקפטן נרכש')}else if(k==='energy'&&p.energy<3&&p.coins>=120){p.coins-=120;p.energy++;toast('משקה אנרגיה נוסף למלאי')}save(p);render();break}
     case 'buyKit':{const k=el.dataset.k;const kt=KITS[k];if(!kt||kt.pack||p.coins<kt.cost)break;p.coins-=kt.cost;p.kits=(p.kits||['base']).concat(k);p.kit=k;save(p);render();toast(kt.name+' נרכשו');break}
     case 'wearKit':p.kit=el.dataset.k;save(p);render();break;
