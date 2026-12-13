@@ -927,7 +927,7 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   // kick: small back-swing, fast swing through the ball, then the leg comes back down
   const kickS=!kicking?0:(kp<.3?-kp/.3*.8:kp<.55?-.8+(kp-.3)/.25*2.2*kpow:(1.4*kpow)*(1-(kp-.55)/.45));
   const ready=pl.ready&&!pose&&!kicking&&amp<.6;
-  const jump=pose==='jump'?Math.abs(Math.sin(t/150+pl.phase))*u*1.8:pose==='flip'?Math.abs(Math.sin(t/330))*u*3.4:pose==='dance'?Math.abs(Math.sin(t/170))*u*.45:0;const f=pl.face||1;
+  const jump=pose==='jump'?Math.abs(Math.sin(t/150+pl.phase))*u*1.8:pose==='flip'?Math.abs(Math.sin(t/330))*u*3.4:pose==='dance'?Math.abs(Math.sin(t/170))*u*.45:0;const f=(pl.face||1)*(M&&M.flip?-1:1);
   const jersey=pl.gk?(pl.side?'#7fd14b':(M&&M.gk0)||'#ffcf3a'):col;const jkit=pl.gk?null:kit;
   const shorts=pl.side?'#f3f3f3':'#1d2a22',socks=pl.gk?'#2a2a2a':pl.side?jersey:'#f4f4f4';
   const lean=pose==='dance'?Math.sin(t/170)*.28:slide?-.38*f:pose==='plane'?Math.sin(t/220)*.22:pose==='sad'?.14*f:kicking?-.12*f*Math.max(0,kickS):ready?.1*f:moving&&!cel?clamp(pl.spd*2.2,0,.24)*f:0;
@@ -1014,7 +1014,8 @@ const GOAL={w:.2,d:.035,h:7};   // mouth width (field y), net depth (field x), h
 function pitchView(w,h){
   const st=Math.round(h*.2),sb=Math.round(h*.06),top=st+Math.round(h*.04),bot=h-sb-Math.round(h*.05),a=.74,wn=w*.86,H=bot-top;
   const u=Math.max(5.5,w*.0135);
-  const P=(x,y)=>{const s=a+(1-a)*y;return[w/2+(x-.5)*wn*s,top+H*(a*y+(1-a)*y*y),s]};
+  // second half: the teams change sides, so the whole pitch is drawn mirrored (the game itself keeps one direction)
+  const P=(x,y)=>{if(M&&M.flip)x=1-x;const s=a+(1-a)*y;return[w/2+(x-.5)*wn*s,top+H*(a*y+(1-a)*y*y),s]};
   // a point on a goal: side 0 = left goal, depth 0 mouth .. 1 back of net, across 0 far post .. 1 near post, z 0 ground .. 1 crossbar
   const goalPt=(side,depth,across,z)=>{const gx=side?1+GOAL.d*depth:-GOAL.d*depth,q=P(gx,.5-GOAL.w/2+GOAL.w*across);
     return[q[0],q[1]-u*GOAL.h*q[2]*z*(1-.2*depth)]};

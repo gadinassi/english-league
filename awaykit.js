@@ -39,7 +39,15 @@ function awayApply(){
   setTimeout(()=>{if(M&&!M.over)toast(`👕 ${why}: עולים בתלבושת החוץ`)},900);
   const sw=document.querySelector('.board .tname .sw');if(sw)sw.style.background=col;
 }
-if(typeof stadMatchStart==='function'){const _sm=stadMatchStart;stadMatchStart=function(){_sm();awayApply()}}
+// Whatever happens, the two teams never wear the same (or a very similar) colour: if there is still a clash, the opponent changes.
+function clashFix(){
+  if(!M||!M.mine||!M.theirs)return;const mine=M.mine[0].col,theirs=M.theirs[0].col;if(!colorClash(mine,theirs))return;
+  const cands=['#f4f4f4','#1b1b1b','#f2c230','#5ab4e6','#d4413f','#2c5bd6','#1c9a52','#e07b16','#7b3fc4'].map(c=>[c,colorDist(c,mine),colorDist(c,theirs)]);
+  const ok=cands.filter(x=>x[1]>=170);const pick=(ok.length?ok.sort((a,b)=>a[2]-b[2]):cands.sort((a,b)=>b[1]-a[1]))[0][0];
+  M.theirs.forEach(pl=>pl.col=pick);M.opp.c=pick;
+  const sw=document.querySelectorAll('.board .tname .sw');if(sw[1])sw[1].style.background=pick;
+}
+if(typeof stadMatchStart==='function'){const _sm=stadMatchStart;stadMatchStart=function(){_sm();awayApply();clashFix()}}
 
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act^="away"]');if(!el)return;const p=cur();if(!p)return;

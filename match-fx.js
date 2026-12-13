@@ -184,6 +184,9 @@ function specialBanner(t){const b=$('#mbanner');if(!b)return;b.innerHTML=`<div c
 function tickSpecials(){
   if(!M||!M.fx)return;
   if(!M.fx.half&&M.minute>=45){M.fx.half=true;comm('half');sfx('whistle')}
+  // half time: the teams change sides (waits until no chance or shot is in the air)
+  if(M.fx.half&&!M.flip&&!M.chance&&!M.shooting&&!(M.cel&&performance.now()-M.cel.t<M.cel.dur)){
+    M.flip=true;specialBanner('🔄 מחצית שנייה: מחליפים צדדים!');pause(2200)}
   const now=performance.now();
   if(M.fx.wind&&M.minute>M.fx.wind.until)M.fx.wind=null;
   // between events the commentator talks about the play, or asks the pundit
