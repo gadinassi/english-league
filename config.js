@@ -19,7 +19,7 @@ window.APP_CONFIG = {
   adsenseSlot: "6458705245",
 
   // Optional: a Google Apps Script web-app URL (see notify-signup.gs). Every new account sends it a message, and the script e-mails the owner.
-  signupNotifyUrl: "",
+  signupNotifyUrl: "https://script.google.com/macros/s/AKfycbzyPJPPsET_1Vk9AibpUJE8lh6cysls1Rp-zdX3WGWtPo4tQQawMoyS7wURVADun8Qh/exec",
 
   // Internal: the fake e-mail domain used to turn a username into a Firebase login. Never change after launch.
   loginDomain: "students.gadinassi.github.io"
