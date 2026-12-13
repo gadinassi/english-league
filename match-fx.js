@@ -97,7 +97,15 @@ const ANN={
   full:[['That is full time. Thank you for coming, and get home safely.','המשחק הסתיים. תודה שבאתם, ודרך צלחה הביתה.']],
   varchk:[['The referee is checking the video. Please wait.','השופט בודק את הווידאו. נא להמתין.']],
   injury:[['The medical team is coming onto the pitch.','הצוות הרפואי עולה למגרש.']]};
-function announce(kind,id){const L=ANN[kind];if(!L||!M||(id!==undefined&&id!==M.talkId))return;const l=pick(L);showTalk(l[0],l[1],'a');mSay(l[0],'a')}
+// Never repeat a line within one match: pick among the lines not said yet (by their English text); when a group is used up,
+// start it again, but never with the line just said.
+function pickNew(arr,kind){
+  if(!arr||!arr.length)return undefined;if(!M)return pick(arr);
+  const said=M.said||(M.said=new Set());let c=arr.filter(l=>!said.has(l[0]));
+  if(!c.length){arr.forEach(l=>said.delete(l[0]));c=arr.filter(l=>l[0]!==M.lastLine);if(!c.length)c=arr}
+  const l=pick(c);said.add(l[0]);M.lastLine=l[0];return l;
+}
+function announce(kind,id){const L=ANN[kind];if(!L||!M||(id!==undefined&&id!==M.talkId))return;const l=pickNew(L,kind);showTalk(l[0],l[1],'a');mSay(l[0],'a')}
 function showTalk(en,he,who,cls){
   M.comm={en,he,who};M.lastTalk=performance.now();const el=$('#mcommtxt');
   if(el){el.innerHTML=talkHtml(M.comm,cls);el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh')}
@@ -107,12 +115,12 @@ function talkHtml(c,cls){const s=spec(c.who),role=c.who==='a'?'':c.who==='p'?'ה
   return `<span class="who ${c.who==='p'?'p':c.who==='a'?'a':''}">${role}${s.n}</span><span class="en ${cls||''}">${esc(c.en)}</span><span class="he">${esc(c.he)}</span>`}
 // The pundit answers a moment after the commentator; a newer line from the commentator cancels him
 function pundit(kind,id){
-  const P=PUND[kind];if(!P||!M)return;const L=pick(P.f());if(!L)return;
+  const P=PUND[kind];if(!P||!M)return;const L=pickNew(P.f(),kind);if(!L)return;
   if(id!==undefined&&id!==M.talkId)return;
   showTalk(L[0],L[1],'p');mSay(L[0],'p');
 }
 function comm(kind,name){
-  const lines=COMM[kind];if(!lines||!M)return;const L=pick(lines);
+  const lines=COMM[kind];if(!lines||!M)return;const L=pickNew(lines,kind);
   // A Hebrew name inside a spoken English line sounds wrong: say "the player" there, keep the name in the Hebrew line
   const enName=/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(name||'')?name:(kind==='goal'?'our striker':kind==='keepsave'?'our keeper':'the player');
   const en0=L[0].replace('{n}',enName),en=en0.replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase()),he=L[1].replace('{n}',name||'');
