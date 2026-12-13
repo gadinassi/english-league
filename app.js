@@ -137,13 +137,24 @@ function todaySet(p){p=p||cur();if(!p)return null;const d=dayStr();
 function markSolved(p,q){const s=todaySet(p);if(!s||!q)return;[q.key,qid(q)].forEach(k=>{if(k&&!s.has(k)){s.add(k);p.solved.k.push(k)}});
   if(p.solved.k.length>1500){p.solved.k=p.solved.k.slice(-1500);SOLVED=null}}
 const solvedNow=k=>!!(Q_TODAY&&Q_TODAY.has(k));
+// Long-term: an item answered correctly (p.doneQ) is not asked again while there are unseen items left. A wrong answer is
+// not recorded here, and it also leaves doneQ, so it comes back (spaced review). Only the student's own questions use it (Q_TODAY set).
+let DONEQ=null;
+function doneSet(p){p=p||cur();if(!p)return null;if(!Array.isArray(p.doneQ))p.doneQ=[];if(!DONEQ||DONEQ.p!==p||DONEQ.n!==p.doneQ.length)DONEQ={p,n:p.doneQ.length,s:new Set(p.doneQ)};return DONEQ.s}
+function markDone(p,q,ok){const s=doneSet(p);if(!s||!q)return;const ks=[q.key,qid(q)].filter(Boolean);
+  if(ok){let ch=false;ks.forEach(k=>{if(!s.has(k)){s.add(k);p.doneQ.push(k);ch=true}});if(p.doneQ.length>4000){p.doneQ=p.doneQ.slice(-3500);DONEQ=null}else if(ch)DONEQ.n=p.doneQ.length}
+  else if(ks.some(k=>s.has(k))){p.doneQ=p.doneQ.filter(k=>!ks.includes(k));DONEQ=null}}
+const notDone=k=>!(Q_TODAY&&DONEQ&&DONEQ.s.has(k));
 const fresh=k=>(!Q_USED||!Q_USED.has(k))&&!solvedNow(k);
 // The identity of one concrete question: a category can come back in odd-one-out, but with a different odd word.
 const qid=q=>q.uid||q.key;
 const markUsed=(set,q)=>{set.add(q.key);set.add(qid(q))};
 // Pick from items of difficulty d that were not asked yet; widen to any difficulty, then allow repeats only as a last resort.
 function freshPick(items,d,keyOf,dOf){
-  let ok=items.filter(x=>fresh(keyOf(x)));
+  if(Q_TODAY)doneSet();
+  // 1) never answered correctly before, 2) anything not asked in this round / today, 3) last resort: repeats
+  let ok=items.filter(x=>fresh(keyOf(x))&&notDone(keyOf(x)));
+  if(!ok.length)ok=items.filter(x=>fresh(keyOf(x)));
   // everything was solved today: a word from today is better than one from this same round
   if(!ok.length&&Q_TODAY)ok=items.filter(x=>!Q_USED||!Q_USED.has(keyOf(x)));
   const same=ok.filter(x=>dOf(x)===d);
@@ -295,10 +306,10 @@ function answer(correct,chosen){
   if(correct){
     const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1));L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
-    const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);if(typeof wkAdd==='function')wkAdd(p,'c');
+    const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);markDone(p,q,true);if(typeof wkAdd==='function')wkAdd(p,'c');
     if(r==='up')L.moved++;
     if(r==='learnt'){L.learnt++;addCoins(p,10);L.earned+=10;L.gain+=10}
-  }else{L.combo=0;L.srs=srsMark(p,q.key,false)}
+  }else{L.combo=0;L.srs=srsMark(p,q.key,false);markDone(p,q,false)}
   L.results.push(correct);
   if(p.todayCount>=DAILY_GOAL&&p.goalDay!==dayStr()){p.goalDay=dayStr();addCoins(p,100);L.goalBonus=100;setTimeout(()=>toast('יעד יומי הושלם! ‎+100 נקודות'),300)}
   save(p);render();
