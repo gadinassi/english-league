@@ -49,4 +49,43 @@ pund({
   play:[['The passing is nice and clean.','המסירות נקיות ויפות.'],['They need to move into space.','הם צריכים לזוז אל החלל.'],['Good teams talk to each other.','קבוצות טובות מדברות אחת עם השנייה.'],['Look at the shape of the team.','תסתכל על המבנה של הקבוצה.']],
   injury:[['Health first. Football can wait.','הבריאות קודם. הכדורגל יכול לחכות.']]
 });
+
+// ---- round 2: even more lines ----
+add({
+  kickoff:[['The ball is in the middle. We are ready!','הכדור במרכז. אנחנו מוכנים!'],['Eleven players against eleven. Let us enjoy it!','אחד עשר נגד אחד עשר. בואו ניהנה!'],['A sunny day, a full stadium, and a football match!','יום שמשי, אצטדיון מלא ומשחק כדורגל!']],
+  half:[['The teams change sides now.','הקבוצות מחליפות צדדים עכשיו.'],['The coach has a lot to say at half time.','למאמן יש הרבה מה להגיד במחצית.']],
+  full:[['The referee ends the game. Well played, both teams!','השופט מסיים את המשחק. שיחקו יפה, שתי הקבוצות!'],['It is all over. The players shake hands.','הכול נגמר. השחקנים לוחצים ידיים.']],
+  win:[['What a team! They never gave up!','איזו קבוצה! הם לא ויתרו אף פעם!'],['A big win. The fans sing all the way home!','ניצחון גדול. האוהדים שרים כל הדרך הביתה!']],
+  attack:[['A quick pass and they are through!','מסירה מהירה והם עוברים!'],['The winger is flying down the line!','הכנף עף בקו!'],['They are pushing everyone forward!','הם דוחפים את כולם קדימה!'],['A long run, and he looks up!','ריצה ארוכה, והוא מרים את הראש!'],['Danger near our box!','סכנה ליד הרחבה שלנו!'],['A dribble! Can anyone stop him?','כדרור! מישהו יעצור אותו?']],
+  chance:[['The defender slips! This is our chance!','המגן מחליק! זו ההזדמנות שלנו!'],['A through ball! Our striker is running!','כדור עומק! החלוץ שלנו רץ!'],['We have a corner. Everyone in the box!','יש לנו קרן. כולם לרחבה!'],['The keeper is out! Shoot now!','השוער יצא! בעוט עכשיו!'],['Wow, what a chance. Think and answer!','וואו, איזו הזדמנות. תחשבו ותענו!']],
+  goal:[['GOAL! {n} is a hero today!','גול! {n} הוא גיבור היום!'],['GOAL! It is a rocket from {n}!','גול! זה טיל של {n}!'],['GOAL! A smart finish by {n}!','גול! סיום חכם של {n}!'],['GOAL! {n} jumps for joy!','גול! {n} קופץ משמחה!'],['GOAL! One touch, and it is in! {n} is on fire!','גול! נגיעה אחת, וזה בפנים! {n} בוער!'],['GOAL! The team hugs {n}!','גול! הקבוצה מחבקת את {n}!']],
+  against:[['A mistake at the back, and they score.','טעות בהגנה, והם כובשים.'],['They score. Let us stay positive!','הם כובשים. בואו נישאר חיוביים!'],['The keeper had no chance on that one.','לשוער לא היה סיכוי בזה.']],
+  save:[['A great clearance from the defender!','ניקוי נהדר של המגן!'],['He puts his body in the way. Brave!','הוא שם את הגוף בדרך. אמיץ!'],['The ball goes out for a corner.','הכדור יוצא לקרן.'],['Excellent timing by our defender!','תזמון מצוין של המגן שלנו!']],
+  miss:[['The keeper dives to the left and saves!','השוער קופץ שמאלה ומציל!'],['A strong shot, but the keeper holds on.','בעיטה חזקה, אבל השוער מחזיק.'],['He pushes it away! Amazing!','הוא דוחף את זה החוצה! מדהים!']],
+  over:[['He kicked it too hard. Over the goal!','הוא בעט חזק מדי. מעל השער!'],['Oops! That one is for the fans behind the goal.','אופס! זה בשביל האוהדים מאחורי השער.']],
+  wide:[['A bit to the right. So close!','קצת ימינה. כל כך קרוב!'],['It hits the side net. Not in!','זה פוגע ברשת הצדדית. לא בפנים!'],['Oh my! Just a few centimetres!','אוי ואבוי! רק כמה סנטימטרים!']],
+  play:[['A throw-in for our team.','זריקת אאוט לקבוצה שלנו.'],['The referee says: play on!','השופט אומר: ממשיכים!'],['The defender passes it back to the keeper.','המגן מוסר חזרה לשוער.'],['Two players jump for the ball.','שני שחקנים קופצים לכדור.'],['A calm moment. The teams are thinking.','רגע רגוע. הקבוצות חושבות.'],['The captain shouts: stay together!','הקפטן צועק: להישאר ביחד!'],['A long pass to the other side.','מסירה ארוכה לצד השני.'],['They pass the ball around the middle.','הם מוסרים את הכדור באמצע.'],['Our midfielder wins the ball!','הקשר שלנו לוקח את הכדור!'],['The ball is wet and fast today.','הכדור רטוב ומהיר היום.'],['The coach is shouting from the side.','המאמן צועק מהצד.'],['A little trick with the foot. Nice!','תרגיל קטן עם הרגל. יפה!'],['The crowd claps for the team.','הקהל מוחא כפיים לקבוצה.'],['They are running out of time.','נגמר להם הזמן.'],['What a pitch! The grass is perfect.','איזה מגרש! הדשא מושלם.']],
+  tired:[['The players are breathing hard now.','השחקנים נושמים חזק עכשיו.'],['A long game. The legs are getting heavy.','משחק ארוך. הרגליים נהיות כבדות.']],
+  sub:[['A new face on the pitch. Welcome!','פרצוף חדש על המגרש. ברוך הבא!'],['The coach trusts the new player.','המאמן סומך על השחקן החדש.']],
+  oppsub:[['They bring on a fresh player.','הם מכניסים שחקן רענן.']],
+  injury:[['Everyone claps for the injured player.','כולם מוחאים כפיים לשחקן הפצוע.']],
+  keepask:[['A dangerous shot! You decide where to dive!','בעיטה מסוכנת! אתם מחליטים לאן לקפוץ!']]
+});
+ann({
+  kickoff:[['The match is about to start. Please find your seats.','המשחק עומד להתחיל. נא למצוא מקומות ישיבה.']],
+  goal:[['That is a goal! The stadium is shaking!','זה גול! האצטדיון רועד!']],
+  against:[['A goal for the visitors. Please keep supporting our team.','גול לאורחים. נא להמשיך לעודד את הקבוצה שלנו.']],
+  half:[['The second half starts in a few minutes. The teams change sides.','המחצית השנייה מתחילה בעוד כמה דקות. הקבוצות מחליפות צדדים.']],
+  full:[['Thank you, fans! You were wonderful today.','תודה, אוהדים! הייתם נפלאים היום.']],
+  varchk:[['The video referee is looking at the screen.','שופט הווידאו מסתכל על המסך.']]
+});
+pund({
+  goal:[['That goal comes from good practice.','הגול הזה בא מאימון טוב.'],['He waited for the right moment. Clever player.','הוא חיכה לרגע הנכון. שחקן חכם.'],['A team goal. Everybody helped.','גול של קבוצה. כולם עזרו.']],
+  against:[['They must not drop their heads. Plenty of time left.','הם לא צריכים להוריד את הראש. נשאר הרבה זמן.'],['A small mistake, and it costs a goal.','טעות קטנה, וזה עולה בגול.']],
+  save:[['Defending is also an art.','גם הגנה היא אמנות.'],['He was in the right place at the right time.','הוא היה במקום הנכון בזמן הנכון.']],
+  miss:[['A good keeper gives the team confidence.','שוער טוב נותן לקבוצה ביטחון.'],['He hit it well, but not well enough.','הוא בעט טוב, אבל לא מספיק טוב.']],
+  over:[['Breathe, and try again.','לנשום, ולנסות שוב.']],
+  wide:[['Next time he will hit the target.','בפעם הבאה הוא יפגע במסגרת.']],
+  play:[['The best teams are patient.','הקבוצות הכי טובות סבלניות.'],['Watch how they move without the ball.','תסתכלו איך הם זזים בלי כדור.'],['Football is a game of small details.','כדורגל הוא משחק של פרטים קטנים.']]
+});
 })();
