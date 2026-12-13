@@ -962,3 +962,11 @@ body.in-match .site-intro{display:none}
 .mascotbox .masslot{margin:14px 0 6px;font-size:15px}
 .mascotbox .item.masOn{outline:2px solid var(--green,#23824a)}
 .mascotbox .btn.on{background:#fff3c4}
+
+/* ---- progress box and shop tabs ---- */
+.progbox .progtop{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.progbox .progpct{font-size:32px;line-height:1}
+.progbox .progrows{display:grid;gap:6px;margin-top:10px}
+.progbox .progrow{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center;font-size:13px}
+.progbox .progrow .bar{height:8px}
+.shoptabs{position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:8px 0;margin-bottom:8px}
