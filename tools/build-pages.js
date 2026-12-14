@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// Generates the static, crawlable /learn/ section from the game's own content banks + hand-written guides.
+// Run from repo root:  node tools/build-pages.js
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const ROOT=path.join(__dirname,'..'),OUT=path.join(ROOT,'learn'),SITE='https://gadinassi.github.io/english-league';
+const guides=require('./guides.js');
+const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
+sb.window=sb;vm.createContext(sb);
+vm.runInContext(fs.readFileSync(path.join(ROOT,'content-modes.js'),'utf8').split('\n').find(l=>l.startsWith('const parseRows')),sb);
+for(const f of ['content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack5.js']){
+  try{vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8')+'\n;',sb,{filename:f})}catch(e){console.error('skip',f,e.message)}}
+const get=n=>vm.runInContext(`typeof ${n}!=="undefined"?${n}:null`,sb);
+const VOCAB=get('VOCAB'),READING=get('READING');
+const BANDS=[{n:'כיתות ד׳-ה׳',s:'grades-4-5'},{n:'כיתות ו׳-ז׳',s:'grades-6-7'},{n:'כיתות ח׳-ט׳',s:'grades-8-9'}];
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const pages=[];
+function page(file,title,desc,body,crumbs){
+  const url=`${SITE}/learn/${file}`;
+  const html=`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} | ליגת האנגלית</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
+<meta name="google-adsense-account" content="ca-pub-8028256336722063"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:locale" content="he_IL">
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="learn.css"></head><body>
+<header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
+<main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
+<aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
+<footer><a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer></body></html>`;
+  fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
+}
+fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});
+fs.writeFileSync(path.join(OUT,'learn.css'),`:root{--bg:#0f1b2d;--card:#172844;--tx:#eef3fb;--mu:#9fb2cf;--ac:#2fd07a;--bd:#2a3f64}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.75 Rubik,Arial,sans-serif}
+a{color:#7cc4ff}.lh{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:14px 5vw;background:#0a1424;border-bottom:1px solid var(--bd)}
+.brand{font-weight:700;font-size:20px;color:var(--ac);text-decoration:none}.lh nav{display:flex;flex-wrap:wrap;gap:6px 16px}.lh nav a{text-decoration:none;color:var(--tx)}.lh .play{background:var(--ac);color:#06210f;padding:4px 14px;border-radius:20px;font-weight:600}
+main{max-width:860px;margin:0 auto;padding:22px 5vw 50px}h1{font-size:30px;line-height:1.3;margin:.3em 0}h2{font-size:22px;margin:1.6em 0 .4em;color:var(--ac)}
+.lv{color:var(--mu);font-size:14px}.crumbs{color:var(--mu);font-size:14px}.lead{font-size:18px;color:#cfdcf0}
+table{border-collapse:collapse;width:100%;margin:12px 0;background:var(--card);border-radius:10px;overflow:hidden}th,td{padding:8px 12px;border-bottom:1px solid var(--bd);text-align:right}th{background:#1f3558}
+td.en{direction:ltr;text-align:left;font-weight:600}.mist li,.quiz li{margin:6px 0}.mist,.quiz{padding-inline-start:22px}
+details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;font-weight:600}
+.passage{direction:ltr;text-align:left;background:var(--card);padding:14px 18px;border-radius:12px;border-inline-start:4px solid var(--ac)}.q{direction:ltr;text-align:left}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:16px 0}.grid a{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--tx)}.grid a:hover{border-color:var(--ac)}.grid small{display:block;color:var(--mu)}
+.cta{margin-top:36px;background:#123a2a;border:1px solid var(--ac);border-radius:12px;padding:14px 18px}footer{text-align:center;color:var(--mu);padding:24px;border-top:1px solid var(--bd);font-size:14px}.en{direction:ltr;unicode-bidi:embed}
+i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media(max-width:600px){body{font-size:16px}h1{font-size:25px}}`);
+// guides
+guides.forEach(g=>{
+  const sec=g.secs.map(([h,b])=>`<h2>${h}</h2>${b}`).join('');
+  const body=`<article><h1>${esc(g.title)}</h1><p class="lv">${esc(g.lv)}</p><p class="lead">${g.intro}</p>${sec}
+<h2>טעויות נפוצות</h2><ul class="mist">${g.mist.map(m=>`<li class="en-mix">${m}</li>`).join('')}</ul>
+<h2>בדקו את עצמכם</h2><ol class="quiz">${g.quiz.map(([q,a])=>`<li><span class="en">${esc(q)}</span><details><summary>התשובה</summary><span class="en">${esc(a)}</span></details></li>`).join('')}</ol></article>`;
+  page(`${g.slug}.html`,g.title,g.desc,body,g.title);
+});
+// vocabulary
+const topicNote='ברשימה כל מילה עם תרגום לעברית. כדאי לקרוא בקול, לכתוב משפט עם כל מילה ולתרגל במשחק.';
+VOCAB.forEach((arr,i)=>{
+  const seen=new Set(),rows=arr.filter(w=>w&&w.en&&w.he&&!seen.has(w.en.toLowerCase())&&seen.add(w.en.toLowerCase())).sort((a,b)=>a.en.localeCompare(b.en));
+  const letters={};rows.forEach(w=>{const L=w.en[0].toUpperCase();(letters[L]=letters[L]||[]).push(w)});
+  const body=`<article><h1>אוצר מילים באנגלית ל${BANDS[i].n}</h1><p class="lead">${rows.length} מילים נפוצות באנגלית בסדר אלפביתי, עם תרגום לעברית. ${topicNote}</p>
+<p class="lv">קפיצה לאות: ${Object.keys(letters).map(L=>`<a href="#l${L}">${L}</a>`).join(' ')}</p>
+${Object.entries(letters).map(([L,ws])=>`<h2 id="l${L}">${L}</h2><table><tr><th>English</th><th>עברית</th></tr>${ws.map(w=>`<tr><td class="en">${esc(w.en)}</td><td>${esc(w.he)}</td></tr>`).join('')}</table>`).join('')}
+<p>רמות אחרות: ${BANDS.map((b,j)=>j===i?'':`<a href="vocabulary-${b.s}.html">${b.n}</a>`).filter(Boolean).join(' · ')}</p></article>`;
+  page(`vocabulary-${BANDS[i].s}.html`,`אוצר מילים באנגלית ל${BANDS[i].n}`,`רשימת ${rows.length} מילים באנגלית עם תרגום לעברית, בסדר אלפביתי, לתלמידי ${BANDS[i].n}.`,body,`אוצר מילים ${BANDS[i].n}`);
+});
+// reading
+READING.forEach((arr,i)=>{
+  const L=['ABCDEFG'];
+  const items=arr.filter(r=>r&&r.p&&r.q);
+  const body=`<article><h1>הבנת הנקרא באנגלית ל${BANDS[i].n}</h1><p class="lead">${items.length} קטעי קריאה קצרים עם שאלות. קראו את הקטע, ענו על השאלות, ואז לחצו כדי לראות את התשובה.</p>
+${items.map((r,k)=>`<h2 class="en" id="t${k+1}">${k+1}. ${esc(r.t||'')}</h2><div class="passage">${esc(r.p)}</div>${r.q.map((q,j)=>`<div class="q"><p><b>${j+1}. ${esc(q.q)}</b></p><ul>${q.o.map(o=>`<li>${esc(o)}</li>`).join('')}</ul><details><summary>Answer</summary>${esc(q.o[q.a])}</details></div>`).join('')}`).join('')}
+<p>רמות אחרות: ${BANDS.map((b,j)=>j===i?'':`<a href="reading-${b.s}.html">${b.n}</a>`).filter(Boolean).join(' · ')}</p></article>`;
+  page(`reading-${BANDS[i].s}.html`,`הבנת הנקרא באנגלית ל${BANDS[i].n}`,`${items.length} קטעי קריאה באנגלית עם שאלות ותשובות, לתלמידי ${BANDS[i].n}.`,body,`הבנת הנקרא ${BANDS[i].n}`);
+});
+// hub
+const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות ד׳-ט׳, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
+<h2>מדריכי דקדוק</h2><div class="grid">${guides.map(g=>`<a href="${g.slug}.html"><b>${esc(g.title)}</b><small>${esc(g.lv)}</small></a>`).join('')}</div>
+<h2>אוצר מילים</h2><div class="grid">${BANDS.map((b,i)=>`<a href="vocabulary-${b.s}.html"><b>מילים ל${b.n}</b><small>${new Set(VOCAB[i].map(w=>w.en.toLowerCase())).size} מילים עם תרגום</small></a>`).join('')}</div>
+<h2>הבנת הנקרא</h2><div class="grid">${BANDS.map((b,i)=>`<a href="reading-${b.s}.html"><b>קטעי קריאה ל${b.n}</b><small>${READING[i].length} קטעים עם שאלות</small></a>`).join('')}</div>
+<h2>איך ללמוד נכון?</h2><p>עשרה עד חמש עשרה דקות ביום עדיפות על שעה פעם בשבוע. קראו את ההסבר, פתרו את שאלות הבדיקה, ואז תרגלו במשחק, שבו שאלות שטעיתם בהן חוזרות אליכם עד שתשלטו בהן.</p></article>`;
+page('index.html','ללמוד אנגלית: מדריכים, מילים וקריאה','מדריכי דקדוק באנגלית בעברית, רשימות אוצר מילים עם תרגום וקטעי הבנת הנקרא לתלמידי כיתות ד׳-ט׳.',hub,'');
+// site files
+const all=['index.html',...pages.filter(p=>p!=='index.html')].map(p=>`${SITE}/learn/${p}`);
+const top=['',...['about.html','privacy.html']].map(p=>`${SITE}/${p}`);
+fs.writeFileSync(path.join(ROOT,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...top,...all].map(u=>`<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+fs.writeFileSync(path.join(ROOT,'robots.txt'),`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+fs.writeFileSync(path.join(ROOT,'ads.txt'),`google.com, pub-8028256336722063, DIRECT, f08c47fec0942fa0\n`);
+console.log('pages',pages.length,'vocab',VOCAB.map(a=>a.length),'reading',READING.map(a=>a.length));
