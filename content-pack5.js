@@ -3,9 +3,9 @@
    Data lives in content-pack5-b0/b1/b2.js (window.P5[band]). Merged here without touching what already exists:
    exact duplicates of existing words / sentences / passages are skipped. Loaded after content-pack4.js. */
 (function(){
-const P5=window.P5||{};
+const PACKS=[window.P5||{},window.P6||{}];  // pack 6 comes after pack 5, so existing question numbers never move
 const ADD=window.P5_ADDED={vocab:0,grammar:0,reading:0,sentences:0,opposites:0,categories:0};
-[0,1,2].forEach(b=>{
+PACKS.forEach(P5=>[0,1,2].forEach(b=>{
   const x=P5[b];if(!x)return;
   if(x.vocab){const en=new Set(VOCAB[b].map(w=>w.en.toLowerCase())),he=new Set(VOCAB[b].map(w=>w.he));
     x.vocab.trim().split('\n').forEach(l=>{const[e,h,d]=l.split('|').map(s=>s.trim());if(!e||!h||!(+d>=1&&+d<=3))return;const k=e.toLowerCase();
@@ -22,5 +22,5 @@ const ADD=window.P5_ADDED={vocab:0,grammar:0,reading:0,sentences:0,opposites:0,c
   (x.categories||[]).forEach(c=>{const taken=new Set(CATEGORIES[b].flatMap(y=>y.w.map(w=>w.toLowerCase())));
     const words=(c.w||[]).filter(w=>!taken.has(w.toLowerCase()));if(words.length<5||CATEGORIES[b].some(y=>y.he===c.he))return;
     CATEGORIES[b].push({he:c.he,w:words});ADD.categories++});
-});
+}));
 })();
