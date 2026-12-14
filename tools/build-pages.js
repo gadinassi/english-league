@@ -20,13 +20,13 @@ function page(file,title,desc,body,crumbs){
 <title>${esc(title)} | ליגת האנגלית</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
 <meta name="google-adsense-account" content="ca-pub-8028256336722063"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:locale" content="he_IL">
 <link rel="icon" href="../icon.svg"><link rel="stylesheet" href="learn.css"></head><body>
-<header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
+<header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="how-to-play.html">איך משחקים</a><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
 <aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
 <footer><a href="../about.html#contact">יצירת קשר</a> ·<a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer></body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
-fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});
+const KEEP=path.join(ROOT,'.learn-img-keep');if(fs.existsSync(path.join(OUT,'img')))fs.cpSync(path.join(OUT,'img'),KEEP,{recursive:true});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,path.join(OUT,'img'),{recursive:true});fs.rmSync(KEEP,{recursive:true})}
 fs.writeFileSync(path.join(OUT,'learn.css'),`:root{--bg:#0f1b2d;--card:#172844;--tx:#eef3fb;--mu:#9fb2cf;--ac:#2fd07a;--bd:#2a3f64}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.75 Rubik,Arial,sans-serif}
 a{color:#7cc4ff}.lh{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:14px 5vw;background:#0a1424;border-bottom:1px solid var(--bd)}
@@ -38,8 +38,9 @@ td.en{direction:ltr;text-align:left;font-weight:600}.mist li,.quiz li{margin:6px
 details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;font-weight:600}
 .passage{direction:ltr;text-align:left;background:var(--card);padding:14px 18px;border-radius:12px;border-inline-start:4px solid var(--ac)}.q{direction:ltr;text-align:left}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:16px 0}.grid a{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--tx)}.grid a:hover{border-color:var(--ac)}.grid small{display:block;color:var(--mu)}
+figure{margin:16px 0;text-align:center}figure img{max-width:100%;height:auto;border:1px solid var(--bd);border-radius:14px}figcaption{color:var(--mu);font-size:15px;margin-top:8px;text-align:right}
 .cta{margin-top:36px;background:#123a2a;border:1px solid var(--ac);border-radius:12px;padding:14px 18px}footer{text-align:center;color:var(--mu);padding:24px;border-top:1px solid var(--bd);font-size:14px}.en{direction:ltr;unicode-bidi:embed}
-i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media(max-width:600px){body{font-size:16px}h1{font-size:25px}}`);
+i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}body{font-size:16px}h1{font-size:25px}}`);
 // guides
 guides.forEach(g=>{
   const sec=g.secs.map(([h,b])=>`<h2>${h}</h2>${b}`).join('');
@@ -68,8 +69,23 @@ ${items.map((r,k)=>`<h2 class="en" id="t${k+1}">${k+1}. ${esc(r.t||'')}</h2><div
 <p>רמות אחרות: ${BANDS.map((b,j)=>j===i?'':`<a href="reading-${b.s}.html">${b.n}</a>`).filter(Boolean).join(' · ')}</p></article>`;
   page(`reading-${BANDS[i].s}.html`,`הבנת הנקרא באנגלית ל${BANDS[i].n}`,`${items.length} קטעי קריאה באנגלית עם שאלות ותשובות, לתלמידי ${BANDS[i].n}.`,body,`הבנת הנקרא ${BANDS[i].n}`);
 });
+// how-to-play guide with screenshots (images are committed in learn/img, taken from the live game without needing an account)
+const steps=[['01-home','נכנסים לדף הבית','בדף הראשי רואים כמה תלמידים מחוברים עכשיו. אפשר להכנס עם כינוי וסיסמה, או להירשם בכמה שניות. אין צורך במייל או בטלפון.'],
+['02-signup','נרשמים בלי פרטים אישיים','בוחרים כינוי (לא שם מלא), סיסמה, כיתה, שם לקבוצה וצבע. אחרי ההרשמה מקבלים קוד שחזור, כדאי לשמור אותו למקרה ששוכחים סיסמה.'],
+['03-learn-home','לומדים: שיעורים, אתגר יומי ושיחה','בלשונית "לימוד" יש תרגילים בכל הרמות, אתגר יומי שמתחדש כל יום ושיחה באנגלית עם עוזר. כל תשובה נכונה מרוויחה נקודות.'],
+['07-lesson','פותרים תרגיל','סוגי התרגילים משתנים: בניית משפט מהמילים, בחירה מתוך אפשרויות, תרגום והשלמה. שאלה שטעיתם בה תחזור אליכם בהמשך, ושאלה שענית עליה נכון לא תחזור שוב.'],
+['04-team','בונים קבוצה','בלשונית "הקבוצה" בוחרים הרכב, מחליפים שחקנים, ממנים קפטן ומשדרגים. ככל שלומדים יותר, הקבוצה חזקה יותר.'],
+['05-shop','קונים בחנות','בחנות מוצאים שחקנים, מדים, אצטדיון ואווירה וצוות. התשלום הוא בנקודות שהרווחתם בלימוד.'],
+['06-league','משחקים בליגה','בלשונית "הקבוצה" ו"ליגה" מתחרים בחברים ובקבוצות אחרות, אפשר גם להצטרף לליגה פרטית עם קוד וללמוד יחד עם הכיתה.']];
+const hb=`<article><h1>איך משחקים ב״ליגת האנגלית״: מדריך עם תמונות</h1><p class="lv">מדריך למתחילים · בלי צורך להתחבר</p><p class="lead">״ליגת האנגלית״ היא משחק חינמי שבו לומדים אנגלית ובונים קבוצת כדורגל. המדריך הזה מראה בתמונות את השלבים הראשונים, כך שאפשר להבין מה מחכה בפנים עוד לפני שנרשמים.</p>
+${steps.map((x,i)=>`<h2>${i+1}. ${x[1]}</h2><figure><img src="img/${x[0]}.png" alt="${esc(x[1])}" width="390" height="780" loading="lazy"><figcaption>${x[2]}</figcaption></figure>`).join('')}
+<h2>שאלות נפוצות</h2><details><summary>האם צריך לשלם?</summary>לא. המשחק חינמי, והנקודות מרוויחים בלימוד.</details><details><summary>האם צריך מייל או טלפון?</summary>לא. מספיק כינוי וסיסמה. פרטים נוספים ב<a href="../privacy.html">מדיניות הפרטיות</a>.</details><details><summary>באילו מכשירים אפשר לשחק?</summary>בכל דפדפן, בטלפון, בטאבלט ובמחשב. אפשר גם להוסיף את המשחק למסך הבית.</details><details><summary>איזו רמה מתאימה לי?</summary>המשחק מחולק לשלוש רמות: כיתות ד׳-ה׳, ו׳-ז׳ וח׳-ט׳. בוחרים כיתה בהרשמה, והשאלות מותאמות.</details>
+<p><a href="../index.html"><b>מוכנים? לכניסה למשחק ›</b></a></p></article>`;
+fs.mkdirSync(path.join(OUT,'img'),{recursive:true});
+page('how-to-play.html','איך משחקים: מדריך עם תמונות','מדריך מצולם למשחק ליגת האנגלית: הרשמה, לימוד, בניית קבוצה, חנות וליגה, בלי צורך להתחבר.',hb,'איך משחקים');
 // hub
 const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות ד׳-ט׳, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
+<h2>התחלה</h2><div class="grid"><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
 <h2>מדריכי דקדוק</h2><div class="grid">${guides.map(g=>`<a href="${g.slug}.html"><b>${esc(g.title)}</b><small>${esc(g.lv)}</small></a>`).join('')}</div>
 <h2>אוצר מילים</h2><div class="grid">${BANDS.map((b,i)=>`<a href="vocabulary-${b.s}.html"><b>מילים ל${b.n}</b><small>${new Set(VOCAB[i].map(w=>w.en.toLowerCase())).size} מילים עם תרגום</small></a>`).join('')}</div>
 <h2>הבנת הנקרא</h2><div class="grid">${BANDS.map((b,i)=>`<a href="reading-${b.s}.html"><b>קטעי קריאה ל${b.n}</b><small>${READING[i].length} קטעים עם שאלות</small></a>`).join('')}</div>
