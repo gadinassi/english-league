@@ -3,7 +3,7 @@
    The owner reads the text / photo, edits the lines "english - hebrew", sees what would be added
    (duplicates of existing words are skipped), approves -> merged into content/custom (same path as the Excel upload),
    and the request is deleted. Reject = delete. */
-const W={list:null,err:'',edits:{},lvl:{},open:{},busy:false,msg:''};
+const W={list:null,err:'',edits:{},rows:{},lvl:{},open:{},busy:false,msg:''};
 const IMGOK=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 async function loadWords(){
   try{
@@ -20,16 +20,47 @@ function parseWordLines(txt){
     return {e,h};
   });
 }
-function wordRows(id,b){
-  const rows=parseWordLines(W.edits[id]);const chk=SHEETS[0].check;
-  return rows.map(r=>({...r,err:chk([r.e,r.h,b+1,2]).filter(Boolean)[0]||''}));
+// Rows per request: {e,h,on,auto}. They are rebuilt from the textarea, keeping what was already edited/translated.
+const TR={cache:{},busy:{}};
+function syncRows(id,b){
+  const old=W.rows[id]||[],keep=new Map(old.map(r=>[r.e.toLowerCase(),r]));
+  W.rows[id]=parseWordLines(W.edits[id]).map(p=>{const o=keep.get(p.e.toLowerCase());
+    return o?{e:p.e,h:p.h||o.h,on:o.on,auto:p.h?false:o.auto}:{e:p.e,h:p.h,on:true,auto:false}});
+}
+function rowErr(r,b){return SHEETS[0].check([r.e,r.h,b+1,2]).filter(Boolean)[0]||''}
+function rowsOk(id,b){return (W.rows[id]||[]).filter(r=>r.on&&!rowErr(r,b))}
+async function translateWord(e){
+  const k=e.toLowerCase();if(TR.cache[k]!==undefined)return TR.cache[k];
+  try{
+    const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|he&q='+encodeURIComponent(e));
+    const j=await r.json();let t=(j&&j.responseData&&j.responseData.translatedText)||'';
+    if(!/[\u0590-\u05FF]/.test(t)||/MYMEMORY|QUERY LENGTH/i.test(t))t='';
+    return TR.cache[k]=t.replace(/\s+/g,' ').trim();
+  }catch(x){return ''}
+}
+async function autoTranslate(id,onlyMissing=true){
+  if(TR.busy[id])return;TR.busy[id]=true;const card=document.querySelector(`[data-wid="${CSS.escape(id)}"]`);
+  const st=card&&card.querySelector('.wtrs');if(st)st.textContent='מתרגם...';
+  try{
+    for(const r of (W.rows[id]||[])){
+      if(r.h||!r.e)continue;const t=await translateWord(r.e);
+      if(t&&!r.h){r.h=t;r.auto=true;const rr=W.list&&W.list.find(x=>x.id===id);const c=document.querySelector(`[data-wid="${CSS.escape(id)}"]`);if(c)c.querySelector('.wprev').innerHTML=previewHtml(id,W.lvl[id]??(rr?rr.b:0)??0)}
+    }
+  }finally{TR.busy[id]=false;const s2=document.querySelector(`[data-wid="${CSS.escape(id)}"] .wtrs`);if(s2){const miss=(W.rows[id]||[]).filter(r=>!r.h).length;s2.textContent=miss?`לא נמצא תרגום ל-${miss} מילים, אפשר להקליד ידנית.`:''}}
+}
+function sumHtml(id,b){
+  const rows=W.rows[id]||[],ok=rowsOk(id,b),sel=rows.filter(r=>r.on).length;let info='';
+  if(ok.length){const rep=previewMerge({vocab:ok.map(r=>({b,d:2,e:r.e,h:r.h}))},false);info=`ייכנסו <b>${rep.added.vocab}</b> מילים${ok.length-rep.added.vocab?`, ${ok.length-rep.added.vocab} כבר קיימות ותידלגנה`:''}.`}
+  return `נבחרו ${sel} מתוך ${rows.length}. ${sel-ok.length?`${sel-ok.length} מסומנות לא תקינות ולא ייכנסו. `:''}${info}`;
 }
 function previewHtml(id,b){
-  const rows=wordRows(id,b),ok=rows.filter(r=>!r.err);
-  let info='';
-  if(ok.length){const rep=previewMerge({vocab:ok.map(r=>({b,d:2,e:r.e,h:r.h}))},false);info=`ייכנסו <b>${rep.added.vocab}</b> מילים${ok.length-rep.added.vocab?`, ${ok.length-rep.added.vocab} כבר קיימות ותידלגנה`:''}.`}
-  return `<table class="atable"><tbody>${rows.map(r=>`<tr><td dir="ltr">${esc(r.e)}</td><td>${esc(r.h)}</td><td>${r.err?'⚠️ '+esc(r.err):'✓'}</td></tr>`).join('')||'<tr><td>אין שורות</td></tr>'}</tbody></table>
-  <p class="muted" style="font-size:13px">${rows.length-ok.length?`${rows.length-ok.length} שורות לא תקינות לא ייכנסו. `:''}${info}</p>`;
+  const rows=W.rows[id]||[];
+  return `<div class="arow" style="font-size:14px"><button class="btn small ghost" data-wall="${esc(id)}">סימון הכול</button><button class="btn small ghost" data-wnone="${esc(id)}">ניקוי סימון</button><button class="btn small" data-wtr="${esc(id)}">תרגום אוטומטי למילים בלי תרגום</button><span class="muted wtrs"></span></div>
+  <table class="atable"><thead><tr><th>✓</th><th>English</th><th>עברית</th><th></th></tr></thead><tbody>${rows.map((r,i)=>{const er=rowErr(r,b);return `<tr data-wr="${i}"><td><input type="checkbox" data-wck="${esc(id)}|${i}" ${r.on?'checked':''}></td>
+    <td><input dir="ltr" data-wen="${esc(id)}|${i}" value="${esc(r.e)}" style="width:100%;font:inherit"></td>
+    <td><input data-whe="${esc(id)}|${i}" value="${esc(r.h)}" placeholder="תרגום" style="width:100%;font:inherit"></td>
+    <td class="wst">${er?'⚠️ '+esc(er):r.auto?'🤖 אוטומטי, כדאי לבדוק':'✓'}</td></tr>`}).join('')||'<tr><td colspan="4">אין שורות</td></tr>'}</tbody></table>
+  <p class="muted wsum" style="font-size:13px">${sumHtml(id,b)}</p>`;
 }
 function wordsHtml(){
   if(W.list===null&&!W.err)return '<h2 style="margin:28px 0 0">מילים שנשלחו מהאתר</h2><div class="acard"><p class="muted">טוען...</p></div>';
@@ -37,7 +68,7 @@ function wordsHtml(){
   if(W.err)return head+`<div class="aerr" role="alert">${esc(W.err)}</div>`;
   if(!W.list.length)return head+'<div class="acard"><p class="muted">אין בקשות חדשות. הדף לשליחה: <a href="send-words.html" target="_blank">send-words.html</a></p></div>';
   return head+W.list.map(r=>{
-    if(W.edits[r.id]===undefined)W.edits[r.id]=r.txt||'';
+    if(W.edits[r.id]===undefined){W.edits[r.id]=r.txt||'';syncRows(r.id,r.b||0)}
     const b=W.lvl[r.id]??r.b??0,when=r.t&&r.t.toDate?r.t.toDate().toLocaleString('he-IL'):'';
     return `<div class="acard" data-wid="${esc(r.id)}"><div class="arow" style="justify-content:space-between"><b>${esc(when)}</b><span class="muted">${r.img?'📷 עם צילום':'טקסט'}</span></div>
       ${IMGOK(r.img)?`<img src="${r.img}" alt="הצילום שנשלח" class="wimg" data-wzoom="${esc(r.id)}" style="max-width:${W.open[r.id]?'100%':'220px'};border-radius:10px;border:2px solid var(--line);cursor:zoom-in;margin:8px 0"><p class="muted" style="font-size:13px">לחצו על התמונה להגדלה, וכתבו את המילים בתיבה (מילה בכל שורה: english - עברית).</p>`:''}
@@ -46,34 +77,47 @@ function wordsHtml(){
       <div class="wprev">${previewHtml(r.id,b)}</div>
       <div class="arow"><button class="btn primary" data-wok="${esc(r.id)}" ${W.busy?'disabled':''}>אישור והוספה למאגר</button><button class="btn ghost" data-wno="${esc(r.id)}" ${W.busy?'disabled':''}>דחייה ומחיקה</button></div></div>`}).join('');
 }
+const bOf=id=>{const r=W.list.find(x=>x.id===id);return W.lvl[id]??(r?r.b:0)??0};
+function refreshRow(id,i,card){const b=bOf(id),r=W.rows[id][i],tr=card.querySelector(`[data-wr="${i}"]`);
+  tr.querySelector('.wst').textContent=rowErr(r,b)?'⚠️ '+rowErr(r,b):r.auto?'🤖 אוטומטי, כדאי לבדוק':'✓';card.querySelector('.wsum').innerHTML=sumHtml(id,b)}
 document.addEventListener('input',e=>{
-  const id=e.target.dataset&&e.target.dataset.wtxt;if(!id)return;
-  W.edits[id]=e.target.value;const card=e.target.closest('.acard'),r=W.list.find(x=>x.id===id);
-  card.querySelector('.wprev').innerHTML=previewHtml(id,W.lvl[id]??r.b??0);
+  const t=e.target,d=t.dataset||{};
+  if(d.wtxt){const id=d.wtxt;W.edits[id]=t.value;syncRows(id,bOf(id));const card=t.closest('.acard');card.querySelector('.wprev').innerHTML=previewHtml(id,bOf(id));clearTimeout(TR.t);TR.t=setTimeout(()=>autoTranslate(id),900);return}
+  const k=d.wen||d.whe;if(!k)return;const [id,i]=k.split('|');const r=W.rows[id][+i];
+  if(d.wen)r.e=t.value.trim();else{r.h=t.value.trim();r.auto=false}
+  refreshRow(id,+i,t.closest('.acard'));
 });
 document.addEventListener('change',e=>{
-  const id=e.target.dataset&&e.target.dataset.wlvl;if(!id)return;
-  W.lvl[id]=+e.target.value;const card=e.target.closest('.acard');card.querySelector('.wprev').innerHTML=previewHtml(id,W.lvl[id]);
+  const t=e.target,d=t.dataset||{};
+  if(d.wlvl){const id=d.wlvl;W.lvl[id]=+t.value;t.closest('.acard').querySelector('.wprev').innerHTML=previewHtml(id,W.lvl[id]);return}
+  if(d.wck){const [id,i]=d.wck.split('|');W.rows[id][+i].on=t.checked;refreshRow(id,+i,t.closest('.acard'))}
 });
 document.addEventListener('click',async e=>{
+  const g=a=>{const el=e.target.closest(`[${a}]`);return el?el.dataset[a.slice(5)]:null};
   const z=e.target.dataset&&e.target.dataset.wzoom;if(z){W.open[z]=!W.open[z];e.target.style.maxWidth=W.open[z]?'100%':'220px';return}
+  const all=g('data-wall'),none=g('data-wnone'),tr=g('data-wtr');
+  if(all||none){const id=all||none;W.rows[id].forEach(r=>r.on=!!all);const c=e.target.closest('.acard');c.querySelector('.wprev').innerHTML=previewHtml(id,bOf(id));return}
+  if(tr){autoTranslate(tr);return}
   const ok=e.target.closest('[data-wok]'),no=e.target.closest('[data-wno]');if(!ok&&!no||W.busy)return;
   const id=(ok||no).dataset.wok||(ok||no).dataset.wno,r=W.list.find(x=>x.id===id);if(!r)return;
   const F=S.fb.F,ref=F.doc(S.fb.db,'wordRequests',id);
   try{
-    if(no){if(!confirm('למחוק את הבקשה בלי להוסיף מילים?'))return;W.busy=true;await F.deleteDoc(ref);W.msg='הבקשה נמחקה.'}
+    if(no){if(!confirm('למחוק את הבקשה בלי להוסיף מילים?'))return;W.busy=true;await F.deleteDoc(ref);W.msg='הבקשה נמחקה.';delete W.edits[id];delete W.rows[id]}
     else{
-      const b=W.lvl[id]??r.b??0,rows=wordRows(id,b).filter(x=>!x.err);
-      if(!rows.length){alert('אין מילים תקינות להוספה.');return}
+      const b=bOf(id),rows=rowsOk(id,b);
+      if(!rows.length){alert('לא סומנו מילים תקינות להוספה.');return}
       if(!confirm(`להוסיף למאגר ${rows.length} מילים (מילים שכבר קיימות יידלגו)?`))return;
       W.busy=true;render();
       await loadCurrent();
       const {data}=combine((S.current&&S.current.data)||{},{vocab:rows.map(x=>({b,d:2,e:x.e,h:x.h}))},false);
       const clean=stripRows(data),counts={};SHEETS.forEach(s=>counts[s.key]=(clean[s.key]||[]).length);
       await F.setDoc(F.doc(S.fb.db,'content','custom'),{data:clean,counts,updated:Date.now(),by:S.user.email});
-      await F.deleteDoc(ref);await loadCurrent();
-      W.msg='המילים נוספו למאגר. התלמידים יקבלו אותן בכניסה הבאה לאתר.';
+      // Words that were not approved stay in the request (as text); if none are left the request is removed.
+      const left=W.rows[id].filter(x=>!rows.includes(x));
+      if(left.length){await F.updateDoc(ref,{txt:left.map(x=>x.h?x.e+' - '+x.h:x.e).join('\n')});W.msg=`נוספו ${rows.length} מילים. ${left.length} מילים נשארו בבקשה.`}
+      else{await F.deleteDoc(ref);W.msg='המילים נוספו למאגר. התלמידים יקבלו אותן בכניסה הבאה לאתר.'}
+      await loadCurrent();delete W.edits[id];delete W.rows[id];
     }
-    delete W.edits[id];W.busy=false;await loadWords();
+    W.busy=false;await loadWords();
   }catch(err){W.busy=false;W.err='הפעולה נכשלה: '+fbMsg(err);render()}
 });
