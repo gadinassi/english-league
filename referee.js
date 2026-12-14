@@ -2,9 +2,9 @@
 /* ============ THE REFEREE: catches students who guess instead of thinking ============
    A wrong answer given faster than a person could read the question counts as a "guess".
    3 guesses  -> yellow card: the referee appears and 25 points are taken away.
-   3 more     -> red card: no matches or duels until the student finishes one special learning round (8 questions, 6 right).
+   3 more     -> red card: no shop, no matches, no duels until the student completes one topic in the lessons (reads it and passes its practice with 75%).
    p.ref = {d:day, s:guesses since the last card, y:yellow cards today, red:true while sent off}. Yellow resets each day; red stays until the round is passed. */
-const REF={FINE:25,NEED:3,RET_LEN:8,RET_OK:6,
+const REF={FINE:25,NEED:3,
   // minimum seconds to read a question: typed answers are never "fast guesses"
   minMs:q=>({type:0,build:0,spell:0,reading:2500,listen:2800,grammar:1500}[q.type]??1200)};
 function refState(p){const t=dayStr();if(!p.ref||typeof p.ref!=='object')p.ref={d:t,s:0,y:0,red:false};
@@ -51,8 +51,8 @@ function refereeSVG(card){
   return `<div class="modal-bg"><div class="modal refmodal ${red?'red':'yellow'}" role="alertdialog" aria-live="assertive">
     <div class="refstage">${refereeSVG(m.card)}<div class="refbubble"><b>${red?'כרטיס אדום!':'כרטיס צהוב!'}</b><p>${esc(m.say)}</p>
       <p class="refwhy"><b>למה ללמוד?</b> ${esc(m.why)}</p>
-      ${red?'<p>כדי לחזור לשחק: סבב לימוד אחד של '+REF.RET_LEN+' שאלות, עם '+REF.RET_OK+' נכונות לפחות.</p>':`<p class="refmin">-${REF.FINE} נקודות</p>`}</div></div>
-    ${red?`<div class="actions"><button class="btn primary" data-act="refReturn">לסבב החזרה למשחק</button></div>`
+      ${red?'<p><b>בחוץ:</b> החנות, המשחקים והדו-קרבות נעולים. כדי לחזור צריך להשלים נושא אחד בשיעורים: לקרוא את ההסבר ולעבור את התרגול עם 75% נכונות.</p>':`<p class="refmin">${m.info?"":"-"+REF.FINE+" נקודות"}</p>`}</div></div>
+    ${red?`<div class="actions"><button class="btn primary" data-act="refReturn">לשיעורים: בוחרים נושא</button></div>`
           :`<div class="actions"><button class="btn primary" data-act="closeModal">הבנתי, אחשוב לפני שאענה</button></div>`}
   </div></div>`};
 function refShow(card){const p=cur();UI.modal={type:'referee',card,say:refLine(p,card),why:refLine(p,card+'Why')};save(p);renderModal();try{sfx(card==='red'?'whistle3':'whistle')}catch(e){}}
@@ -77,34 +77,57 @@ function refGuess(q,ms){return ms<REF.minMs(q)}
     }
     return r;
   };
-  const fl=window.finishLesson;
-  window.finishLesson=function(){
-    const L=LS.lesson,p=cur();
-    if(L&&L.red&&p){const ok=L.results.filter(Boolean).length,st=refState(p);
-      if(ok>=REF.RET_OK){st.red=false;st.s=0;st.y=0;save(p);L.redBack=true}else L.redFail=ok}
-    return fl.apply(this,arguments);
-  };
-  const rs=window.renderSummary;
-  window.renderSummary=function(){
-    const h=rs.apply(this,arguments),L=LS.lesson;if(!L||!L.red)return h;
-    const msg=L.redBack?`<div class="refnote ok"><b>✅ חזרתם למשחק!</b> השופט מסמן לכם לחזור למגרש.</div>`
-      :`<div class="refnote bad"><b>🟥 עדיין בחוץ.</b> היו ${L.redFail||0} תשובות נכונות, צריך ${REF.RET_OK} מתוך ${REF.RET_LEN}. אפשר לנסות שוב מהמסך הראשי של הלימוד.</div>`;
-    return msg+h};
+  // returning from the red card = finishing a topic lesson (read it, pass the practice with 75%)
+  const ft=window.finishTopic;
+  if(typeof ft==='function')window.finishTopic=function(T){
+    const p=cur(),was=p&&refState(p).red,n=T.qs.length;
+    const r=ft.apply(this,arguments);
+    if(was&&T.right>=Math.ceil(n*.75)){const st=refState(p);st.red=false;st.s=0;st.y=0;save(p);T.redBack=true;render();setTimeout(()=>toast('🟩 חזרתם למשחק! החנות והמשחקים נפתחו'),300)}
+    else if(was)T.redFail=true;
+    return r};
+  const rtd=window.renderTopicDone;
+  if(typeof rtd==='function')window.renderTopicDone=function(T){
+    const h=rtd.apply(this,arguments);
+    if(T.redBack)return `<div class="refnote ok"><b>✅ חזרתם למשחק!</b> השופט מסמן לכם לחזור למגרש.</div>`+h;
+    if(T.redFail)return `<div class="refnote bad"><b>🟥 עדיין בחוץ.</b> צריך ${Math.ceil(T.qs.length*.75)} תשובות נכונות מתוך ${T.qs.length}. קראו שוב את ההסבר ונסו שוב.</div>`+h;
+    return h};
+  const rtl=window.renderTopicList;
+  if(typeof rtl==='function')window.renderTopicList=function(){
+    const h=rtl.apply(this,arguments),p=cur();
+    return p&&refState(p).red?`<div class="refnote bad"><b>🟥 כרטיס אדום.</b> בחרו נושא, קראו את ההסבר ועברו את התרגול (75% נכונות) כדי לחזור לשחק ולהיכנס לחנות.</div>`+h:h};
+  // the shop view itself is closed while sent off
+  const sh=window.renderShop;
+  if(typeof sh==='function')window.renderShop=function(){
+    const p=cur();if(p&&refState(p).red)return `<div class="box refbox red"><h3>🟥 החנות סגורה</h3><p>קיבלתם כרטיס אדום. כדי לפתוח את החנות ולחזור לשחק, השלימו נושא אחד בשיעורים.</p><button class="btn primary" data-act="refReturn">לשיעורים</button></div>`;
+    return sh.apply(this,arguments)};
+  // the red card sits next to the points at the top
+  const rh=window.renderHub;
+  if(typeof rh==='function')window.renderHub=function(){
+    const h=rh.apply(this,arguments),p=cur();if(!p)return h;const st=refState(p);
+    const pill=st.red?'<button class="pill refpill red" data-act="refInfo" title="כרטיס אדום: לחצו לפרטים"><span class="refcardicon red"></span><b>כרטיס אדום</b></button>'
+      :st.y?'<button class="pill refpill yellow" data-act="refInfo" title="כרטיס צהוב: אזהרה"><span class="refcardicon yellow"></span><b>כרטיס צהוב</b></button>':'';
+    const mark='<div class="pill coin"';return pill&&h.includes(mark)?h.replace(mark,pill+mark):h};
   // red card: no matches, no duels, until the round is passed
   function gate(name){const f=window[name];if(typeof f!=='function')return;
     window[name]=function(){const p=cur();if(p&&refState(p).red){refShow('red');return}return f.apply(this,arguments)}}
-  ['startMatch','stadMatchStart','duelSetup'].forEach(gate);
+  ['startMatch','stadMatchStart','stadStart','duelSetup'].forEach(gate);
+  // clicks on the shop tab and on any purchase are stopped before the app sees them
+  window.addEventListener('click',e=>{const p=cur();if(!p||!refState(p).red)return;
+    const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+    if((a==='tab'&&el.dataset.tab==='shop')||['buyItem','buyBoost','buyBall','buyCel','buyPlayer','buyFac','stBuild','hireCoach','masBuy','masAdd','masSwap','buyTeam','buyConfirm'].includes(a)){e.stopImmediatePropagation();e.preventDefault();refShow('red')}},true);
   const rl=window.renderLearnHome;
   if(typeof rl==='function')window.renderLearnHome=function(){
     const h=rl.apply(this,arguments),p=cur();if(!p)return h;
     const st=refState(p);
-    const box=st.red?`<div class="box refbox red"><h3>🟥 כרטיס אדום</h3><p>הוצאתם מהמגרש כי ניחשתם. כדי לחזור לשחק: סבב לימוד של ${REF.RET_LEN} שאלות עם ${REF.RET_OK} תשובות נכונות לפחות.</p><button class="btn primary" data-act="refReturn">התחלת סבב חזרה</button></div>`
+    const box=st.red?`<div class="box refbox red"><h3>🟥 כרטיס אדום</h3><p>הוצאתם מהמגרש כי ניחשתם. החנות והמשחקים נעולים. כדי לחזור: להשלים נושא אחד בשיעורים (לקרוא ולעבור את התרגול עם 75% נכונות).</p><button class="btn primary" data-act="refReturn">לבחירת נושא</button></div>`
       :st.y?`<div class="box refbox yellow"><h3>🟨 כרטיס צהוב</h3><p>קיבלתם אזהרה היום. חושבים לפני שעונים, כי הכרטיס הבא הוא אדום.</p></div>`:'';
     if(!box)return h;const mark='<div class="box"><h3>יעד יומי</h3>';
     return h.includes(mark)?h.replace(mark,box+mark):h.replace('<aside class="side">','<aside class="side">'+box)};
 })();
 document.addEventListener('click',e=>{
+  const info=e.target.closest('[data-act="refInfo"]');
+  if(info){const p=cur();if(!p)return;const st=refState(p);
+    if(st.red)refShow('red');else{UI.modal={type:'referee',card:'yellow',say:'זו אזהרה: עוד כמה ניחושים והכרטיס הבא אדום.',why:'חושבים לפני שעונים, ככה לומדים באמת.',info:true};renderModal()}return}
   const el=e.target.closest('[data-act="refReturn"]');if(!el)return;
-  const p=cur();if(!p)return;UI.modal=null;renderModal();UI.tab='learn';LS.duel=null;LS.flash=null;LS.topic=null;
-  startLesson('words');const L=LS.lesson;if(L&&!L.done){L.red=true;L.len=REF.RET_LEN;render()}
+  const p=cur();if(!p)return;UI.modal=null;renderModal();UI.tab='learn';LS.duel=null;LS.flash=null;LS.lesson=null;topicHome();
 });

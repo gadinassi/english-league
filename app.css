@@ -987,3 +987,7 @@ body.in-match .site-intro{display:none}
 @keyframes refraise{from{transform:translateY(40px) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.refsvg,.refcard{animation:none}}
 .refwhy{background:rgba(47,208,122,.12);border-radius:10px;padding:8px 10px;font-size:15px}
+.refpill{cursor:pointer;display:flex;align-items:center;gap:6px;font:inherit;border:0;color:#fff}
+.refpill.red{background:#c9231c}.refpill.yellow{background:#ffd21f;color:#222}
+.refcardicon{display:inline-block;width:11px;height:16px;border-radius:2px;border:1.5px solid rgba(0,0,0,.35);transform:rotate(8deg)}
+.refcardicon.red{background:#ff4a3f}.refcardicon.yellow{background:#ffe55a}
