@@ -970,3 +970,19 @@ body.in-match .site-intro{display:none}
 .progbox .progrow{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center;font-size:13px}
 .progbox .progrow .bar{height:8px}
 .shoptabs{position:sticky;top:0;z-index:5;background:var(--bg,#fff);padding:8px 0;margin-bottom:8px}
+
+/* ---- referee ---- */
+.refmodal{max-width:440px;text-align:center}
+.refstage{display:flex;gap:10px;align-items:flex-end;justify-content:center;flex-wrap:wrap}
+.refsvg{width:150px;height:auto;flex:none;animation:refpop .45s cubic-bezier(.2,1.4,.4,1) both}
+.refcard{transform-origin:126px 38px;animation:refraise .6s .25s cubic-bezier(.2,1.5,.4,1) both}
+.refbubble{position:relative;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:10px 14px;flex:1;min-width:190px;text-align:right}
+.refbubble b{font-size:20px}.refbubble p{margin:6px 0 0;line-height:1.5}
+.refmodal.red .refbubble{border-color:#e5322b}.refmodal.yellow .refbubble{border-color:#ffd21f}
+.refmin{font-weight:800;color:var(--bad,#e5322b)}
+.refbox.red{border-color:#e5322b}.refbox.yellow{border-color:#ffd21f}
+.refnote{border-radius:14px;padding:12px 14px;margin:0 0 12px;border:2px solid}
+.refnote.ok{background:#e4f7ea;border-color:#2fd07a}.refnote.bad{background:#fde9e7;border-color:#e5584a}
+@keyframes refpop{from{transform:translateY(30px) scale(.7);opacity:0}to{transform:none;opacity:1}}
+@keyframes refraise{from{transform:translateY(40px) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.refsvg,.refcard{animation:none}}
