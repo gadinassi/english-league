@@ -3,7 +3,7 @@
 // Run from repo root:  node tools/build-pages.js
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const ROOT=path.join(__dirname,'..'),OUT=path.join(ROOT,'learn'),SITE='https://gadinassi.github.io/english-league';
-const guides=require('./guides.js');
+const guides=[...require('./guides.js'),...require('./guides2.js')];
 const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
 sb.window=sb;vm.createContext(sb);
 vm.runInContext(fs.readFileSync(path.join(ROOT,'content-modes.js'),'utf8').split('\n').find(l=>l.startsWith('const parseRows')),sb);
@@ -23,7 +23,7 @@ function page(file,title,desc,body,crumbs){
 <header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
 <aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
-<footer><a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer></body></html>`;
+<footer><a href="../about.html#contact">יצירת קשר</a> ·<a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer></body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});
