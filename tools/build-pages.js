@@ -3,7 +3,7 @@
 // Run from repo root:  node tools/build-pages.js
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const ROOT=path.join(__dirname,'..'),OUT=path.join(ROOT,'learn'),SITE='https://gadinassi.github.io/english-league';
-const guides=[...require('./guides.js'),...require('./guides2.js')];
+const guides=[...require('./guides.js'),...require('./guides2.js'),...require('./guides3.js')];
 const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
 sb.window=sb;vm.createContext(sb);
 vm.runInContext(fs.readFileSync(path.join(ROOT,'content-modes.js'),'utf8').split('\n').find(l=>l.startsWith('const parseRows')),sb);
@@ -13,6 +13,19 @@ const get=n=>vm.runInContext(`typeof ${n}!=="undefined"?${n}:null`,sb);
 const VOCAB=get('VOCAB'),READING=get('READING');
 const BANDS=[{n:'כיתות ד׳-ה׳',s:'grades-4-5'},{n:'כיתות ו׳-ז׳',s:'grades-6-7'},{n:'כיתות ח׳-ט׳',s:'grades-8-9'}];
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+const SHARE_BAR=(title,url)=>{const u=encodeURIComponent(url),t=encodeURIComponent(title+' | ליגת האנגלית');
+return `<div class="share" data-title="${esc(title)}" data-url="${url}"><b>שתפו:</b>
+<a class="sh wa" target="_blank" rel="noopener" href="https://wa.me/?text=${t}%20${u}">WhatsApp</a>
+<a class="sh tg" target="_blank" rel="noopener" href="https://t.me/share/url?url=${u}&text=${t}">Telegram</a>
+<a class="sh fb" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a>
+<a class="sh x" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${t}&url=${u}">X</a>
+<a class="sh em" href="mailto:?subject=${t}&body=${u}">מייל</a>
+<a class="sh sm" href="sms:?&body=${t}%20${u}">SMS</a>
+<button class="sh cp" type="button">העתקת קישור</button><button class="sh nat" type="button" hidden>שיתוף…</button></div>`};
+const SHARE_JS=`<script>(function(){var d=document.querySelector('.share');if(!d)return;var url=d.dataset.url,title=d.dataset.title;var n=d.querySelector('.nat');if(navigator.share){n.hidden=false;n.onclick=function(){navigator.share({title:title,url:url}).catch(function(){})}}
+d.querySelector('.cp').onclick=function(){var b=this;function ok(){b.textContent='הועתק ✓';setTimeout(function(){b.textContent='העתקת קישור'},1800)}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(ok,function(){prompt('העתיקו:',url)})}else{prompt('העתיקו:',url)}}})();</script>`;
 const pages=[];
 function page(file,title,desc,body,crumbs){
   const url=`${SITE}/learn/${file}`;
@@ -22,8 +35,9 @@ function page(file,title,desc,body,crumbs){
 <link rel="icon" href="../icon.svg"><link rel="stylesheet" href="learn.css"></head><body>
 <header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="how-to-play.html">איך משחקים</a><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
+${SHARE_BAR(title,url)}
 <aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
-<footer><a href="../about.html#contact">יצירת קשר</a> ·<a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer></body></html>`;
+<footer><a href="../about.html#contact">יצירת קשר</a> ·<a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
 const KEEP=path.join(ROOT,'.learn-img-keep');if(fs.existsSync(path.join(OUT,'img')))fs.cpSync(path.join(OUT,'img'),KEEP,{recursive:true});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,path.join(OUT,'img'),{recursive:true});fs.rmSync(KEEP,{recursive:true})}
@@ -39,6 +53,7 @@ details{background:var(--card);border:1px solid var(--bd);border-radius:10px;pad
 .passage{direction:ltr;text-align:left;background:var(--card);padding:14px 18px;border-radius:12px;border-inline-start:4px solid var(--ac)}.q{direction:ltr;text-align:left}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:16px 0}.grid a{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--tx)}.grid a:hover{border-color:var(--ac)}.grid small{display:block;color:var(--mu)}
 figure{margin:16px 0;text-align:center}figure img{max-width:100%;height:auto;border:1px solid var(--bd);border-radius:14px}figcaption{color:var(--mu);font-size:15px;margin-top:8px;text-align:right}
+.share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:30px 0 10px}.sh{font:inherit;font-size:14px;padding:5px 13px;border-radius:18px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-decoration:none;cursor:pointer}.sh.wa{background:#1f7a46}.sh.tg{background:#1d6fa5}.sh.fb{background:#2a4a8a}.sh.x{background:#222}.sh[hidden]{display:none}
 .cta{margin-top:36px;background:#123a2a;border:1px solid var(--ac);border-radius:12px;padding:14px 18px}footer{text-align:center;color:var(--mu);padding:24px;border-top:1px solid var(--bd);font-size:14px}.en{direction:ltr;unicode-bidi:embed}
 i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}body{font-size:16px}h1{font-size:25px}}`);
 // guides
