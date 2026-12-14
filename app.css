@@ -986,3 +986,4 @@ body.in-match .site-intro{display:none}
 @keyframes refpop{from{transform:translateY(30px) scale(.7);opacity:0}to{transform:none;opacity:1}}
 @keyframes refraise{from{transform:translateY(40px) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.refsvg,.refcard{animation:none}}
+.refwhy{background:rgba(47,208,122,.12);border-radius:10px;padding:8px 10px;font-size:15px}

@@ -9,6 +9,22 @@ const REF={FINE:25,NEED:3,RET_LEN:8,RET_OK:6,
   minMs:q=>({type:0,build:0,spell:0,reading:2500,listen:2800,grammar:1500}[q.type]??1200)};
 function refState(p){const t=dayStr();if(!p.ref||typeof p.ref!=='object')p.ref={d:t,s:0,y:0,red:false};
   if(p.ref.d!==t){p.ref.d=t;p.ref.s=0;p.ref.y=0}return p.ref}
+
+// What the referee says. Each card shows one line about the foul and one about why learning matters.
+// Lines are drawn without repeats (kept in p.ref.u); the pool refills only after every line was used.
+const REF_LINES={
+ yellow:['שמעתי את הלחיצות: מהר מדי, בלי לחשוב. זה ניחוש, וניחוש הוא עבירה.','ראיתי אותך עונה לפני שסיימת לקרוא. כרטיס צהוב!','תשובה אחרי חצי שנייה? כך לא משחקים הוגן.','ניחוש הוא כמו בעיטה עיוורת: לפעמים נכנס, ברוב הפעמים לא.','שריקה! לחיצה בלי לחשוב היא לא לימוד, זו הגרלה.','אני שופט הוגן: מי שחושב מנצח, מי שמנחש מקבל כרטיס.','הכרטיס הזה בא לעזור לך. עוצרים רגע וקוראים את השאלה.','עבירה! עניית שאלה בלי לקרוא אותה פוגעת בעיקר בך.'],
+ yellowWhy:['כשחושבים לפני שעונים, המילה נקבעת בזיכרון. כשמנחשים, היא נעלמת מחר.','אנגלית היא השפה של סרטים, משחקים, מדע ואינטרנט. כל מילה שלומדים באמת פותחת עוד דלת.','מי שמבין ולא מנחש זוכר פי כמה. בחינה אמיתית לא נותנת הזדמנות לנחש.','שחקן טוב מתאמן על הטכניקה ולא על המזל. ככה גם לומדים שפה.','כל תשובה שחשבתם עליה היא אימון אמיתי לשרירי הזיכרון.','אנגלית פותחת לכם עבודות, טיולים וחברים מכל העולם. שווה לעצור לשנייה.','טעות אחרי מחשבה מלמדת אתכם משהו. טעות מניחוש לא מלמדת כלום.','ידע לא אפשר לקנות ולא אפשר להגריל. אפשר רק לבנות אותו, צעד אחרי צעד.'],
+ red:['זה כבר פעם שנייה! כרטיס אדום, יוצאים מהמגרש.','אזהרה אחת כבר קיבלת. עכשיו אין ברירה: כרטיס אדום!','שריקה ארוכה: חוזרים לחדר ההלבשה ללמוד.','ניחוש אחרי אזהרה? כרטיס אדום, בלי ויכוחים.','שחקן שלא מכבד את המשחק יושב בחוץ. אבל תמיד אפשר לחזור.','כרטיס אדום! אבל אין עונש לנצח: סבב לימוד אחד ואתה בחזרה.'],
+ redWhy:['בסבב החזרה תראה שכשחושבים, התשובות מגיעות לבד. זה הסוד של כל שחקן טוב.','הלימוד הוא האימון שלך: בלעדיו גם הקבוצה הכי חזקה לא מנצחת.','מילים שלמדת היום יעזרו לך בכיתה, בציונים ובכל מקום שבו מדברים אנגלית.','כל סבב שעושים בכוונה שווה יותר מעשרה סבבים של ניחושים.','אנגלית שלומדים נשארת איתך לכל החיים. ניחושים נעלמים בעוד דקה.','שחקני העל מתאמנים גם כשקשה. תחשוב על כל תשובה, ותחזור חזק יותר.']
+};
+function refLine(p,key){
+  const st=refState(p);st.u=st.u||{};const pool=REF_LINES[key];
+  let used=Array.isArray(st.u[key])?st.u[key]:[];
+  let left=pool.map((_,i)=>i).filter(i=>!used.includes(i));
+  if(!left.length){used=[];left=pool.map((_,i)=>i)}
+  const i=left[Math.floor(Math.random()*left.length)];st.u[key]=used.concat(i);return pool[i];
+}
 function refereeSVG(card){
   const c=card==='red'?'#e5322b':'#ffd21f';
   return `<svg class="refsvg" viewBox="0 0 170 210" role="img" aria-label="שופט כדורגל מראה כרטיס ${card==='red'?'אדום':'צהוב'}">
@@ -32,14 +48,14 @@ function refereeSVG(card){
   </svg>`}
 (window.MODALS=window.MODALS||{}).referee=m=>{
   const red=m.card==='red';
-  const say=red?'זה כבר פעם נוספת! כרטיס אדום! יוצאים מהמגרש. כדי לחזור לשחק צריך לעבור סבב לימוד אחד, בלי ניחושים.'
-    :`קראתי את התשובות שלכם: מהר מדי, בלי לחשוב. כרטיס צהוב, ומורידים ${REF.FINE} נקודות. אם זה יחזור, הכרטיס הבא אדום.`;
   return `<div class="modal-bg"><div class="modal refmodal ${red?'red':'yellow'}" role="alertdialog" aria-live="assertive">
-    <div class="refstage">${refereeSVG(m.card)}<div class="refbubble"><b>${red?'כרטיס אדום!':'כרטיס צהוב!'}</b><p>${say}</p>${red?'':`<p class="refmin">-${REF.FINE} נקודות</p>`}</div></div>
+    <div class="refstage">${refereeSVG(m.card)}<div class="refbubble"><b>${red?'כרטיס אדום!':'כרטיס צהוב!'}</b><p>${esc(m.say)}</p>
+      <p class="refwhy"><b>למה ללמוד?</b> ${esc(m.why)}</p>
+      ${red?'<p>כדי לחזור לשחק: סבב לימוד אחד של '+REF.RET_LEN+' שאלות, עם '+REF.RET_OK+' נכונות לפחות.</p>':`<p class="refmin">-${REF.FINE} נקודות</p>`}</div></div>
     ${red?`<div class="actions"><button class="btn primary" data-act="refReturn">לסבב החזרה למשחק</button></div>`
           :`<div class="actions"><button class="btn primary" data-act="closeModal">הבנתי, אחשוב לפני שאענה</button></div>`}
   </div></div>`};
-function refShow(card){UI.modal={type:'referee',card};renderModal();try{sfx(card==='red'?'whistle3':'whistle')}catch(e){}}
+function refShow(card){const p=cur();UI.modal={type:'referee',card,say:refLine(p,card),why:refLine(p,card+'Why')};save(p);renderModal();try{sfx(card==='red'?'whistle3':'whistle')}catch(e){}}
 function refGuess(q,ms){return ms<REF.minMs(q)}
 // ---- watch the answers ----
 (function(){
