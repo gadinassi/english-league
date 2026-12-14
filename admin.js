@@ -178,6 +178,7 @@ async function initFb(){
     if(S.user)await loadCurrent();
     render();
     if(S.user&&typeof loadStats==='function')loadStats();
+    if(S.user&&typeof loadWords==='function')loadWords();
   });
 }
 async function loadCurrent(){
@@ -243,6 +244,7 @@ function render(){
   A.innerHTML=`${err}${msg}
    <div class="acard"><div class="arow" style="justify-content:space-between"><span>מחובר: <b dir="ltr">${esc(S.user.email)}</b></span><button class="btn small ghost" id="aOut">יציאה</button></div></div>
    ${typeof statsHtml==='function'?statsHtml():''}
+   ${typeof wordsHtml==='function'?wordsHtml():''}
    <h2 style="margin:28px 0 0">ניהול תוכן</h2>
    <div class="acard"><h2>1. הורדת הטמפלט</h2><p>קובץ אקסל עם גיליון הוראות, גיליון לכל סוג תרגיל ושורות דוגמה.</p><button class="btn green" id="aTpl">הורדת טמפלט אקסל</button></div>
    <div class="acard"><h2>2. העלאת הקובץ</h2><p>הדף בודק כל שורה. בפרסום נוספות רק השורות החדשות, ומה שכבר הועלה נשאר. שום דבר לא עולה לאתר בלי לחיצה על הכפתור.</p>

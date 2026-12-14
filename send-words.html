@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שליחת מילים ללמידה · ליגת האנגלית</title>
+<meta name="description" content="שלחו מילים משיעורי הבית, בטקסט או בצילום, בלי הרשמה. אחרי בדיקה הן נכנסות למאגר המילים של ליגת האנגלית.">
+<meta name="google-adsense-account" content="ca-pub-8028256336722063">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Secular+One&display=swap">
+<link rel="stylesheet" href="app.css?v=12">
+<style>
+  .sw{max-width:640px}.sw label{display:block;font-weight:700;margin:16px 0 6px}
+  .sw textarea,.sw select,.sw input[type=text]{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--surface);color:inherit}
+  .sw textarea{min-height:170px;direction:ltr;text-align:left}
+  .sw .hint{font-size:14px;color:var(--ink-soft);margin:4px 0}
+  .sw .pv img{max-width:100%;border-radius:12px;border:2px solid var(--line);margin-top:8px}
+  .sw .ok{background:#e4f7ea;border:2px solid #2fd07a;border-radius:14px;padding:14px;margin-top:16px}
+  .sw .bad{background:#fde9e7;border:2px solid #e5584a;border-radius:14px;padding:14px;margin-top:16px}
+  .sw .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+  .sw .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
+</style>
+</head>
+<body>
+<main class="wrap sw">
+  <h1>שליחת מילים ללמידה</h1>
+  <p>יש לכם מילים משיעורי הבית? שלחו אותן לנו, בטקסט או בצילום, <b>בלי להירשם</b>. אנחנו בודקים כל בקשה, ואחרי אישור המילים נכנסות למאגר ומופיעות בתרגילים של כל התלמידים.</p>
+  <form id="f" autocomplete="off">
+    <label for="txt">המילים (טקסט)</label>
+    <textarea id="txt" maxlength="3000" placeholder="apple - תפוח&#10;library - ספרייה&#10;borrow"></textarea>
+    <p class="hint">מילה בכל שורה. אפשר עם תרגום לעברית (apple - תפוח) או בלי, ואנחנו נוסיף את התרגום.</p>
+    <label for="img">או צילום של הרשימה</label>
+    <input type="file" id="img" accept="image/*">
+    <div class="pv" id="pv"></div>
+    <p class="hint">צלמו רק את רשימת המילים. <b>לא לשלוח תמונות שיש בהן שם, פנים או פרטים אישיים.</b></p>
+    <label for="lvl">לאיזו רמה?</label>
+    <select id="lvl"><option value="0">כיתות ד׳-ה׳</option><option value="1">כיתות ו׳-ז׳</option><option value="2">כיתות ח׳-ט׳</option></select>
+    <input class="hp" type="text" id="hp" tabindex="-1" aria-hidden="true">
+    <div class="row"><button class="btn primary" id="go" type="submit">שליחה</button><a href="./">חזרה לאתר</a></div>
+  </form>
+  <div id="msg" role="status"></div>
+  <p class="hint" style="margin-top:28px">אנחנו לא מבקשים שם, מייל או טלפון. הבקשות נבדקות ידנית, ולכן ייתכן שיעבור זמן עד שהמילים יופיעו. פרטים ב<a href="privacy.html">מדיניות הפרטיות</a>.</p>
+</main>
+<script src="config.js?v=6"></script>
+<script type="module">
+const $=s=>document.querySelector(s),C=window.APP_CONFIG||{};let img='',fb=null;
+const msg=(h,c)=>{$('#msg').innerHTML=`<div class="${c}">${h}</div>`};
+async function load(){const b='https://www.gstatic.com/firebasejs/10.12.2/';const [a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-firestore.js')]);
+  const app=a.initializeApp(C.firebase,'wordsend');fb={F:f,db:f.getFirestore(app)}}
+// Shrink the photo in the browser so the request stays small (max 1200px, JPEG).
+function shrink(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);
+  const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);let q=.7,d=c.toDataURL('image/jpeg',q);while(d.length>420000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}
+  d.length>600000?rej(new Error('big')):res(d)};im.onerror=()=>rej(new Error('bad'));im.src=u})}
+$('#img').onchange=async e=>{img='';$('#pv').innerHTML='';const f=e.target.files[0];if(!f)return;
+  try{img=await shrink(f);$('#pv').innerHTML=`<img alt="תצוגה מקדימה" src="${img}">`}catch(x){msg('לא הצלחנו לקרוא את התמונה. נסו תמונה אחרת.','bad');e.target.value=''}};
+function today(){try{const k='swSent',d=new Date().toDateString(),o=JSON.parse(localStorage.getItem(k)||'{}');return o.d===d?o:{d,n:0,t:0}}catch(e){return{d:'',n:0,t:0}}}
+$('#f').onsubmit=async e=>{e.preventDefault();if($('#hp').value)return;
+  const txt=$('#txt').value.trim();if(!txt&&!img){msg('כתבו מילים או צרפו צילום.','bad');return}
+  const st=today();if(st.n>=5){msg('שלחתם היום כבר כמה בקשות. נשמח לעוד מחר.','bad');return}
+  if(Date.now()-st.t<30000){msg('אפשר לשלוח שוב בעוד כמה שניות.','bad');return}
+  if(!C.firebase){msg('השליחה לא זמינה כרגע.','bad');return}
+  $('#go').disabled=true;msg('שולח...','ok');
+  try{if(!fb)await load();
+    await fb.F.addDoc(fb.F.collection(fb.db,'wordRequests'),{txt,img,b:+$('#lvl').value,status:'new',t:fb.F.serverTimestamp()});
+    try{localStorage.setItem('swSent',JSON.stringify({d:new Date().toDateString(),n:st.n+1,t:Date.now()}))}catch(x){}
+    $('#f').reset();img='';$('#pv').innerHTML='';msg('<b>תודה!</b> קיבלנו את המילים. אחרי בדיקה הן יתווספו למאגר.','ok')}
+  catch(x){console.error(x);msg('השליחה נכשלה. נסו שוב מאוחר יותר.','bad')}
+  $('#go').disabled=false};
+</script>
+</body>
+</html>

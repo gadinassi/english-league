@@ -37,7 +37,7 @@ function page(file,title,desc,body,crumbs){
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
 ${SHARE_BAR(title,url)}
 <aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
-<footer><a href="../about.html#contact">יצירת קשר</a> ·<a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
+<footer><a href="../send-words.html">שלחו לנו מילים</a> · <a href="../about.html#contact">יצירת קשר</a> · <a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
 const KEEP=path.join(ROOT,'.learn-img-keep');if(fs.existsSync(path.join(OUT,'img')))fs.cpSync(path.join(OUT,'img'),KEEP,{recursive:true});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,path.join(OUT,'img'),{recursive:true});fs.rmSync(KEEP,{recursive:true})}
@@ -95,6 +95,7 @@ const steps=[['01-home','נכנסים לדף הבית','בדף הראשי רוא
 const hb=`<article><h1>איך משחקים ב״ליגת האנגלית״: מדריך עם תמונות</h1><p class="lv">מדריך למתחילים · בלי צורך להתחבר</p><p class="lead">״ליגת האנגלית״ היא משחק חינמי שבו לומדים אנגלית ובונים קבוצת כדורגל. המדריך הזה מראה בתמונות את השלבים הראשונים, כך שאפשר להבין מה מחכה בפנים עוד לפני שנרשמים.</p>
 ${steps.map((x,i)=>`<h2>${i+1}. ${x[1]}</h2><figure><img src="img/${x[0]}.png" alt="${esc(x[1])}" width="390" height="780" loading="lazy"><figcaption>${x[2]}</figcaption></figure>`).join('')}
 <h2>שאלות נפוצות</h2><details><summary>האם צריך לשלם?</summary>לא. המשחק חינמי, והנקודות מרוויחים בלימוד.</details><details><summary>האם צריך מייל או טלפון?</summary>לא. מספיק כינוי וסיסמה. פרטים נוספים ב<a href="../privacy.html">מדיניות הפרטיות</a>.</details><details><summary>באילו מכשירים אפשר לשחק?</summary>בכל דפדפן, בטלפון, בטאבלט ובמחשב. אפשר גם להוסיף את המשחק למסך הבית.</details><details><summary>איזו רמה מתאימה לי?</summary>המשחק מחולק לשלוש רמות: כיתות ד׳-ה׳, ו׳-ז׳ וח׳-ט׳. בוחרים כיתה בהרשמה, והשאלות מותאמות.</details>
+<p>יש לכם מילים משיעורי הבית? <a href="../send-words.html">שלחו אותן לנו</a>, בלי הרשמה, והן יתווספו למאגר.</p>
 <p><a href="../index.html"><b>מוכנים? לכניסה למשחק ›</b></a></p></article>`;
 fs.mkdirSync(path.join(OUT,'img'),{recursive:true});
 page('how-to-play.html','איך משחקים: מדריך עם תמונות','מדריך מצולם למשחק ליגת האנגלית: הרשמה, לימוד, בניית קבוצה, חנות וליגה, בלי צורך להתחבר.',hb,'איך משחקים');
@@ -108,7 +109,7 @@ const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מיל
 page('index.html','ללמוד אנגלית: מדריכים, מילים וקריאה','מדריכי דקדוק באנגלית בעברית, רשימות אוצר מילים עם תרגום וקטעי הבנת הנקרא לתלמידי כיתות ד׳-ט׳.',hub,'');
 // site files
 const all=['index.html',...pages.filter(p=>p!=='index.html')].map(p=>`${SITE}/learn/${p}`);
-const top=['',...['about.html','privacy.html']].map(p=>`${SITE}/${p}`);
+const top=['',...['about.html','privacy.html','send-words.html']].map(p=>`${SITE}/${p}`);
 fs.writeFileSync(path.join(ROOT,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...top,...all].map(u=>`<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(ROOT,'robots.txt'),`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 fs.writeFileSync(path.join(ROOT,'ads.txt'),`google.com, pub-8028256336722063, DIRECT, f08c47fec0942fa0\n`);
