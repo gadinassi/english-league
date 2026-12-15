@@ -129,6 +129,8 @@ window.drawFxUnder=function(g,c){
   F.dust=F.dust.filter(d=>t-d.t<d.life);if(F.dust.length>140)F.dust.splice(0,F.dust.length-140);
   F.dust.forEach(d=>{const a=(t-d.t)/1000,k=(t-d.t)/d.life,q=P(d.x+d.vx*a,d.y+d.vy*a);
     g.fillStyle=`rgba(214,196,150,${.38*(1-k)})`;g.beginPath();g.arc(q[0],q[1],u*q[2]*(.25+k*.55),0,7);g.fill()});
+  // the referee and two assistants (they follow the play, the referee keeps clear of the ball)
+  mcOfficials(g,c);
   // ring + arrow under the player you steer
   if(M.ctlP&&M.ctl&&M.mine[M.ctlP]&&!M.over){const pl=M.mine[M.ctlP],q=P(pl.x,pl.y),s=u*q[2],pulse=1+Math.sin(t/160)*.08;
     g.strokeStyle='#ffcf3a';g.lineWidth=Math.max(2,s*.25);g.beginPath();g.ellipse(q[0],q[1]+s*.1,s*1.7*pulse,s*.62*pulse,0,0,7);g.stroke();
@@ -155,3 +157,20 @@ window.renderMatch=function(){_rm.apply(this,arguments);
   const d=document.createElement('div');d.className='ctlhint';
   d.textContent=coarse?'👆 גררו על המגרש כדי לרוץ עם השחקן, והחליקו לבחירת כיוון':'⌨️ חיצים: ריצה עם השחקן · ←↑→ כיוון בעיטה · Enter לאישור';
   box.appendChild(d);setTimeout(()=>d.remove(),9000)};
+
+/* ---------- referee and assistant referees on the pitch ---------- */
+function mcOfficials(g,c){
+  const F=M.fx,{P,u,t}=c,dt=Math.min(.05,Math.max(0,(t-(F.ot||t))/1000));F.ot=t;
+  if(!F.off){const mk=(x,y,kit,seed)=>Object.assign({x,y,vx:0,vy:0,spd:0,phase:Math.random()*6,face:1,num:'',gk:false,side:0,kit},look(seed));
+    F.off=[mk(.5,.4,'#1b1b1b','ref'),mk(.5,-.045,'#e8c61c','ln1'),mk(.5,1.05,'#e8c61c','ln2')];F.off.forEach(o=>{o.beard=false;o.style=3;o.boots='#121212'})}
+  const B=M.ball,[R,L1,L2]=F.off;
+  const step=(o,tx,ty,sp)=>{const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),vm=.05*sp,want=Math.min(vm,d*sp*1.1),ac=Math.min(1,dt*4);
+    o.vx+=((d>1e-5?dx/d*want:0)-o.vx)*ac;o.vy+=((d>1e-5?dy/d*want:0)-o.vy)*ac;o.x+=o.vx*dt;o.y+=o.vy*dt;o.spd=Math.hypot(o.vx,o.vy);
+    o.phase+=dt*Math.PI*2*(o.spd>.004?1.2+o.spd*8:0);if(Math.abs(o.vx)>.01)o.face=o.vx>0?1:-1};
+  // referee: behind the play, on the far side of the ball from the middle of the pitch
+  step(R,clamp(B.x-(B.x-.5)*.25-.06*(M.poss?-1:1),.1,.9),B.y<.5?B.y+.17:B.y-.17,.9);
+  // assistants stay on their touchline, level with the second-last defender (here: with the ball, a little behind)
+  step(L1,clamp(B.x,.08,.92),-.045,1.1);step(L2,clamp(B.x,.08,.92),1.05,1.1);
+  [L1,R,L2].forEach(o=>{const q=P(o.x,o.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,o,o.kit,null,t,false,'');
+    if(o!==R){g.strokeStyle='#ddd';g.lineWidth=Math.max(1,pu*.12);g.beginPath();g.moveTo(q[0]+pu*1.2*o.face,q[1]-pu*4.2);g.lineTo(q[0]+pu*1.4*o.face,q[1]-pu*5.5);g.stroke();
+      g.fillStyle='#ff3b3b';g.fillRect(q[0]+(o.face>0?pu*1.4:pu*1.4-pu*1.0),q[1]-pu*5.9,pu*1.0,pu*.7)}})}
