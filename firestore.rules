@@ -82,8 +82,6 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
-    // Anonymous daily usage counters (stats/d<YYYYMMDD>): v visits, u browsers, s sign-ups, l logins,
-    // q learning rounds, m matches, d duels. Any visitor may add exactly 1 to one counter; only the owner reads.
     // Gifts between students. id = <sender uid>_<day number since 1970>_<0..4>, checked against the server clock:
     // at most 5 gifts a day per sender, each worth at most 200 points. No free text: msg is an index into a fixed list.
     match /gifts/{id} {
@@ -153,6 +151,8 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Anonymous daily usage counters (stats/d<YYYYMMDD>): v visits, u browsers, s sign-ups, l logins,
+    // q learning rounds, m matches, d duels. Any visitor may add exactly 1 to one counter; only the owner reads.
     match /stats/{day} {
       allow read: if isAdmin();
       allow create: if day.matches('d[0-9]{8}')
