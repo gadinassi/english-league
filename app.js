@@ -939,10 +939,12 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(u*.2,0,u*1.25*sk,u*.4*sk,0,0,7);g.fill();
   g.fillStyle='rgba(0,0,0,.1)';[-1,1].forEach(d=>{g.beginPath();g.ellipse(d*u*1.7,u*.1,u*1.9*sk,u*.26*sk,d*.1,0,7);g.fill()});
   g.translate(0,-jump+bob);g.lineCap='round';g.lineJoin='round';
+  // every player has a slightly different build: height 0.96-1.04, slimmer than the old cartoon shape
+  const bs=.96+(((parseInt(pl.num,10)||7)*37)%9)/100+(pl.gk?.03:0),bsx=bs*.9;g.scale(bsx,bs);
   if(pose==='down'){g.translate(0,-u*.5);g.rotate(f*Math.PI/2*.95+Math.sin(t/160)*.06)}
   if(pose==='flip'){const a=((t/660)%1)*Math.PI*2*f;g.translate(0,-u*2.4);g.rotate(a);g.translate(0,u*2.4)}
   // legs: thigh and shin bend at the knee; sock and boot
-  const crouch=ready?u*.32:0,hipY=-u*1.75+crouch;
+  const crouch=ready?u*.32:0,hipY=-u*2.25+crouch;   // longer legs: closer to real body proportions (legs about half the height)
   if(slide){
     // knee slide: kneeling on the grass, shins flat behind, a little grass flying up
     g.translate(0,u*.7);
@@ -963,7 +965,7 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
     g.fillStyle='#121212';g.beginPath();g.ellipse(fx+f*u*.16,fy-u*.09,u*.4,u*.19,0,0,7);g.fill();
     g.fillStyle='rgba(255,255,255,.55)';g.fillRect(fx+f*u*.16-u*.12,fy-u*.15,u*.24,u*.06)});
   // upper body leans into the run
-  g.translate(0,crouch);g.translate(0,hipY-crouch);g.rotate(lean);g.translate(0,-(hipY-crouch));
+  g.translate(0,crouch);g.translate(0,hipY-crouch);g.rotate(lean);g.translate(0,-(hipY-crouch));g.translate(0,-u*.5);
   g.fillStyle=shorts;rrect(g,-u*.8,-u*2.3,u*1.6,u*.75,u*.2);g.fill();
   g.fillStyle=figShade(g,-u*.8,-u*2.3,u*1.6,u*.75);rrect(g,-u*.8,-u*2.3,u*1.6,u*.75,u*.2);g.fill();
   const armY=cel?-u*4.7:-u*2.35;const asw=moving&&!cel?sw*u*.6:0;
@@ -992,8 +994,8 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   g.lineWidth=Math.max(2,u*.25);g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(pl.num,0,-u*2.8);g.fillStyle='#fff';g.fillText(pl.num,0,-u*2.8);
   arm(1);
   // neck, head, hair
-  const hx=0,hy=-u*4.35,hr=u*.78;
-  g.fillStyle=pl.skin;g.fillRect(-u*.22,-u*3.85,u*.44,u*.3);
+  const hx=0,hy=-u*4.3,hr=u*.58;
+  g.fillStyle=pl.skin;g.fillRect(-u*.2,-u*4.05,u*.4,u*.55);
   g.beginPath();g.arc(hx,hy,hr,0,7);g.fill();
   g.fillStyle=pl.hair;
   if(pl.style===0){g.beginPath();g.arc(hx,hy-u*.05,hr*1.02,Math.PI*1.05,Math.PI*1.95);g.fill()}
@@ -1002,10 +1004,15 @@ function drawFigure(g,x,y,u,pl,col,kit,t,cel,label){
   const hg=g.createRadialGradient(hx-hr*.35,hy-hr*.4,hr*.1,hx,hy,hr*1.05);hg.addColorStop(0,'rgba(255,255,255,.22)');hg.addColorStop(.6,'rgba(255,255,255,0)');hg.addColorStop(1,'rgba(0,0,0,.25)');
   g.fillStyle=hg;g.beginPath();g.arc(hx,hy,hr,0,7);g.fill();
   g.fillStyle='#1a1a1a';g.beginPath();g.arc(hx+f*hr*.38,hy+u*.05,u*.11,0,7);g.arc(hx+f*hr*.02,hy+u*.05,u*.11,0,7);g.fill();
+  // ear, brow, nose and a calm mouth
+  g.fillStyle='rgba(0,0,0,.13)';g.beginPath();g.arc(hx-f*hr*.92,hy+u*.1,u*.13,0,7);g.fill();
+  g.strokeStyle='rgba(30,20,15,.55)';g.lineWidth=u*.07;g.beginPath();g.moveTo(hx+f*hr*.22,hy-u*.12);g.lineTo(hx+f*hr*.55,hy-u*.13);g.moveTo(hx-f*hr*.12,hy-u*.11);g.lineTo(hx+f*hr*.08,hy-u*.12);g.stroke();
+  g.strokeStyle='rgba(0,0,0,.2)';g.beginPath();g.moveTo(hx+f*hr*.38,hy+u*.1);g.lineTo(hx+f*hr*.52,hy+u*.26);g.lineTo(hx+f*hr*.32,hy+u*.27);g.stroke();
+  if(!cel&&pose!=='sad'){g.strokeStyle='rgba(90,40,40,.5)';g.beginPath();g.moveTo(hx+f*hr*.1,hy+u*.4);g.lineTo(hx+f*hr*.45,hy+u*.4);g.stroke()}
   if(cel){g.strokeStyle='#5a1f1f';g.lineWidth=u*.14;g.beginPath();g.arc(hx+f*hr*.2,hy+u*.3,u*.22,0,Math.PI);g.stroke()}
   if(pose==='sad'){g.strokeStyle='#5a1f1f';g.lineWidth=u*.12;g.beginPath();g.arc(hx+f*hr*.2,hy+u*.5,u*.2,Math.PI*1.15,Math.PI*1.85);g.stroke();
     g.fillStyle=pl.skin;[-1,1].forEach(sd=>{g.beginPath();g.arc(sd*u*.55,-u*4.95,u*.24,0,7);g.fill()})}
-  if(label){g.rotate(-lean);g.font=`700 ${Math.round(u*.95)}px Rubik,sans-serif`;g.textAlign='center';const tw2=g.measureText(label).width+u;g.fillStyle='rgba(0,0,0,.6)';rrect(g,-tw2/2,hy-hr-u*1.9,tw2,u*1.25,u*.4);g.fill();g.fillStyle='#fff';g.fillText(label,0,hy-hr-u*1.25)}
+  if(label){g.rotate(-lean);g.scale(1/bsx,1/bs);g.font=`700 ${Math.round(u*.95)}px Rubik,sans-serif`;g.textAlign='center';const tw2=g.measureText(label).width+u;g.fillStyle='rgba(0,0,0,.6)';rrect(g,-tw2/2,hy-hr-u*1.9,tw2,u*1.25,u*.4);g.fill();g.fillStyle='#fff';g.fillText(label,0,hy-hr-u*1.25)}
   g.restore();
 }
 function figShade(g,x,y,w,h){const gr=g.createLinearGradient(x,y,x+w*.5,y+h);gr.addColorStop(0,'rgba(255,255,255,.26)');gr.addColorStop(.45,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(0,0,0,.3)');return gr}
@@ -1107,7 +1114,7 @@ function draw(){
   const fig=([pl,col,kit])=>{const q=P(pl.x,pl.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,pl,col,kit,t,poseOf(pl),pl===scorer?pl.name:M.running&&pl===hold&&!pl.gk?pl.name:'');
     if(typeof drawStam==='function')drawStam(g,q[0],q[1],pu,pl);
     // injured players carry a red cross over the head for the rest of the match
-    if(pl.hurt&&pl.hurt.limp){const cx=q[0],cy=q[1]-pu*6.4;g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,pu*.75,0,7);g.fill();g.fillStyle='#d62f2f';g.fillRect(cx-pu*.45,cy-pu*.15,pu*.9,pu*.3);g.fillRect(cx-pu*.15,cy-pu*.45,pu*.3,pu*.9)}};
+    if(pl.hurt&&pl.hurt.limp){const cx=q[0],cy=q[1]-pu*6.8;g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,pu*.75,0,7);g.fill();g.fillStyle='#d62f2f';g.fillRect(cx-pu*.45,cy-pu*.15,pu*.9,pu*.3);g.fillRect(cx-pu*.15,cy-pu*.45,pu*.3,pu*.9)}};
   all.filter(a=>a[0].y<=B.y).forEach(fig);
   if(typeof drawFxUnder==='function')drawFxUnder(g,fxc);
   const k=Math.min(1,lift/(u*8));
@@ -1231,8 +1238,8 @@ function renderChance(){
           <path d="M14 27L5 37 M42 27l9 10" stroke="${kc}" stroke-width="7" stroke-linecap="round"/><circle cx="4" cy="38" r="5" fill="#ff8a3d" stroke="#b9531c"/><circle cx="52" cy="38" r="5" fill="#ff8a3d" stroke="#b9531c"/>
           <path d="M12 29q0-5 6-6h20q6 1 6 6l-3 25H15z" fill="${kc}"/><path d="M12 29q0-5 6-6h20q6 1 6 6l-3 25H15z" fill="url(#kSh)"/>
           <text x="28" y="44" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="12" fill="#fff" stroke="#000" stroke-width=".5">1</text>
-          <rect x="24.5" y="19" width="7" height="5" fill="#e0a984"/><circle cx="28" cy="12.5" r="9.5" fill="#e9b48f"/><path d="M18.5 12a9.5 9.5 0 0 1 19 0q-4-2.6-9.5-2.6T18.5 12z" fill="#2b1d14"/>
-          <circle cx="24.5" cy="13.5" r="1.2" fill="#1a1a1a"/><circle cx="31.5" cy="13.5" r="1.2" fill="#1a1a1a"/></g></svg>
+          <rect x="24.5" y="19" width="7" height="5" fill="#e0a984"/><circle cx="28" cy="13" r="7.5" fill="#e9b48f"/><path d="M20.5 12.5a7.5 7.5 0 0 1 15 0q-3-2.2-7.5-2.2T20.5 12.5z" fill="#2b1d14"/>
+          <circle cx="25.3" cy="13.8" r="1.05" fill="#1a1a1a"/><circle cx="30.7" cy="13.8" r="1.05" fill="#1a1a1a"/><path d="M26 17.4h4" stroke="#8a4a3a" stroke-width=".8" stroke-linecap="round"/></g></svg>
         <div class="bshadow" style="${E?`transform:translate(${E.x*.92}px,${Math.min(0,E.y*.4)}px) scale(.45);opacity:.25`:''}"></div>
         <svg class="shooter ${shot?'kick':''}" viewBox="0 0 60 92" aria-hidden="true"><defs><linearGradient id="sSh" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>
           <ellipse cx="30" cy="88" rx="17" ry="4" fill="rgba(0,0,0,.3)"/>
@@ -1240,7 +1247,7 @@ function renderChance(){
           <g class="leg"><rect x="30" y="54" width="9" height="30" rx="4" fill="#e9b48f"/><rect x="30" y="68" width="9" height="15" rx="3" fill="#f4f4f4"/><rect x="29" y="80" width="15" height="8" rx="4" fill="#161616"/></g>
           <rect x="16" y="46" width="28" height="13" rx="5" fill="#1d2a22"/><path d="M14 30q0-6 7-6h18q7 0 7 6l-2 20H16z" fill="${mc}"/><path d="M14 30q0-6 7-6h18q7 0 7 6l-2 20H16z" fill="url(#sSh)"/>
           <text x="30" y="42" text-anchor="middle" font-family="Oxanium,monospace" font-weight="800" font-size="13" fill="#fff" stroke="#000" stroke-width=".6">9</text>
-          <circle cx="30" cy="13" r="10" fill="#e9b48f"/><path d="M20 12a10 10 0 0 1 20 0z" fill="#2b1d14"/></svg>
+          <rect x="27" y="20" width="6" height="6" fill="#e0a984"/><circle cx="30" cy="15" r="8" fill="#e9b48f"/><path d="M22 14a8 8 0 0 1 16 0z" fill="#2b1d14"/></svg>
         <div class="ballx" style="${tf(E)}">${MATCH_BALL}</div>
         <div class="zones">${['L','C','R'].map(z=>`<button data-act="${K?'dive':'shoot'}" data-z="${z}" ${shot?'disabled':''} aria-label="${K?'לקפוץ ל':''}${zl[z]}">${shot?'':(K?'🧤 ':'')+zl[z]}</button>`).join('')}</div></div>
       ${shot?`<div style="text-align:left"><button class="btn primary" data-act="afterShot">המשך המשחק &larr;</button></div>`:''}</div></div>`;
