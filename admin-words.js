@@ -74,6 +74,7 @@ function wordsHtml0(){
     return `<div class="acard" data-wid="${esc(r.id)}"><div class="arow" style="justify-content:space-between"><b>${esc(when)}</b><span class="muted">${r.img?'📷 עם צילום':'טקסט'}</span></div>
       ${r.uid?`<label class="arow" style="font-size:14px;background:#e4f7ea;border-radius:10px;padding:6px 10px"><input type="checkbox" data-wmine="${esc(r.id)}" ${W.mine[r.id]===false?'':'checked'}> 🎯 השולח ביקש תרגול אישי: להוסיף את המילים שאושרו כמשימה לשבוע למשתמש ${esc(String(r.uid).slice(0,6))}… (גם מילים שכבר קיימות במאגר)</label>`:''}
       ${IMGOK(r.img)?`<img src="${r.img}" alt="הצילום שנשלח" class="wimg" data-wzoom="${esc(r.id)}" style="max-width:${W.open[r.id]?'100%':'220px'};border-radius:10px;border:2px solid var(--line);cursor:zoom-in;margin:8px 0"><p class="muted" style="font-size:13px">לחצו על התמונה להגדלה, וכתבו את המילים בתיבה (מילה בכל שורה: english - עברית).</p>`:''}
+      ${IMGOK(r.img)?`<div class="arow"><button class="btn ghost" data-wocr="${esc(r.id)}" ${W.busy?'disabled':''}>🔍 זהה טקסט מהצילום</button><span class="muted" style="font-size:13px" data-wocrmsg="${esc(r.id)}"></span></div>`:''}
       <textarea class="wtxt" data-wtxt="${esc(r.id)}" dir="ltr" style="width:100%;min-height:130px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px">${esc(W.edits[r.id])}</textarea>
       <label class="arow" style="font-size:14px">רמה: <select data-wlvl="${esc(r.id)}">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳'].map((n,i)=>`<option value="${i}" ${i===b?'selected':''}>${n}</option>`).join('')}</select></label>
       <div class="wprev">${previewHtml(r.id,b)}</div>
@@ -101,6 +102,7 @@ document.addEventListener('click',async e=>{
   const all=g('data-wall'),none=g('data-wnone'),tr=g('data-wtr');
   if(all||none){const id=all||none;W.rows[id].forEach(r=>r.on=!!all);const c=e.target.closest('.acard');c.querySelector('.wprev').innerHTML=previewHtml(id,bOf(id));return}
   if(tr){autoTranslate(tr);return}
+  const oc=g('data-wocr');if(oc){runOcr(oc,e.target.closest('.acard'));return}
   const ok=e.target.closest('[data-wok]'),no=e.target.closest('[data-wno]');if(!ok&&!no||W.busy)return;
   const id=(ok||no).dataset.wok||(ok||no).dataset.wno,r=W.list.find(x=>x.id===id);if(!r)return;
   const F=S.fb.F,ref=F.doc(S.fb.db,'wordRequests',id);
@@ -183,3 +185,26 @@ document.addEventListener('click',async e=>{
     AS.msg=`${rows.length} מילים הוקצו ל-${uids.length} משתתפים. הן יופיעו אצלם בכניסה הבאה.`;W.edits.ASSIGN='';W.rows.ASSIGN=[];AS.sel.clear();AS.all=false;
   }catch(err){AS.err='ההקצאה נכשלה: '+fbMsg(err)}
   AS.busy=false;render()});
+
+// OCR: read the words from the photo in the browser (Tesseract.js is loaded only when the button is pressed).
+// The text is appended to the box for the admin to correct; nothing is saved until "approve".
+let TESS=null;
+function loadTess(){return TESS||(TESS=new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);
+  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>{TESS=null;rej(new Error('load'))};document.head.appendChild(sc)}))}
+function cleanOcr(t){const seen=new Set(),out=[];
+  String(t||'').split(/\r?\n/).forEach(l=>{l=l.replace(/[|_*•·●○■□▪►»«"“”]/g,' ').replace(/\s+/g,' ').trim();if(!l)return;
+    const m=l.match(/^([A-Za-z][A-Za-z' -]{0,38}?)\s*(?:[-–—:=]\s*)?([\u0590-\u05ff][\u0590-\u05ff ,'׳"\-()]*)?$/);
+    if(!m)return;const e=m[1].trim().toLowerCase(),h=(m[2]||'').trim();if(e.length<2||seen.has(e))return;seen.add(e);out.push(h?e+' - '+h:e)});
+  return out}
+async function runOcr(id,card){
+  const r=W.list.find(x=>x.id===id),msg=card.querySelector('[data-wocrmsg]'),btn=card.querySelector('[data-wocr]');if(!r||!IMGOK(r.img))return;
+  btn.disabled=true;msg.textContent='טוען את מנוע הזיהוי…';
+  try{const T=await loadTess();msg.textContent='מזהה טקסט… (עשוי לקחת כחצי דקה)';
+    const res=await T.recognize(r.img,'eng+heb',{logger:m=>{if(m.status==='recognizing text')msg.textContent='מזהה טקסט… '+Math.round((m.progress||0)*100)+'%'}});
+    const lines=cleanOcr(res&&res.data&&res.data.text);
+    if(!lines.length){msg.textContent='לא זוהו מילים. אפשר להקליד ידנית.';return}
+    const ta=card.querySelector('[data-wtxt]'),cur=ta.value.trim();ta.value=(cur?cur+'\n':'')+lines.join('\n');
+    W.edits[id]=ta.value;syncRows(id,bOf(id));card.querySelector('.wprev').innerHTML=previewHtml(id,bOf(id));
+    msg.textContent=`זוהו ${lines.length} שורות. בדקו ותקנו לפני האישור.`;clearTimeout(TR.t);TR.t=setTimeout(()=>autoTranslate(id),900)
+  }catch(x){msg.textContent='הזיהוי לא זמין כרגע (נדרש חיבור לרשת). אפשר להקליד ידנית.'}
+  finally{btn.disabled=false}}

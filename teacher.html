@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דף מורה · ליגת האנגלית</title>
+<meta name="description" content="דף למורים: מעקב אחרי התלמידים בכיתה והקצאת מילים שבועית לכל הכיתה.">
+<meta name="google-adsense-account" content="ca-pub-8028256336722063">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Secular+One&display=swap">
+<link rel="stylesheet" href="app.css?v=12">
+<style>
+ .tc{max-width:820px}.tc h2{margin-top:26px}
+ .tc table{width:100%;border-collapse:collapse;font-size:15px}.tc th,.tc td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+ .tc th{cursor:pointer;color:var(--ink-soft)}.tc .tw{overflow-x:auto}
+ .tc textarea,.tc select{width:100%;font:inherit;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--surface);color:inherit}
+ .tc textarea{min-height:120px;direction:ltr;text-align:left}
+ .tc .box{border:2px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+ .tc .ok{background:#e4f7ea;border:2px solid #2fd07a;border-radius:12px;padding:10px;margin-top:10px}
+ .tc .bad{background:#fde9e7;border:2px solid #e5584a;border-radius:12px;padding:10px;margin-top:10px}
+ .tc .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}.tc .hint{font-size:14px;color:var(--ink-soft)}
+ .tc .old{color:#c0392b}
+</style>
+</head>
+<body>
+<main class="wrap tc">
+ <h1>דף מורה</h1>
+ <p>כאן רואים את תלמידי הכיתה (ליגה שיצרתם במשחק) ושולחים לכולם רשימת מילים לתרגול השבועי. כדי להיכנס, היכנסו למשחק באותו דפדפן ואז חזרו לכאן.</p>
+ <div id="st" class="hint">טוען…</div>
+ <div id="app" hidden>
+  <label for="lg"><b>בחרו כיתה (ליגה)</b></label><select id="lg"></select>
+  <div class="row"><span id="code" class="hint"></span><button class="btn" id="ref" type="button">רענון</button></div>
+  <h2>התלמידים</h2><div class="tw"><table id="tb"></table></div>
+  <h2>מילים לכל הכיתה</h2>
+  <div class="box">
+   <p class="hint">מילה בכל שורה: <code>apple - תפוח</code>, או בלי תרגום ונוסיף אותו. המילים יופיעו אצל כל תלמיד כמשימה אישית ויחזרו בתרגול במשך 7 ימים.</p>
+   <textarea id="ws" maxlength="3000" placeholder="apple - תפוח&#10;library - ספרייה&#10;borrow"></textarea>
+   <div class="row"><button class="btn primary" id="send" type="button">שליחה לכיתה</button><button class="btn" id="clr" type="button">ביטול המשימה הנוכחית</button></div>
+   <div id="cur" class="hint"></div><div id="msg"></div>
+  </div>
+ </div>
+ <p class="hint" style="margin-top:28px"><a href="./">חזרה למשחק</a> · <a href="learn/worksheets.html">דפי עבודה להדפסה</a></p>
+</main>
+<script src="config.js?v=6"></script>
+<script type="module">
+const $=s=>document.querySelector(s),C=window.APP_CONFIG||{};let fb,me,leagues=[],cur=null,sortK='xp';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const msg=(h,c)=>{$('#msg').innerHTML=h?`<div class="${c}">${h}</div>`:''};
+async function tr(e){try{const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|he&q='+encodeURIComponent(e)),j=await r.json();
+  const t=(j&&j.responseData&&j.responseData.translatedText)||'';return /[֐-׿]/.test(t)?t.slice(0,60):''}catch(x){return ''}}
+function ago(t){if(!t)return '-';const d=Math.floor((Date.now()-t)/864e5);return d<=0?'היום':d===1?'אתמול':`לפני ${d} ימים`}
+async function load(){const b='https://www.gstatic.com/firebasejs/10.12.2/';const [a,f,au]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-firestore.js'),import(b+'firebase-auth.js')]);
+ const app=a.initializeApp(C.firebase);fb={F:f,db:f.getFirestore(app),auth:au.getAuth(app)};
+ await new Promise(r=>{au.onAuthStateChanged(fb.auth,u=>{me=u;r()})})}
+async function init(){
+ if(!C.firebase){$('#st').textContent='הדף זמין רק כשהמשחק מחובר לענן.';return}
+ await load();
+ if(!me){$('#st').innerHTML='לא זוהתה התחברות. <a href="./">היכנסו למשחק</a> ואז חזרו לכאן.';return}
+ const F=fb.F,s=await F.getDoc(F.doc(fb.db,'students',me.uid)),codes=((s.exists()&&s.data().leagues)||(s.exists()&&s.data().profile&&s.data().profile.leagues)||[]);
+ for(const c of codes){try{const d=await F.getDoc(F.doc(fb.db,'leagues',c));if(d.exists()&&d.data().owner===me.uid)leagues.push({code:c,info:d.data()})}catch(e){}}
+ if(!leagues.length){$('#st').innerHTML='לא נמצאו כיתות שיצרתם. במשחק: מועדון ← ליגה ← יצירת ליגה, ואז שתפו את הקוד עם התלמידים.';return}
+ $('#st').hidden=true;$('#app').hidden=false;
+ $('#lg').innerHTML=leagues.map((l,i)=>`<option value="${i}">${esc(l.info.name||l.code)} (${esc(l.code)})</option>`).join('');
+ $('#lg').onchange=show;show()}
+async function show(){cur=leagues[+$('#lg').value];const F=fb.F;$('#code').textContent='קוד הכיתה: '+cur.code;msg('');curAssign();
+ const q=await F.getDocs(F.collection(fb.db,'leagues',cur.code,'members'));cur.rows=q.docs.map(d=>({id:d.id,...d.data()}));table()}
+function table(){const rows=(cur.rows||[]).slice().sort((a,b)=>sortK==='name'?String(a.name).localeCompare(String(b.name),'he'):sortK==='lastSeen'?(b.lastSeen||0)-(a.lastSeen||0):(b[sortK]||0)-(a[sortK]||0));
+ const H=[['name','שם'],['grade','כיתה'],['xp','נקודות'],['correct','תשובות נכונות'],['wk','השבוע'],['lastSeen','נראה לאחרונה']];
+ $('#tb').innerHTML='<tr>'+H.map(h=>`<th data-k="${h[0]}">${h[1]}${sortK===h[0]?' ▾':''}</th>`).join('')+'</tr>'+(rows.length?rows.map(r=>
+  `<tr><td>${esc(r.name)}</td><td>${esc(r.grade||'-')}</td><td>${r.xp||0}</td><td>${r.correct||0}</td><td>${r.wk||r.wkp||0}</td><td class="${Date.now()-(r.lastSeen||0)>6048e5?'old':''}">${ago(r.lastSeen)}</td></tr>`).join(''):'<tr><td colspan="6">עוד אין תלמידים בכיתה.</td></tr>');
+ $('#tb').querySelectorAll('th').forEach(t=>t.onclick=()=>{sortK=t.dataset.k;table()})}
+function curAssign(){const a=cur.info.assign;$('#cur').textContent=a&&a.until>Date.now()?`משימה פעילה: ${a.words.length} מילים, עד ${new Date(a.until).toLocaleDateString('he-IL')}.`:'אין משימה פעילה.'}
+$('#ref').onclick=()=>show();
+$('#send').onclick=async()=>{const lines=$('#ws').value.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,60);if(!lines.length){msg('כתבו לפחות מילה אחת.','bad');return}
+ msg('מכין את המילים…','ok');const words=[];
+ for(const l of lines){const m=l.split(/\s*[-–:\t]\s*/);let e=(m[0]||'').trim().toLowerCase(),h=(m.slice(1).join(' - ')||'').trim();if(!/^[a-z][a-z' -]{0,38}$/.test(e))continue;if(!h)h=await tr(e);if(h)words.push({e,h})}
+ if(!words.length){msg('לא נמצאו מילים תקינות (אנגלית, ותרגום לעברית).','bad');return}
+ try{const t=Date.now(),a={words,t,until:t+7*864e5};await fb.F.updateDoc(fb.F.doc(fb.db,'leagues',cur.code),{assign:a});cur.info.assign=a;curAssign();
+  msg(`נשלחו ${words.length} מילים לכיתה. הן יופיעו אצל התלמידים בכניסה הבאה למשחק.`,'ok');$('#ws').value=''}catch(e){msg('השמירה נכשלה. ודאו שפורסמו חוקי Firestore העדכניים.','bad')}};
+$('#clr').onclick=async()=>{try{await fb.F.updateDoc(fb.F.doc(fb.db,'leagues',cur.code),{assign:fb.F.deleteField()});delete cur.info.assign;curAssign();msg('המשימה בוטלה.','ok')}catch(e){msg('הביטול נכשל.','bad')}};
+init().catch(()=>{$('#st').textContent='שגיאה בטעינה. נסו שוב מאוחר יותר.'});
+</script>
+</body>
+</html>

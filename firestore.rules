@@ -25,7 +25,12 @@ service cloud.firestore {
                     && request.resource.data.name is string
                     && request.resource.data.name.size() <= 30
                     && (!('public' in request.resource.data) || request.resource.data.public is bool);
-      allow update, delete: if request.auth != null && resource.data.owner == request.auth.uid;
+      // The owner (the teacher) may also attach a weekly word task for the class: assign = {words: [{e, h}], t, until}.
+      allow update: if request.auth != null && resource.data.owner == request.auth.uid
+                    && (!('assign' in request.resource.data)
+                        || (request.resource.data.assign is map && request.resource.data.assign.words is list
+                            && request.resource.data.assign.words.size() <= 60));
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
 
       // League table rows: everyone in the league can read; each student writes only their own row.
       // The league owner may remove a row.

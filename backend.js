@@ -612,6 +612,20 @@ const Backend = (() => {
     try { const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'userWords', uid)); return snap.exists() ? snap.data() : null } catch (e) { return null }
   }
 
+  // Words a teacher (the league owner) assigned to the class: leagues/<code>.assign = {words:[{e,h}], t, until}
+  async function leagueAssign() {
+    if (mode !== 'cloud' || !fb || !uid || !profile) return [];
+    const out = [];
+    for (const code of (profile.leagues || []).slice(0, 10)) {
+      try {
+        const s = await fb.F.getDoc(fb.F.doc(fb.db, 'leagues', code)), a = s.exists() && s.data().assign;
+        if (a && Array.isArray(a.words) && a.until > Date.now())
+          a.words.slice(0, 60).forEach(w => { if (w && w.e && w.h) out.push({ e: String(w.e).slice(0, 40), h: String(w.h).slice(0, 60), t: a.t || 0, until: a.until }) });
+      } catch (e) { }
+    }
+    return out;
+  }
+
   async function claimGifts() {
     if (!profile) return [];
     const me = giftMe();
@@ -684,7 +698,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, pushCreds, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    myWords, ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
+    myWords, leagueAssign, ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),

@@ -8,13 +8,14 @@ const MW={CHANCE:.33,ROUND:12};
 function mwActive(p){const now=Date.now();return (p&&Array.isArray(p.myWords)?p.myWords:[]).filter(w=>w&&w.e&&w.h&&w.until>now)}
 async function mwSync(){
   const p=cur();if(!p||UI.view!=='hub'||!Backend.myWords)return;
-  const d=await Backend.myWords();if(!d||!Array.isArray(d.words))return;
+  const d=await Backend.myWords(),lw=Backend.leagueAssign?await Backend.leagueAssign():[];
+  const all=(d&&Array.isArray(d.words)?d.words:[]).concat(lw);if(!all.length)return;
   const now=Date.now(),mine=Array.isArray(p.myWords)?p.myWords.filter(w=>w.until>now):[];let added=0;
-  d.words.forEach(w=>{if(!w||!w.e||!w.h||!(w.until>now))return;
+  all.forEach(w=>{if(!w||!w.e||!w.h||!(w.until>now))return;
     const k=mine.find(x=>x.e.toLowerCase()===String(w.e).toLowerCase());
     if(!k){mine.push({e:String(w.e).slice(0,40),h:String(w.h).slice(0,60),t:w.t,until:w.until,n:0});added++}
     else if(w.t>(k.t||0)){k.h=String(w.h).slice(0,60);k.t=w.t;k.until=w.until;k.n=0;added++}});
-  p.myWords=mine.slice(-150);if(added){save(p);toast(`📝 ${added} מילים ששלחתם מחכות לכם כמשימה לשבוע`);render()}else if(p.myWords.length!==(d.words||[]).length)save(p);
+  p.myWords=mine.slice(-150);if(added){save(p);toast(`📝 ${added} מילים חדשות מחכות לכם כמשימה לשבוע`);render()}else if(p.myWords.length!==all.length)save(p);
 }
 function mwQuestion(p,w){
   const types=['en2he','he2en','missing','spell'];if(canSpeak())types.push('listen');

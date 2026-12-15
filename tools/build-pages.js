@@ -36,7 +36,7 @@ function page(file,title,desc,body,crumbs){
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
 ${SHARE_BAR(title,url)}
 <aside class="cta"><b>רוצים לתרגל בכיף?</b> ב״ליגת האנגלית״ עונים על שאלות, מנצחים במשחקי כדורגל ובונים קבוצה משלכם. בחינם. <a href="../index.html">לכניסה למשחק ›</a></aside></main>
-<footer><a href="../send-words.html">שלחו לנו מילים</a> · <a href="../about.html#contact">יצירת קשר</a> · <a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
+<footer><a href="../send-words.html">שלחו לנו מילים</a> · <a href="../teacher.html">למורים</a> · <a href="../about.html#contact">יצירת קשר</a> · <a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
 const KEEPD=['img','pdf'],KEEP=path.join(ROOT,'.learn-keep');KEEPD.forEach(d=>{if(fs.existsSync(path.join(OUT,d)))fs.cpSync(path.join(OUT,d),path.join(KEEP,d),{recursive:true})});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,OUT,{recursive:true});fs.rmSync(KEEP,{recursive:true})}
@@ -113,7 +113,7 @@ const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מיל
 page('index.html','ללמוד אנגלית: מדריכים, מילים וקריאה','מדריכי דקדוק באנגלית בעברית, רשימות אוצר מילים עם תרגום וקטעי הבנת הנקרא לתלמידי כיתות ד׳-ט׳.',hub,'');
 // site files
 const all=['index.html',...pages.filter(p=>p!=='index.html')].map(p=>`${SITE}/learn/${p}`);
-const top=['',...['about.html','privacy.html','send-words.html']].map(p=>`${SITE}/${p}`);
+const top=['',...['about.html','privacy.html','send-words.html','teacher.html']].map(p=>`${SITE}/${p}`);
 fs.writeFileSync(path.join(ROOT,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...top,...all].map(u=>`<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(ROOT,'robots.txt'),`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 fs.writeFileSync(path.join(ROOT,'ads.txt'),`google.com, pub-8028256336722063, DIRECT, f08c47fec0942fa0\n`);
