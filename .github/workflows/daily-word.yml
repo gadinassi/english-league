@@ -1,0 +1,23 @@
+name: Daily word
+# Rebuilds the static /learn pages every day so "word of the day" changes by itself (and picks up new questions).
+on:
+  schedule:
+    - cron: '10 0 * * *'   # 00:10 UTC = 02:10 / 03:10 Israel
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node tools/build-pages.js
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Daily rebuild of /learn pages" && git push)

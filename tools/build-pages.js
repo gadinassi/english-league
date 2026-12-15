@@ -6,8 +6,7 @@ const ROOT=path.join(__dirname,'..'),OUT=path.join(ROOT,'learn'),SITE='https://g
 const guides=[...require('./guides.js'),...require('./guides2.js'),...require('./guides3.js')];
 const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
 sb.window=sb;vm.createContext(sb);
-vm.runInContext(fs.readFileSync(path.join(ROOT,'content-modes.js'),'utf8').split('\n').find(l=>l.startsWith('const parseRows')),sb);
-for(const f of ['content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack7-b0.js','content-pack7-b1.js','content-pack7-b2.js','content-pack5.js']){
+for(const f of ['content-modes.js','content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack7-b0.js','content-pack7-b1.js','content-pack7-b2.js','content-pack5.js']){
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8')+'\n;',sb,{filename:f})}catch(e){console.error('skip',f,e.message)}}
 const get=n=>vm.runInContext(`typeof ${n}!=="undefined"?${n}:null`,sb);
 const VOCAB=get('VOCAB'),READING=get('READING');
@@ -40,7 +39,7 @@ ${SHARE_BAR(title,url)}
 <footer><a href="../send-words.html">שלחו לנו מילים</a> · <a href="../about.html#contact">יצירת קשר</a> · <a href="../about.html">אודות</a> · <a href="../privacy.html">מדיניות פרטיות</a> · <a href="index.html">כל המדריכים</a></footer>${SHARE_JS}</body></html>`;
   fs.writeFileSync(path.join(OUT,file),html);pages.push(file);
 }
-const KEEP=path.join(ROOT,'.learn-img-keep');if(fs.existsSync(path.join(OUT,'img')))fs.cpSync(path.join(OUT,'img'),KEEP,{recursive:true});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,path.join(OUT,'img'),{recursive:true});fs.rmSync(KEEP,{recursive:true})}
+const KEEPD=['img','pdf'],KEEP=path.join(ROOT,'.learn-keep');KEEPD.forEach(d=>{if(fs.existsSync(path.join(OUT,d)))fs.cpSync(path.join(OUT,d),path.join(KEEP,d),{recursive:true})});fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});if(fs.existsSync(KEEP)){fs.cpSync(KEEP,OUT,{recursive:true});fs.rmSync(KEEP,{recursive:true})}
 fs.writeFileSync(path.join(OUT,'learn.css'),`:root{--bg:#0f1b2d;--card:#172844;--tx:#eef3fb;--mu:#9fb2cf;--ac:#2fd07a;--bd:#2a3f64}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.75 Rubik,Arial,sans-serif}
 a{color:#7cc4ff}.lh{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:14px 5vw;background:#0a1424;border-bottom:1px solid var(--bd)}
@@ -103,9 +102,10 @@ fs.mkdirSync(path.join(OUT,'img'),{recursive:true});
 page('how-to-play.html','איך משחקים: מדריך עם תמונות','מדריך מצולם למשחק ליגת האנגלית: הרשמה, לימוד, בניית קבוצה, חנות וליגה, בלי צורך להתחבר.',hb,'איך משחקים');
 const GRAMMAR=get('GRAMMAR');
 require('./worksheets.js')({page,esc,BANDS,VOCAB,READING,GRAMMAR,SETS:{vocab:5,grammar:4,reading:3}});
+require('./daily-word.js')({page,esc,BANDS,VOCAB,SENTENCES:get('SENTENCES'),fs,path,OUT,today:new Date(Date.UTC(...(()=>{const n=new Date();return [n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()]})()))});
 // hub
 const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות ד׳-ט׳, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
-<h2>התחלה</h2><div class="grid"><a href="worksheets.html"><b>דפי עבודה להדפסה</b><small>אוצר מילים, דקדוק וקריאה, עם תשובות</small></a><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
+<h2>התחלה</h2><div class="grid"><a href="word-of-the-day.html"><b>המילה היומית</b><small>מילה חדשה בכל יום עם הגייה</small></a><a href="worksheets.html"><b>דפי עבודה להדפסה</b><small>אוצר מילים, דקדוק וקריאה, עם תשובות</small></a><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
 <h2>מדריכי דקדוק</h2><div class="grid">${guides.map(g=>`<a href="${g.slug}.html"><b>${esc(g.title)}</b><small>${esc(g.lv)}</small></a>`).join('')}</div>
 <h2>אוצר מילים</h2><div class="grid">${BANDS.map((b,i)=>`<a href="vocabulary-${b.s}.html"><b>מילים ל${b.n}</b><small>${new Set(VOCAB[i].map(w=>w.en.toLowerCase())).size} מילים עם תרגום</small></a>`).join('')}</div>
 <h2>הבנת הנקרא</h2><div class="grid">${BANDS.map((b,i)=>`<a href="reading-${b.s}.html"><b>קטעי קריאה ל${b.n}</b><small>${READING[i].length} קטעים עם שאלות</small></a>`).join('')}</div>
