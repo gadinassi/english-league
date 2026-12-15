@@ -63,7 +63,7 @@ function previewHtml(id,b){
     <td class="wst">${er?'⚠️ '+esc(er):r.auto?'🤖 אוטומטי, כדאי לבדוק':'✓'}</td></tr>`}).join('')||'<tr><td colspan="4">אין שורות</td></tr>'}</tbody></table>
   <p class="muted wsum" style="font-size:13px">${sumHtml(id,b)}</p>`;
 }
-function wordsHtml(){
+function wordsHtml0(){
   if(W.list===null&&!W.err)return '<h2 style="margin:28px 0 0">מילים שנשלחו מהאתר</h2><div class="acard"><p class="muted">טוען...</p></div>';
   const head='<h2 style="margin:28px 0 0">מילים שנשלחו מהאתר</h2>'+(W.msg?`<div class="aok" role="status">${esc(W.msg)}</div>`:'');
   if(W.err)return head+`<div class="aerr" role="alert">${esc(W.err)}</div>`;
@@ -131,3 +131,55 @@ document.addEventListener('click',async e=>{
     W.busy=false;await loadWords();
   }catch(err){W.busy=false;W.err='הפעולה נכשלה: '+fbMsg(err);render()}
 });
+
+// ---- the owner can hand a set of words to any participant (or to everyone) as their personal week task ----
+const AS={open:false,users:null,sel:new Set(),all:false,q:'',busy:false,msg:'',err:''};
+W.edits.ASSIGN='';W.rows.ASSIGN=[];W.lvl.ASSIGN=0;
+function wordsHtml(){return wordsHtml0()+assignHtml()}
+function asList(){
+  const q=AS.q.trim().toLowerCase(),us=(AS.users||[]).filter(u=>!q||u.n.toLowerCase().includes(q));
+  return us.map(u=>`<label class="arow" style="font-size:14px"><input type="checkbox" data-asu="${esc(u.id)}" ${AS.sel.has(u.id)?'checked':''}> ${esc(u.n||'(ללא שם)')} <span class="muted">· ${esc(u.id.slice(0,6))}</span></label>`).join('')||'<span class="muted">לא נמצאו משתתפים</span>'}
+function asCount(){return AS.all?(AS.users||[]).length:AS.sel.size}
+function assignHtml(){
+  const head='<h2 style="margin:28px 0 0">מילים לתרגול אישי של משתתפים</h2>';
+  if(!AS.open)return head+`<div class="acard"><p class="muted">כתבו רשימת מילים והקצו אותה למשתמש מסוים או לכל המשתתפים. המילים יופיעו אצלם כמשימה לשבוע ויחזרו בתרגילים.</p><button class="btn" data-asopen>➕ הקצאת מילים</button></div>`;
+  return head+(AS.msg?`<div class="aok" role="status">${esc(AS.msg)}</div>`:'')+(AS.err?`<div class="aerr" role="alert">${esc(AS.err)}</div>`:'')+`<div class="acard" data-wid="ASSIGN">
+    <textarea class="wtxt" data-wtxt="ASSIGN" dir="ltr" placeholder="apple - תפוח&#10;library" style="width:100%;min-height:110px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px">${esc(W.edits.ASSIGN)}</textarea>
+    <label class="arow" style="font-size:14px">רמה: <select data-wlvl="ASSIGN">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳'].map((n,i)=>`<option value="${i}" ${i===W.lvl.ASSIGN?'selected':''}>${n}</option>`).join('')}</select></label>
+    <div class="wprev">${previewHtml('ASSIGN',W.lvl.ASSIGN)}</div>
+    <h3 style="margin:14px 0 4px">למי?</h3>
+    ${AS.users===null?'<p class="muted">טוען משתתפים...</p>':`<label class="arow"><input type="checkbox" data-asall ${AS.all?'checked':''}> לכל המשתתפים (${AS.users.length})</label>
+    <input type="search" data-asq placeholder="חיפוש לפי שם" value="${esc(AS.q)}" style="width:100%;font:inherit;padding:6px 10px;border:2px solid var(--line);border-radius:10px;margin:6px 0">
+    <div class="aslist" style="max-height:200px;overflow:auto">${asList()}</div>`}
+    <p class="muted ascount">${asCount()} משתתפים נבחרו</p>
+    <div class="arow"><button class="btn primary" data-asgo ${AS.busy?'disabled':''}>הוספה כמשימה לשבוע</button><button class="btn ghost" data-asclose>סגירה</button></div></div>`}
+async function asLoadUsers(){
+  try{const F=S.fb.F,snap=await F.getDocs(F.query(F.collection(S.fb.db,'scores'),F.orderBy('all','desc'),F.limit(500)));
+    AS.users=snap.docs.map(d=>({id:d.id,n:String((d.data()||{}).n||'')}));AS.err=''}
+  catch(e){AS.users=[];AS.err='טעינת המשתתפים נכשלה: '+fbMsg(e)}
+  render()}
+document.addEventListener('input',e=>{
+  if(e.target.dataset&&e.target.dataset.asq!==undefined){AS.q=e.target.value;e.target.closest('.acard').querySelector('.aslist').innerHTML=asList()}});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset||{},card=e.target.closest&&e.target.closest('.acard');
+  if(d.asall!==undefined){AS.all=e.target.checked;card.querySelector('.ascount').textContent=asCount()+' משתתפים נבחרו'}
+  else if(d.asu){e.target.checked?AS.sel.add(d.asu):AS.sel.delete(d.asu);card.querySelector('.ascount').textContent=asCount()+' משתתפים נבחרו'}});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-asopen]')){AS.open=true;AS.msg='';render();if(AS.users===null)asLoadUsers();return}
+  if(e.target.closest('[data-asclose]')){AS.open=false;render();return}
+  if(!e.target.closest('[data-asgo]')||AS.busy)return;
+  const b=W.lvl.ASSIGN,rows=rowsOk('ASSIGN',b),uids=AS.all?(AS.users||[]).map(u=>u.id):[...AS.sel];
+  if(!rows.length){alert('אין מילים תקינות (סמנו והשלימו תרגום).');return}
+  if(!uids.length){alert('בחרו לפחות משתתף אחד.');return}
+  if(!confirm(`להקצות ${rows.length} מילים ל-${uids.length} משתתפים כמשימה לשבוע?`))return;
+  AS.busy=true;AS.err='';render();
+  try{
+    const F=S.fb.F,now=Date.now(),mine=rows.map(x=>({e:x.e,h:x.h,t:now,until:now+WEEK})),out=[];
+    for(let i=0;i<uids.length;i+=25){await Promise.all(uids.slice(i,i+25).map(async uid=>{
+      const old=await F.getDoc(F.doc(S.fb.db,'userWords',uid)),prev=old.exists()?(old.data().words||[]):[];
+      const live=prev.filter(w=>w.until>now&&!mine.some(m=>m.e.toLowerCase()===String(w.e).toLowerCase()));
+      out.push([uid,live.concat(mine).slice(-150)])}))}
+    for(let i=0;i<out.length;i+=400){const bt=F.writeBatch(S.fb.db);out.slice(i,i+400).forEach(([uid,words])=>bt.set(F.doc(S.fb.db,'userWords',uid),{words,updated:now}));await bt.commit()}
+    AS.msg=`${rows.length} מילים הוקצו ל-${uids.length} משתתפים. הן יופיעו אצלם בכניסה הבאה.`;W.edits.ASSIGN='';W.rows.ASSIGN=[];AS.sel.clear();AS.all=false;
+  }catch(err){AS.err='ההקצאה נכשלה: '+fbMsg(err)}
+  AS.busy=false;render()});
