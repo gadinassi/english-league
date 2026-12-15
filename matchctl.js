@@ -181,3 +181,49 @@ function mcOfficials(g,c){
   [L1,R,L2].forEach(o=>{const q=P(o.x,o.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,o,o.kit,null,t,false,'');
     if(o!==R){g.strokeStyle='#ddd';g.lineWidth=Math.max(1,pu*.12);g.beginPath();g.moveTo(q[0]+pu*1.2*o.face,q[1]-pu*4.2);g.lineTo(q[0]+pu*1.4*o.face,q[1]-pu*5.5);g.stroke();
       g.fillStyle='#ff3b3b';g.fillRect(q[0]+(o.face>0?pu*1.4:pu*1.4-pu*1.0),q[1]-pu*5.9,pu*1.0,pu*.7)}})}
+
+/* ---------- set pieces: corners and free kicks ---------- */
+// About 4 in 10 chances (not penalties) start from a corner or a free kick. The players walk to their places
+// (a wall of three for a free kick, a crowd in the box for a corner); the usual question and shot follow.
+const SP_TXT={corner:['קרן לטובתכם!','קרן ליריבה'],fk:['בעיטה חופשית לטובתכם!','בעיטה חופשית ליריבה']};
+function mcPlace(sp,side){
+  if(!M||M.spOrig)return;
+  const all=[...M.mine,...M.theirs];M.spOrig=all.map(p=>[p.bx,p.by]);
+  const atk=side===0?M.mine:M.theirs,def=side===0?M.theirs:M.mine,dir=side===0?1:-1,X=x=>side===0?x:1-x;      // X(): the attacking team always attacks "towards 1" in these numbers
+  const up=Math.random()<.5;let bx,by;
+  const set=(p,x,y)=>{p.bx=X(x);p.by=clamp(y,.04,.96)};
+  if(sp==='corner'){bx=.985;by=up?.03:.97;
+    set(atk[3],.975,by);set(atk[1],.9,.42);set(atk[2],.92,.52);set(atk[4],.88,.6);
+    set(def[1],.93,.45);set(def[2],.94,.55);set(def[3],.9,.5);set(def[4],.96,.38)}
+  else{bx=.68;by=up?.28:.72;const wy=by+(.5-by)*.5;
+    set(atk[3],.665,by+(up?-.02:.02));set(atk[4],.82,.38);set(atk[2],.84,.5);set(atk[1],.8,.64);
+    set(def[1],.77,wy-.04);set(def[2],.77,wy);set(def[3],.77,wy+.04);set(def[4],.88,.5)}
+  M.tgt={x:X(bx),y:by};M.spKind=sp;
+  fx('specialBanner',sp==='corner'?'🚩 קרן!':'🎯 בעיטה חופשית!');fx('sfx','whistle');
+  setLog(Math.floor(M.minute)+"' "+SP_TXT[sp][side]);
+}
+function mcClearPlace(){
+  if(!M||!M.spOrig)return;[...M.mine,...M.theirs].forEach((p,i)=>{if(M.spOrig[i]){p.bx=M.spOrig[i][0];p.by=M.spOrig[i][1]}});M.spOrig=null;M.spKind=null}
+const _trig=window.triggerEvent;
+window.triggerEvent=function(e){
+  if(!e.pen&&e.sp===undefined)e.sp=Math.random()<.4?(Math.random()<.45?'corner':'fk'):null;
+  _trig.apply(this,arguments);
+  if(!e.sp||!M)return;
+  if(e.side===0){M.pendSp=e.sp;setTimeout(()=>{if(M&&!M.over)mcPlace(e.sp,0)},80)}
+  else{M.nextSp=e.sp;setTimeout(()=>{if(M&&!M.over)mcPlace(e.sp,1)},80)}
+};
+const _tkc=window.tackleChance;
+window.tackleChance=function(min,then){
+  const sp=M&&M.nextSp;if(!sp)return _tkc.apply(this,arguments);
+  M.nextSp=null;      // a set piece: no breakthrough to tackle, straight to the keeper
+  setTimeout(()=>{if(!M)return;then();if(M&&M.chance)M.chance.sp=sp},2200)};
+setInterval(()=>{if(M&&M.spOrig&&M.running&&!M.chance&&!M.tackle&&!M.shooting)mcClearPlace()},150);
+
+// The first question of a set piece waits a moment, so the players can be seen walking to their places.
+const _rc=window.renderChance;
+window.renderChance=function(){
+  const C=M&&M.chance;
+  if(C&&C.phase==='q'&&M.pendSp&&!C.sp){C.sp=M.pendSp;M.pendSp=null;C.hold=true;const L=document.getElementById('chanceLayer');if(L)L.innerHTML='';
+    setTimeout(()=>{if(M&&M.chance===C){C.hold=false;_rc.call(window)}},2600);return}
+  if(C&&C.hold)return;
+  return _rc.apply(this,arguments)};
