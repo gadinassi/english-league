@@ -885,6 +885,7 @@ function loop(t){
       else{tx=pl.x+(pl.bx-pl.x)*.25;ty=pl.y+(pl.by-pl.y)*.25;sp=.5}
     }
     else if(i===0){tx=pl.bx+shift*.1;ty=.5+(M.ball.y-.5)*.35}
+    else if(side===0&&i===M.ctlP&&M.ctl&&(M.ctl.x||M.ctl.y)&&M.running&&!M.shooting){tx=clamp(pl.x+M.ctl.x*.14,.03,.97);ty=clamp(pl.y+M.ctl.y*.14,.03,.97);sp=2.9}   // you steer this player (matchctl.js)
     else if(i===ch[side]&&M.running){tx=M.ball.x+(side?.02:-.02);ty=M.ball.y;sp=2.6}
     else{tx=clamp(pl.bx+shift,.03,.97)+Math.sin(t/900+i+side*5)*.02;ty=pl.by+(M.ball.y-.5)*.25+Math.cos(t/1100+i*2)*.02}
     if(pl.hurt){if(!pl.hurt.limp){tx=pl.x;ty=pl.y}else sp*=.5}

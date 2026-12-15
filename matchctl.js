@@ -1,0 +1,157 @@
+"use strict";
+/* ============ MATCH CONTROLS + EXTRA ANIMATIONS ============
+   Keyboard (arrows) and touch (swipe / drag) for the whole match:
+   - Open play: hold the arrows (or drag a finger on the pitch) to run your marked player. Stay close to the ball
+     while the other team has it and you win it back ("חטיפה"), which also builds pressure towards an extra chance.
+   - Your move: left = short pass, right = dribble, up = long ball (or swipe the same way).
+   - Shot / dive: left / up / right choose the corner (Enter or Space confirms); swipe on the goal picks at once.
+   - Question: up/down move between the answers, Enter picks; 1-4 pick directly.
+   - Tackle / power meter: space, Enter or the down arrow (or tap).
+   Extra drawing: corner flags, dust puffs, a ring under your player, a REPLAY tag after your goal, screen shake. */
+const MC={keys:{},kb:-1,ctx:'',tick:null,drag:null,sx:0,sy:0};
+const ARROWS=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+function mcCtx(){
+  if(!M||M.over)return '';
+  if(M.tackle&&!M.tackle.done)return 'tackle';
+  if(M.chance)return M.chance.meter&&M.chance.pow==null?'meter':M.chance.shot?'after':'c'+M.chance.phase;
+  if(M.move)return 'move';
+  return 'play';
+}
+function mcClick(sel){const b=document.querySelector(sel);if(b&&!b.disabled){b.click();return true}return false}
+function mcMark(btns,i){btns.forEach((b,j)=>b.classList.toggle('kb',j===i))}
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(!M||e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key,cx=mcCtx();
+  if(ARROWS.includes(k))e.preventDefault();
+  if(cx!==MC.ctx){MC.ctx=cx;MC.kb=-1}
+  if(cx==='play'){if(ARROWS.includes(k)){MC.keys[k]=true;mcSteer()}return}
+  if(e.repeat)return;
+  if(cx==='move'){const m={ArrowLeft:'pass',ArrowRight:'drib',ArrowUp:'long',ArrowDown:'pass'}[k];if(m)mpPick(m);return}
+  if(cx==='tackle'){if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();tackleDo(false)}return}
+  if(cx==='meter'){if(k==='ArrowDown'||k==='ArrowUp')powStop(M.chance);return}
+  if(cx==='cq'){
+    const bs=[...document.querySelectorAll('#chanceLayer .opt')],C=M.chance;
+    if(!C.answered){
+      if(k==='ArrowDown'||k==='ArrowRight'){MC.kb=Math.min(bs.length-1,MC.kb+1);mcMark(bs,MC.kb)}
+      else if(k==='ArrowUp'||k==='ArrowLeft'){MC.kb=Math.max(0,MC.kb-1);mcMark(bs,MC.kb)}
+      else if(/^[1-9]$/.test(k)&&bs[+k-1])bs[+k-1].click();
+      else if((k==='Enter'||k===' ')&&MC.kb>=0&&bs[MC.kb]){e.preventDefault();bs[MC.kb].click()}
+    }else if(k==='Enter'||k===' '||k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();mcClick('[data-act="toShoot"]')}
+    return}
+  if(cx==='cshoot'){
+    const bs=[...document.querySelectorAll('#chanceLayer .zones button')];if(!bs.length)return;
+    const z={ArrowLeft:0,ArrowUp:1,ArrowRight:2}[k];
+    if(z!==undefined){MC.kb=z;mcMark(bs,z)}
+    else if((k==='Enter'||k===' ')&&MC.kb>=0){e.preventDefault();bs[MC.kb].click()}
+    return}
+  if(cx==='after'){if(k==='Enter'||k===' '||k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();mcClick('[data-act="afterShot"]')}}
+});
+document.addEventListener('keyup',e=>{if(ARROWS.includes(e.key)){delete MC.keys[e.key];mcSteer()}});
+window.addEventListener('blur',()=>{MC.keys={};mcSteer()});
+
+/* ---------- steering (keys or a finger dragged on the pitch) ---------- */
+function mcNearest(){let b=1,bd=9;for(let i=1;i<5;i++){const d=Math.hypot(M.mine[i].x-M.ball.x,M.mine[i].y-M.ball.y);if(d<bd){bd=d;b=i}}return b}
+function mcSteer(v){
+  if(!M)return;
+  let x=0,y=0;
+  if(v){x=v.x;y=v.y}else{const K=MC.keys;x=(K.ArrowRight?1:0)-(K.ArrowLeft?1:0);y=(K.ArrowDown?1:0)-(K.ArrowUp?1:0)}
+  const n=Math.hypot(x,y);if(n>1){x/=n;y/=n}
+  if(M.flip)x=-x;    // the pitch may be mirrored after half time
+  const on=!!(x||y);
+  if(on&&(!M.ctlP||performance.now()>(M.ctlUntil||0)))M.ctlP=mcNearest();
+  M.ctl=on?{x,y}:null;if(on)M.ctlUntil=performance.now()+1800;
+}
+// Win the ball back: stay on the ball for about 0.7 s while they have it
+function mcTick(){
+  if(!M||M.over||!M.ctl||!M.running||M.chance||M.move||M.tackle||M.shooting||(M.cel&&performance.now()-M.cel.t<(M.cel.dur||2600))){if(M)M.stealT=0;return}
+  const pl=M.mine[M.ctlP||0];if(!pl)return;
+  const d=Math.hypot(pl.x-M.ball.x,pl.y-M.ball.y);
+  if(M.poss===1&&d<.07){M.stealT=(M.stealT||0)+.1;
+    if(M.stealT>=.7&&(M.steals||0)<4&&M.minute>=(M.stealCd||0)){
+      M.stealT=0;M.steals=(M.steals||0)+1;M.stealCd=M.minute+9;M.poss=0;M.holder=M.ctlP;M.holdT=1.2;
+      M.press=Math.min(2,(M.press||0)+1);M.tgt={x:Math.min(.8,pl.x+.15),y:pl.y};pl.kick=performance.now();
+      showBanner('👟 חטפתם את הכדור!');setLog(Math.floor(M.minute)+"' "+pl.name+' חטף את הכדור בריצה!');
+      fx('sfx','kick');mcShake(1);if(typeof wkAdd==='function'){const p=cur();wkAdd(p,'s');save(p)}
+      mcPuff(pl,10)}
+  }else M.stealT=Math.max(0,(M.stealT||0)-.05);
+}
+MC.tick=setInterval(mcTick,100);
+
+/* ---------- touch: swipes on the goal / move bar, drag on the pitch ---------- */
+const mcDir=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx<0?'L':'R'):(dy<0?'U':'D');
+document.addEventListener('touchstart',e=>{const t=e.touches[0];MC.sx=t.clientX;MC.sy=t.clientY;
+  MC.on=e.target.closest&&(e.target.closest('#chanceLayer .goal')?'goal':e.target.closest('#mmove .mmove')?'move':'')||''},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!M||!MC.on)return;const t=e.changedTouches[0],dx=t.clientX-MC.sx,dy=t.clientY-MC.sy,on=MC.on;MC.on='';
+  if(Math.hypot(dx,dy)<34)return;const d=mcDir(dx,dy);
+  if(on==='move'&&M.move){mpPick({L:'pass',R:'drib',U:'long',D:'pass'}[d]);return}
+  if(on==='goal'&&M.chance&&M.chance.phase==='shoot'&&!M.chance.shot&&!M.chance.meter){
+    const z={L:0,U:1,R:2}[d];if(z===undefined)return;const bs=document.querySelectorAll('#chanceLayer .zones button');if(bs[z]&&!bs[z].disabled)bs[z].click()}
+},{passive:true});
+document.addEventListener('pointerdown',e=>{
+  if(!M||e.pointerType==='mouse'||!e.target||e.target.id!=='pitch'||mcCtx()!=='play')return;
+  MC.drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
+document.addEventListener('pointermove',e=>{
+  const D=MC.drag;if(!D||D.id!==e.pointerId||!M)return;
+  const dx=e.clientX-D.x,dy=e.clientY-D.y;
+  if(Math.hypot(dx,dy)>90){const k=90/Math.hypot(dx,dy);D.x=e.clientX-dx*k;D.y=e.clientY-dy*k}     // the "stick" follows the finger
+  mcSteer(Math.hypot(dx,dy)<10?{x:0,y:0}:{x:clamp(dx/45,-1,1),y:clamp(dy/45,-1,1)})});
+const mcUp=e=>{if(MC.drag&&MC.drag.id===e.pointerId){MC.drag=null;mcSteer({x:0,y:0})}};
+document.addEventListener('pointerup',mcUp);document.addEventListener('pointercancel',mcUp);
+
+/* ---------- extra animation ---------- */
+function mcShake(big){const b=document.querySelector('.canvas-box');if(!b||reduceMotion)return;const c=big?'mshake':'mzoom';
+  b.classList.remove('mshake','mzoom');void b.offsetWidth;b.classList.add(c);setTimeout(()=>b.classList.remove(c),700)}
+function mcPuff(pl,n){const F=M&&M.fx;if(!F||reduceMotion)return;F.dust=F.dust||[];const t=performance.now();
+  for(let i=0;i<n;i++)F.dust.push({x:pl.x+(Math.random()-.5)*.02,y:pl.y+.012,vx:(Math.random()-.5)*.05,vy:-Math.random()*.03,t,life:520+Math.random()*300})}
+const _goalFx=window.goalFx;
+window.goalFx=function(side){_goalFx.apply(this,arguments);if(M&&M.fx){M.fx.replay={side,t:performance.now()}}mcShake(side===0?1:0);
+  if(side===0&&M&&M.mine)M.mine.forEach(p=>mcPuff(p,2))};
+const _tkDo=window.tackleDo;
+window.tackleDo=function(){_tkDo.apply(this,arguments);setTimeout(()=>{const h=document.querySelector('#chanceLayer h3');if(h&&/✅/.test(h.textContent))mcShake(1)},60)};
+
+const _under=window.drawFxUnder;
+window.drawFxUnder=function(g,c){
+  _under&&_under(g,c);const F=M&&M.fx;if(!F)return;const {P,u,t}=c;
+  // corner flags flutter
+  [[0,0],[1,0],[0,1],[1,1]].forEach(([fx0,fy0],i)=>{const q=P(fx0,fy0),s=u*q[2],x=q[0],y=q[1],dir=fx0?-1:1,wv=reduceMotion?0:Math.sin(t/220+i*1.3);
+    g.strokeStyle='#f4f4f4';g.lineWidth=Math.max(1,s*.18);g.beginPath();g.moveTo(x,y);g.lineTo(x,y-s*3);g.stroke();
+    g.fillStyle='#ffcf3a';g.beginPath();g.moveTo(x,y-s*3);g.quadraticCurveTo(x+dir*s*(1.1+wv*.3),y-s*2.95+wv*s*.2,x+dir*s*(1.8+wv*.4),y-s*2.5+wv*s*.35);g.lineTo(x,y-s*2.1);g.closePath();g.fill()});
+  // dust puffs where players sprint or kick
+  F.dust=F.dust||[];
+  if(!reduceMotion){[...M.mine,...M.theirs].forEach(pl=>{
+    if(pl.spd>.035&&Math.random()<.22)F.dust.push({x:pl.x-(pl.face||1)*.006,y:pl.y+.012,vx:-(pl.vx||0)*.4,vy:-.01-Math.random()*.01,t,life:420+Math.random()*250});
+    if(pl.kick&&t-pl.kick<40&&!pl._pk){pl._pk=1;for(let i=0;i<5;i++)F.dust.push({x:pl.x,y:pl.y+.012,vx:(Math.random()-.5)*.06,vy:-Math.random()*.03,t,life:520});}
+    if(!pl.kick||t-pl.kick>200)pl._pk=0});
+  }
+  F.dust=F.dust.filter(d=>t-d.t<d.life);if(F.dust.length>140)F.dust.splice(0,F.dust.length-140);
+  F.dust.forEach(d=>{const a=(t-d.t)/1000,k=(t-d.t)/d.life,q=P(d.x+d.vx*a,d.y+d.vy*a);
+    g.fillStyle=`rgba(214,196,150,${.38*(1-k)})`;g.beginPath();g.arc(q[0],q[1],u*q[2]*(.25+k*.55),0,7);g.fill()});
+  // ring + arrow under the player you steer
+  if(M.ctlP&&M.ctl&&M.mine[M.ctlP]&&!M.over){const pl=M.mine[M.ctlP],q=P(pl.x,pl.y),s=u*q[2],pulse=1+Math.sin(t/160)*.08;
+    g.strokeStyle='#ffcf3a';g.lineWidth=Math.max(2,s*.25);g.beginPath();g.ellipse(q[0],q[1]+s*.1,s*1.7*pulse,s*.62*pulse,0,0,7);g.stroke();
+    g.fillStyle='#ffcf3a';g.beginPath();g.moveTo(q[0],q[1]-s*6.9);g.lineTo(q[0]-s*.7,q[1]-s*7.9);g.lineTo(q[0]+s*.7,q[1]-s*7.9);g.closePath();g.fill();
+    // progress of winning the ball back
+    if(M.stealT>0){g.fillStyle='rgba(0,0,0,.45)';g.fillRect(q[0]-s*1.5,q[1]+s*.9,s*3,s*.35);g.fillStyle='#5ee07a';g.fillRect(q[0]-s*1.5,q[1]+s*.9,s*3*Math.min(1,M.stealT/.7),s*.35)}}
+};
+const _over=window.drawFxOver;
+window.drawFxOver=function(g,c){
+  _over&&_over(g,c);const F=M&&M.fx;if(!F||!F.replay)return;const {w,h,t}=c,a=t-F.replay.t;
+  if(a>2600){F.replay=null;return}
+  // a short "replay" look: scan lines, red frame and a blinking REPLAY tag
+  g.fillStyle='rgba(0,0,0,.10)';for(let y=(a/40)%4;y<h;y+=4)g.fillRect(0,y,w,1);
+  g.strokeStyle='rgba(255,60,60,.8)';g.lineWidth=4;g.strokeRect(2,2,w-4,h-4);
+  if(Math.floor(a/350)%2===0){g.fillStyle='#d62f2f';g.beginPath();g.arc(w*.06,h*.09,6,0,7);g.fill()}
+  g.fillStyle='#fff';g.font=`800 ${Math.round(w*.032)}px Oxanium,Rubik,sans-serif`;g.textAlign='left';g.fillText('REPLAY',w*.06+14,h*.09+w*.012);
+};
+
+// a short hint under the pitch, shown when the match starts
+const _rm=window.renderMatch;
+window.renderMatch=function(){_rm.apply(this,arguments);
+  const box=document.querySelector('.canvas-box');if(!box||box.querySelector('.ctlhint'))return;
+  const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  const d=document.createElement('div');d.className='ctlhint';
+  d.textContent=coarse?'👆 גררו על המגרש כדי לרוץ עם השחקן, והחליקו לבחירת כיוון':'⌨️ חיצים: ריצה עם השחקן · ←↑→ כיוון בעיטה · Enter לאישור';
+  box.appendChild(d);setTimeout(()=>d.remove(),9000)};

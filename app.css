@@ -994,3 +994,15 @@ body.in-match .site-intro{display:none}
 .mwwords{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .mine{}
 .shopfilter{margin:8px 0;flex-wrap:wrap}.shopfilter .cnt{opacity:.7;font-size:12px}.shop-grid > [hidden],.shop-group[hidden],.shop-grid[hidden]{display:none!important}
+
+/* ---- match controls (matchctl.js) ---- */
+#pitch{touch-action:none}
+.zones button.kb,.opt.kb,.mmopt.kb{outline:3px solid #ffcf5a;background:rgba(255,207,90,.22)!important;box-shadow:0 0 14px rgba(255,207,90,.55)}
+.ctlhint{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;text-align:center;pointer-events:none;animation:ctlfade 9s forwards}
+@keyframes ctlfade{0%,85%{opacity:1}100%{opacity:0}}
+.canvas-box{position:relative}
+.canvas-box.mshake{animation:mshake .5s}
+.canvas-box.mzoom{animation:mzoom .6s}
+@keyframes mshake{0%,100%{transform:none}15%{transform:translate(-5px,3px)}30%{transform:translate(5px,-3px)}45%{transform:translate(-4px,-2px)}60%{transform:translate(4px,2px)}80%{transform:translate(-2px,1px)}}
+@keyframes mzoom{0%,100%{transform:none}40%{transform:scale(1.035)}}
+@media (prefers-reduced-motion:reduce){.canvas-box.mshake,.canvas-box.mzoom{animation:none}}
