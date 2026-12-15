@@ -306,7 +306,7 @@ function answer(correct,chosen){
   L.answered=true;L.chosen=chosen;
   touchDay(p);p.answered++;p.todayCount++;
   if(correct){
-    const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1));L.gain=g;L.earned+=g;addCoins(p,g);
+    const g=Math.round(questionPoints(q,L.combo)*(L.boost?2:1)*((p.items||{}).scout?1.1:1)*((p.items||{}).c_tutor?1.05:1));L.gain=g;L.earned+=g;addCoins(p,g);
     L.combo++;L.best=Math.max(L.best,L.combo);p.correct++;
     const r=srsMark(p,q.key,true);L.srs=r;markSolved(p,q);markDone(p,q,true);if(typeof wkAdd==='function')wkAdd(p,'c');
     if(r==='up')L.moved++;

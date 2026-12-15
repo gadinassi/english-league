@@ -235,7 +235,7 @@ function mcBus(g,c){
   const p=cur();if(!p||!p.items||!p.items.bus||!M.fx)return;const {P,u,t}=c,F=M.fx;
   if(!F.busT){F.busT=t}
   const age=(t-F.busT)/1000;if(age>9)return;
-  const x=M.flip?-.2+age/9*1.4:1.2-age/9*1.4,q=P(x,-.07),s=u*q[2],L=s*13,H=s*4.4,by=q[1],bx=q[0],col=safeColor(M.mine[0].col),face=M.flip?1:-1;   // drives from right to left
+  const x=M.flip?-.2+age/9*1.4:1.2-age/9*1.4,q=P(x,-.07),s=u*q[2],L=s*13,H=s*4.4,by=q[1],bx=q[0],col=p.items.c_gold?'#ffcf3a':safeColor(M.mine[0].col),face=M.flip?1:-1;   // drives from right to left
   g.save();g.translate(bx,by);g.scale(M.flip?-1:1,1);
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(0,0,L*.55,s*.4,0,0,7);g.fill();
   g.fillStyle='#e9edf2';rrect(g,-L/2,-H-s*.6,L,H,s*.7);g.fill();

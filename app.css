@@ -1006,3 +1006,24 @@ body.in-match .site-intro{display:none}
 @keyframes mshake{0%,100%{transform:none}15%{transform:translate(-5px,3px)}30%{transform:translate(5px,-3px)}45%{transform:translate(-4px,-2px)}60%{transform:translate(4px,2px)}80%{transform:translate(-2px,1px)}}
 @keyframes mzoom{0%,100%{transform:none}40%{transform:scale(1.035)}}
 @media (prefers-reduced-motion:reduce){.canvas-box.mshake,.canvas-box.mzoom{animation:none}}
+
+/* ---- club campus (campus.js) ---- */
+.cptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cptile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}
+.cptile:hover{border-color:#2fd07a}.cptile.off{opacity:.65;border-style:dashed}.cptile b{font-size:14px}.cptile small{color:var(--ink-soft);font-size:12px}.cpt-ico{font-size:28px}
+.cpmodal{max-width:520px;max-height:92vh;overflow:auto;padding:0 0 16px}.cpmodal>*:not(.cpscene){margin-inline:16px}
+.cpscene{position:relative;border-radius:18px 18px 0 0;overflow:hidden;margin-bottom:10px}.cpsvg{display:block;width:100%;height:auto}
+.cpcoins{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:3px 10px;font-weight:700;display:flex;gap:5px;align-items:center}
+.cpmodal h2{margin-top:6px}.cph{margin-top:16px}.cplock{background:#fff4d6;border:2px solid #f0c24b;border-radius:12px;padding:10px;color:#6a4b00}
+.cpeff{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cpitems{display:grid;gap:8px}.cpitems.locked{opacity:.55;pointer-events:none}
+.cpitem{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--surface)}.cpitem.own{border-color:#2fd07a}
+.cpico{font-size:26px;width:36px;text-align:center}.cpico svg{width:28px;height:28px}.cpbody{flex:1;display:flex;flex-direction:column}.cpbody small{color:var(--ink-soft)}
+.cpball{animation:cpbounce 1.1s ease-in-out infinite alternate}@keyframes cpbounce{0%{transform:translate(0,0)}100%{transform:translate(180px,-26px)}}
+.cpamb{animation:cpdrive 5s linear infinite}@keyframes cpdrive{0%{transform:translateX(120px)}100%{transform:translateX(-340px)}}
+.cplight{animation:cpblink .5s steps(2) infinite}@keyframes cpblink{50%{fill:#3b6bff}}
+.cpbook{animation:cpfloat 2.4s ease-in-out infinite alternate}@keyframes cpfloat{to{transform:translateY(-8px)}}
+.cpwin.w0{animation:cpon 3s infinite}.cpwin.w1{animation:cpon 4.1s infinite .6s}.cpwin.w2{animation:cpon 2.6s infinite 1.1s}.cpwin.w3{animation:cpon 5s infinite .2s}
+@keyframes cpon{0%,70%{opacity:1}80%,95%{opacity:.15}100%{opacity:1}}
+.cpbus{animation:cpidle 1.6s ease-in-out infinite alternate}@keyframes cpidle{to{transform:translateX(14px)}}
+@media (prefers-reduced-motion:reduce){.cpball,.cpamb,.cplight,.cpbook,.cpwin,.cpbus{animation:none}}
