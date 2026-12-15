@@ -38,7 +38,7 @@ function initSquad(){
   M.lineup=SLOT.map(id=>P(p,id));M.subs=0;M.used=[];M.oppSubs=0;M.pen=[[null,null,null,null,null],[null,null,null,null,null]];
   if(typeof clubMatchStart==='function')clubMatchStart();
   M.oppBase={...M.opp.r};M.baseMe=baseMine();M.tiredSaid={};M.squadT=0;
-  [M.mine,M.theirs].forEach((arr,side)=>arr.forEach((pl,k)=>{pl.sta=100;pl.drain=(k===0?.3:.68)*(.85+Math.random()*.3)*(side===0&&fit?.75:1)*(side===0?cd:1)}));
+  [M.mine,M.theirs].forEach((arr,side)=>arr.forEach((pl,k)=>{pl.sta=100;pl.drain=(k===0?.3:.68)*(.85+Math.random()*.3)*(side===0&&fit?.75:1)*(side===0?cd:1)*(side===0&&cur().items&&cur().items.bus?.85:1)}));
   updateLive();if(typeof coachHello==='function')coachHello();
 }
 // Ratings of the players on the pitch right now (subs included), before tiredness and injuries

@@ -13,6 +13,7 @@ const SHOP_ICONS={
  gym:'<svg class="ico" viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
  video:'<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 10l6-3v10l-6-3z" fill="currentColor"/></svg>',
  scout:'<svg class="ico" viewBox="0 0 24 24"><circle cx="7" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="14" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 14h2M5 10l2-5h3M19 10l-2-5h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+ bus:'<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 11h20M8 5v6M14 5v6" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="18" r="2" fill="currentColor"/><circle cx="17" cy="18" r="2" fill="currentColor"/></svg>',
  grass:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 20c2-5 3-9 3-13M8 20c0-4 1-7 3-10M13 20c0-5 2-9 5-12M18 20c0-3 1-5 3-7M2 20h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
  ticket2:'<svg class="ico" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 9v6M9 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'};
 
@@ -27,6 +28,7 @@ const SHOP_ONCE={
   {k:'fans',name:'יציע אוהדים',desc:'האוהדים דוחפים קדימה: ‎+4% לסיכוי לגול שלכם.',cost:400,icon:'fans'},
   {k:'drums',name:'תופי אוהדים',desc:'הרעש מלחיץ את היריב: ‎-4% לסיכויי היריב.',cost:400,icon:'drum'},
   {k:'sponsor',name:'נותן חסות',desc:'‎+25% נקודות על כל משחק בליגה.',cost:700,icon:'money'},
+  {k:'bus',name:'אוטובוס הקבוצה',desc:'הקבוצה מגיעה רעננה: בלי עונש במשחקי חוץ, והשחקנים מתעייפים ‎15% לאט יותר. האוטובוס גם מגיע לאצטדיון בתחילת כל משחק.',cost:900,icon:'bus'},
   {k:'pitchpro',name:'דשא מקצועי',desc:'מגרש חלק, מסירות מדויקות: ‎+3 לדירוג הקישור.',cost:550,icon:'grass'}]},
  staff:{title:'צוות מקצועי',note:'אנשי מקצוע שעובדים עם הקבוצה כל העונה.',items:[
   {k:'fitcoach',name:'מאמן כושר',desc:'השחקנים רצים יותר: ‎+2 לכל הדירוגים.',cost:650,icon:'gym'},

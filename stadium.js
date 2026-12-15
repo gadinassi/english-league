@@ -109,7 +109,7 @@ const awayPenalty=att=>.01+.02*Math.min(1,att/30000);
 function venueMod(side){
   if(!M||!M.venue||M.venue==='neutral')return 0;
   if(M.venue==='home')return side?-awayPenalty(M.att):stHomeBonus(cur(),M.att);
-  return side?stBonusL(M.ost.L,M.att):-awayPenalty(M.att);
+  return side?stBonusL(M.ost.L,M.att):-((cur().items&&cur().items.bus)?0:awayPenalty(M.att));   // the team bus: you arrive fresh, no away penalty
 }
 function stadIncome(){return M&&M.venue==='home'?stIncomeFor(cur(),M.att):0}
 function venueStrip(){

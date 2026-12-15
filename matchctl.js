@@ -129,6 +129,8 @@ window.drawFxUnder=function(g,c){
   F.dust=F.dust.filter(d=>t-d.t<d.life);if(F.dust.length>140)F.dust.splice(0,F.dust.length-140);
   F.dust.forEach(d=>{const a=(t-d.t)/1000,k=(t-d.t)/d.life,q=P(d.x+d.vx*a,d.y+d.vy*a);
     g.fillStyle=`rgba(214,196,150,${.38*(1-k)})`;g.beginPath();g.arc(q[0],q[1],u*q[2]*(.25+k*.55),0,7);g.fill()});
+  // the team bus arrives at the stadium behind the far touchline (only if you bought it)
+  mcBus(g,c);
   // the referee and two assistants (they follow the play, the referee keeps clear of the ball)
   mcOfficials(g,c);
   // ring + arrow under the player you steer
@@ -227,3 +229,22 @@ window.renderChance=function(){
     setTimeout(()=>{if(M&&M.chance===C){C.hold=false;_rc.call(window)}},2600);return}
   if(C&&C.hold)return;
   return _rc.apply(this,arguments)};
+
+/* ---------- the team bus (shop item "bus") rolls past the far stand at the start of every match ---------- */
+function mcBus(g,c){
+  const p=cur();if(!p||!p.items||!p.items.bus||!M.fx)return;const {P,u,t}=c,F=M.fx;
+  if(!F.busT){F.busT=t}
+  const age=(t-F.busT)/1000;if(age>9)return;
+  const x=M.flip?-.2+age/9*1.4:1.2-age/9*1.4,q=P(x,-.07),s=u*q[2],L=s*13,H=s*4.4,by=q[1],bx=q[0],col=safeColor(M.mine[0].col),face=M.flip?1:-1;   // drives from right to left
+  g.save();g.translate(bx,by);g.scale(M.flip?-1:1,1);
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(0,0,L*.55,s*.4,0,0,7);g.fill();
+  g.fillStyle='#e9edf2';rrect(g,-L/2,-H-s*.6,L,H,s*.7);g.fill();
+  g.fillStyle=col;g.fillRect(-L/2,-s*2.1,L,s*1.1);                       // stripe in the team colour
+  g.fillStyle='#1d2b3a';for(let i=0;i<6;i++)rrect(g,-L/2+s*(1+i*2.0),-H-s*.1,s*1.7,s*1.5,s*.3),g.fill();
+  g.fillStyle='#1d2b3a';rrect(g,L/2-s*2.6,-H-s*.1,s*2.3,s*2.5,s*.4);g.fill();   // windscreen
+  g.fillStyle='#ffe9a0';g.fillRect(L/2-s*.3,-s*1.4,s*.3,s*.6);
+  g.fillStyle='#fff';g.font=`800 ${Math.round(s*1.0)}px Rubik,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+  g.save();g.scale(M.flip?-1:1,1);g.fillStyle='#16202b';g.fillText((p.team||'').slice(0,12),0,-s*1.55);g.restore();
+  [-L*.3,L*.3].forEach(wx=>{g.fillStyle='#111';g.beginPath();g.arc(wx,-s*.55,s*.8,0,7);g.fill();g.fillStyle='#aaa';g.beginPath();g.arc(wx,-s*.55,s*.35,0,7);g.fill()});
+  g.restore();
+}
