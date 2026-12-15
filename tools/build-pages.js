@@ -55,7 +55,9 @@ details{background:var(--card);border:1px solid var(--bd);border-radius:10px;pad
 figure{margin:16px 0;text-align:center}figure img{max-width:100%;height:auto;border:1px solid var(--bd);border-radius:14px}figcaption{color:var(--mu);font-size:15px;margin-top:8px;text-align:right}
 .share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:30px 0 10px}.sh{font:inherit;font-size:14px;padding:5px 13px;border-radius:18px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-decoration:none;cursor:pointer}.sh.wa{background:#1f7a46}.sh.tg{background:#1d6fa5}.sh.fb{background:#2a4a8a}.sh.x{background:#222}.sh[hidden]{display:none}
 .cta{margin-top:36px;background:#123a2a;border:1px solid var(--ac);border-radius:12px;padding:14px 18px}footer{text-align:center;color:var(--mu);padding:24px;border-top:1px solid var(--bd);font-size:14px}.en{direction:ltr;unicode-bidi:embed}
-i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}body{font-size:16px}h1{font-size:25px}}`);
+i{unicode-bidi:isolate;direction:ltr}.mist li{unicode-bidi:plaintext}\n@media print{body{background:#fff;color:#000;font-size:11pt;line-height:1.45}th,td{padding:2px 8px}.wsq li{margin:6px 0}.lh,.share,.cta,footer,.crumbs,.noprint{display:none!important}main{max-width:none;padding:0}h2{color:#000;font-size:13pt;margin:.9em 0 .3em}h1{font-size:19pt}.who{display:flex;justify-content:space-between}.key{page-break-before:always}.passage{background:none;border:1px solid #888}table{background:none}th,td{border-color:#999}}
+.who{display:flex;flex-wrap:wrap;gap:8px 24px;margin:14px 0;color:var(--mu)}.wst td.line{border-bottom:1px solid var(--mu);width:55%}.wsq li{margin:10px 0}.opts{display:flex;flex-wrap:wrap;gap:4px 22px;color:var(--mu)}.muted{color:var(--mu);font-size:14px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 5px}body{font-size:16px}h1{font-size:25px}}`);
 // guides
 guides.forEach(g=>{
   const sec=g.secs.map(([h,b])=>`<h2>${h}</h2>${b}`).join('');
@@ -99,9 +101,11 @@ ${steps.map((x,i)=>`<h2>${i+1}. ${x[1]}</h2><figure><img src="img/${x[0]}.png" a
 <p><a href="../index.html"><b>מוכנים? לכניסה למשחק ›</b></a></p></article>`;
 fs.mkdirSync(path.join(OUT,'img'),{recursive:true});
 page('how-to-play.html','איך משחקים: מדריך עם תמונות','מדריך מצולם למשחק ליגת האנגלית: הרשמה, לימוד, בניית קבוצה, חנות וליגה, בלי צורך להתחבר.',hb,'איך משחקים');
+const GRAMMAR=get('GRAMMAR');
+require('./worksheets.js')({page,esc,BANDS,VOCAB,READING,GRAMMAR,SETS:{vocab:5,grammar:4,reading:3}});
 // hub
 const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות ד׳-ט׳, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
-<h2>התחלה</h2><div class="grid"><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
+<h2>התחלה</h2><div class="grid"><a href="worksheets.html"><b>דפי עבודה להדפסה</b><small>אוצר מילים, דקדוק וקריאה, עם תשובות</small></a><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
 <h2>מדריכי דקדוק</h2><div class="grid">${guides.map(g=>`<a href="${g.slug}.html"><b>${esc(g.title)}</b><small>${esc(g.lv)}</small></a>`).join('')}</div>
 <h2>אוצר מילים</h2><div class="grid">${BANDS.map((b,i)=>`<a href="vocabulary-${b.s}.html"><b>מילים ל${b.n}</b><small>${new Set(VOCAB[i].map(w=>w.en.toLowerCase())).size} מילים עם תרגום</small></a>`).join('')}</div>
 <h2>הבנת הנקרא</h2><div class="grid">${BANDS.map((b,i)=>`<a href="reading-${b.s}.html"><b>קטעי קריאה ל${b.n}</b><small>${READING[i].length} קטעים עם שאלות</small></a>`).join('')}</div>
