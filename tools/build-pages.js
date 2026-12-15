@@ -7,7 +7,7 @@ const guides=[...require('./guides.js'),...require('./guides2.js'),...require('.
 const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
 sb.window=sb;vm.createContext(sb);
 vm.runInContext(fs.readFileSync(path.join(ROOT,'content-modes.js'),'utf8').split('\n').find(l=>l.startsWith('const parseRows')),sb);
-for(const f of ['content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack5.js']){
+for(const f of ['content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack7-b0.js','content-pack7-b1.js','content-pack7-b2.js','content-pack5.js']){
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8')+'\n;',sb,{filename:f})}catch(e){console.error('skip',f,e.message)}}
 const get=n=>vm.runInContext(`typeof ${n}!=="undefined"?${n}:null`,sb);
 const VOCAB=get('VOCAB'),READING=get('READING');

@@ -3,7 +3,7 @@
    Data lives in content-pack5-b0/b1/b2.js (window.P5[band]). Merged here without touching what already exists:
    exact duplicates of existing words / sentences / passages are skipped. Loaded after content-pack4.js. */
 (function(){
-const PACKS=[window.P5||{},window.P6||{}];  // pack 6 comes after pack 5, so existing question numbers never move
+const PACKS=[window.P5||{},window.P6||{},window.P7||{}];  // pack 6 comes after pack 5, so existing question numbers never move
 const ADD=window.P5_ADDED={vocab:0,grammar:0,reading:0,sentences:0,opposites:0,categories:0};
 PACKS.forEach(P5=>[0,1,2].forEach(b=>{
   const x=P5[b];if(!x)return;
