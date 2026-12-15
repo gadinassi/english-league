@@ -17,6 +17,7 @@
   .sw .pv img{max-width:100%;border-radius:12px;border:2px solid var(--line);margin-top:8px}
   .sw .ok{background:#e4f7ea;border:2px solid #2fd07a;border-radius:14px;padding:14px;margin-top:16px}
   .sw .bad{background:#fde9e7;border:2px solid #e5584a;border-radius:14px;padding:14px;margin-top:16px}
+  .sw .mine{background:#e4f7ea;border:2px solid #2fd07a;border-radius:12px;padding:10px 12px;margin-top:14px}.sw .chk{display:flex;gap:8px;font-weight:400;margin:0}
   .sw .hp{position:absolute;left:-9999px;height:0;overflow:hidden}
   .sw .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
 </style>
@@ -33,6 +34,8 @@
     <input type="file" id="img" accept="image/*">
     <div class="pv" id="pv"></div>
     <p class="hint">צלמו רק את רשימת המילים. <b>לא לשלוח תמונות שיש בהן שם, פנים או פרטים אישיים.</b></p>
+    <div id="mine" class="mine" hidden><label class="chk"><input type="checkbox" id="forme" checked> הוסיפו את המילים גם <b>כמשימה אישית אצלי</b>: אחרי האישור הן יחזרו בתרגילים שלי במשך שבוע, גם אם כבר קיימות במשחק.</label></div>
+    <p class="hint" id="nologin" hidden>רוצים שהמילים יופיעו גם כמשימה אישית אצלכם? <a href="./">היכנסו למשחק</a> ואז חזרו לכאן.</p>
     <label for="lvl">לאיזו רמה?</label>
     <select id="lvl"><option value="0">כיתות ד׳-ה׳</option><option value="1">כיתות ו׳-ז׳</option><option value="2">כיתות ח׳-ט׳</option></select>
     <input class="hp" type="text" id="hp" tabindex="-1" aria-hidden="true">
@@ -43,10 +46,13 @@
 </main>
 <script src="config.js?v=6"></script>
 <script type="module">
-const $=s=>document.querySelector(s),C=window.APP_CONFIG||{};let img='',fb=null;
+const $=s=>document.querySelector(s),C=window.APP_CONFIG||{};let img='',fb=null,me=null;
 const msg=(h,c)=>{$('#msg').innerHTML=`<div class="${c}">${h}</div>`};
-async function load(){const b='https://www.gstatic.com/firebasejs/10.12.2/';const [a,f]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-firestore.js')]);
-  const app=a.initializeApp(C.firebase,'wordsend');fb={F:f,db:f.getFirestore(app)}}
+async function load(){const b='https://www.gstatic.com/firebasejs/10.12.2/';const [a,f,au]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-firestore.js'),import(b+'firebase-auth.js')]);
+  const app=a.initializeApp(C.firebase);fb={F:f,db:f.getFirestore(app),auth:au.getAuth(app),A:au}   // the default app shares the game's sign-in
+  await new Promise(r=>{au.onAuthStateChanged(fb.auth,u=>{me=u;r()})})}
+// If the visitor is already signed in to the game, offer to add the words to their own weekly practice
+if(C.firebase)load().then(()=>{if(me)$('#mine').hidden=false;else $('#nologin').hidden=false}).catch(()=>{})
 // Shrink the photo in the browser so the request stays small (max 1200px, JPEG).
 function shrink(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{URL.revokeObjectURL(u);
   const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
@@ -62,9 +68,10 @@ $('#f').onsubmit=async e=>{e.preventDefault();if($('#hp').value)return;
   if(!C.firebase){msg('השליחה לא זמינה כרגע.','bad');return}
   $('#go').disabled=true;msg('שולח...','ok');
   try{if(!fb)await load();
-    await fb.F.addDoc(fb.F.collection(fb.db,'wordRequests'),{txt,img,b:+$('#lvl').value,status:'new',t:fb.F.serverTimestamp()});
+    const doc={txt,img,b:+$('#lvl').value,status:'new',t:fb.F.serverTimestamp()};if(me&&$('#forme').checked)doc.uid=me.uid;
+    await fb.F.addDoc(fb.F.collection(fb.db,'wordRequests'),doc);
     try{localStorage.setItem('swSent',JSON.stringify({d:new Date().toDateString(),n:st.n+1,t:Date.now()}))}catch(x){}
-    $('#f').reset();img='';$('#pv').innerHTML='';msg('<b>תודה!</b> קיבלנו את המילים. אחרי בדיקה הן יתווספו למאגר.','ok')}
+    $('#f').reset();img='';$('#pv').innerHTML='';msg('<b>תודה!</b> קיבלנו את המילים. אחרי בדיקה הן יתווספו למאגר'+(doc.uid?' וגם יופיעו אצלכם כמשימה אישית לשבוע.':'.'),'ok')}
   catch(x){console.error(x);msg('השליחה נכשלה. נסו שוב מאוחר יותר.','bad')}
   $('#go').disabled=false};
 </script>

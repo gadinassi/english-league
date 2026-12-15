@@ -606,6 +606,12 @@ const Backend = (() => {
     return F.onSnapshot(F.query(F.collection(fb.db, 'gifts'), F.where('to', '==', uid), F.where('claimed', '==', false), F.limit(20)),
       s => cb(s.size), e => console.warn('gift watch', e && e.code));
   }
+  // Words the site owner approved for this student's own weekly practice (userWords/<uid>, written by the owner only).
+  async function myWords() {
+    if (mode !== 'cloud' || !fb || !uid) return null;
+    try { const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'userWords', uid)); return snap.exists() ? snap.data() : null } catch (e) { return null }
+  }
+
   async function claimGifts() {
     if (!profile) return [];
     const me = giftMe();
@@ -678,7 +684,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, pushCreds, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
+    myWords, ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),

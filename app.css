@@ -991,3 +991,5 @@ body.in-match .site-intro{display:none}
 .refpill.red{background:#c9231c}.refpill.yellow{background:#ffd21f;color:#222}
 .refcardicon{display:inline-block;width:11px;height:16px;border-radius:2px;border:1.5px solid rgba(0,0,0,.35);transform:rotate(8deg)}
 .refcardicon.red{background:#ff4a3f}.refcardicon.yellow{background:#ffe55a}
+.mwwords{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.mine{}

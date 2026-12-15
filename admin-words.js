@@ -3,7 +3,8 @@
    The owner reads the text / photo, edits the lines "english - hebrew", sees what would be added
    (duplicates of existing words are skipped), approves -> merged into content/custom (same path as the Excel upload),
    and the request is deleted. Reject = delete. */
-const W={list:null,err:'',edits:{},rows:{},lvl:{},open:{},busy:false,msg:''};
+const W={list:null,err:'',edits:{},rows:{},lvl:{},open:{},mine:{},busy:false,msg:''};
+const WEEK=7*24*3600*1000;
 const IMGOK=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 async function loadWords(){
   try{
@@ -71,6 +72,7 @@ function wordsHtml(){
     if(W.edits[r.id]===undefined){W.edits[r.id]=r.txt||'';syncRows(r.id,r.b||0)}
     const b=W.lvl[r.id]??r.b??0,when=r.t&&r.t.toDate?r.t.toDate().toLocaleString('he-IL'):'';
     return `<div class="acard" data-wid="${esc(r.id)}"><div class="arow" style="justify-content:space-between"><b>${esc(when)}</b><span class="muted">${r.img?'📷 עם צילום':'טקסט'}</span></div>
+      ${r.uid?`<label class="arow" style="font-size:14px;background:#e4f7ea;border-radius:10px;padding:6px 10px"><input type="checkbox" data-wmine="${esc(r.id)}" ${W.mine[r.id]===false?'':'checked'}> 🎯 השולח ביקש תרגול אישי: להוסיף את המילים שאושרו כמשימה לשבוע למשתמש ${esc(String(r.uid).slice(0,6))}… (גם מילים שכבר קיימות במאגר)</label>`:''}
       ${IMGOK(r.img)?`<img src="${r.img}" alt="הצילום שנשלח" class="wimg" data-wzoom="${esc(r.id)}" style="max-width:${W.open[r.id]?'100%':'220px'};border-radius:10px;border:2px solid var(--line);cursor:zoom-in;margin:8px 0"><p class="muted" style="font-size:13px">לחצו על התמונה להגדלה, וכתבו את המילים בתיבה (מילה בכל שורה: english - עברית).</p>`:''}
       <textarea class="wtxt" data-wtxt="${esc(r.id)}" dir="ltr" style="width:100%;min-height:130px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px">${esc(W.edits[r.id])}</textarea>
       <label class="arow" style="font-size:14px">רמה: <select data-wlvl="${esc(r.id)}">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳'].map((n,i)=>`<option value="${i}" ${i===b?'selected':''}>${n}</option>`).join('')}</select></label>
@@ -90,6 +92,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset||{};
   if(d.wlvl){const id=d.wlvl;W.lvl[id]=+t.value;t.closest('.acard').querySelector('.wprev').innerHTML=previewHtml(id,W.lvl[id]);return}
+  if(d.wmine){W.mine[d.wmine]=t.checked;return}
   if(d.wck){const [id,i]=d.wck.split('|');W.rows[id][+i].on=t.checked;refreshRow(id,+i,t.closest('.acard'))}
 });
 document.addEventListener('click',async e=>{
@@ -112,6 +115,13 @@ document.addEventListener('click',async e=>{
       const {data}=combine((S.current&&S.current.data)||{},{vocab:rows.map(x=>({b,d:2,e:x.e,h:x.h}))},false);
       const clean=stripRows(data),counts={};SHEETS.forEach(s=>counts[s.key]=(clean[s.key]||[]).length);
       await F.setDoc(F.doc(S.fb.db,'content','custom'),{data:clean,counts,updated:Date.now(),by:S.user.email});
+      // Personal practice: the approved words (even those already in the bank) become this student's task for a week
+      if(r.uid&&W.mine[id]!==false){
+        const now=Date.now(),ref2=F.doc(S.fb.db,'userWords',r.uid),old=await F.getDoc(ref2),prev=old.exists()?(old.data().words||[]):[];
+        const live=prev.filter(w=>w.until>now&&!rows.some(x=>x.e.toLowerCase()===String(w.e).toLowerCase()));
+        const words=live.concat(rows.map(x=>({e:x.e,h:x.h,t:now,until:now+WEEK}))).slice(-150);
+        await F.setDoc(ref2,{words,updated:now});
+      }
       // Words that were not approved stay in the request (as text); if none are left the request is removed.
       const left=W.rows[id].filter(x=>!rows.includes(x));
       if(left.length){await F.updateDoc(ref,{txt:left.map(x=>x.h?x.e+' - '+x.h:x.e).join('\n')});W.msg=`נוספו ${rows.length} מילים. ${left.length} מילים נשארו בבקשה.`}
