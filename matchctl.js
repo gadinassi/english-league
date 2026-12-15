@@ -171,6 +171,13 @@ function mcOfficials(g,c){
   step(R,clamp(B.x-(B.x-.5)*.25-.06*(M.poss?-1:1),.1,.9),B.y<.5?B.y+.17:B.y-.17,.9);
   // assistants stay on their touchline, level with the second-last defender (here: with the ball, a little behind)
   step(L1,clamp(B.x,.08,.92),-.045,1.1);step(L2,clamp(B.x,.08,.92),1.05,1.1);
+  // the two coaches on the technical area: they react to goals (jump / head in hands), and wave their arms now and then
+  if(!F.coach){const mk=(x,col,seed)=>Object.assign({x,y:1.075,vx:0,vy:0,spd:0,phase:0,face:1,num:'',gk:false,side:0,col},look(seed),{beard:false,boots:'#121212'});
+    F.coach=[mk(.22,M.mine[0].col,'coach'+(M.mine[0].col||'')),mk(.78,M.theirs[0].col,'coach2'+(M.opp&&M.opp.name||''))]}
+  const CEL=M.cel&&t-M.cel.t<(M.cel.dur||2600)?M.cel:null;
+  F.coach.forEach((o,i)=>{const q=P(o.x,o.y),pu=u*q[2];
+    o.face=B.x>o.x?1:-1;o.spd=0;const pose=CEL?(CEL.side===i?'jump':'sad'):false;
+    drawFigure(g,q[0],q[1],pu,Object.assign(o,{ready:!CEL&&Math.sin(t/2600+i*2)>.55}),'#1d2733',null,t,pose,'')});
   [L1,R,L2].forEach(o=>{const q=P(o.x,o.y),pu=u*q[2];drawFigure(g,q[0],q[1],pu,o,o.kit,null,t,false,'');
     if(o!==R){g.strokeStyle='#ddd';g.lineWidth=Math.max(1,pu*.12);g.beginPath();g.moveTo(q[0]+pu*1.2*o.face,q[1]-pu*4.2);g.lineTo(q[0]+pu*1.4*o.face,q[1]-pu*5.5);g.stroke();
       g.fillStyle='#ff3b3b';g.fillRect(q[0]+(o.face>0?pu*1.4:pu*1.4-pu*1.0),q[1]-pu*5.9,pu*1.0,pu*.7)}})}
