@@ -993,3 +993,4 @@ body.in-match .site-intro{display:none}
 .refcardicon.red{background:#ff4a3f}.refcardicon.yellow{background:#ffe55a}
 .mwwords{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .mine{}
+.shopfilter{margin:8px 0;flex-wrap:wrap}.shopfilter .cnt{opacity:.7;font-size:12px}.shop-grid > [hidden],.shop-group[hidden],.shop-grid[hidden]{display:none!important}
