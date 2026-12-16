@@ -20,11 +20,12 @@ const CP_ITEMS={
   c_chef:{n:'שף תזונאי',ico:'🥗',cost:400,d:'ארוחות מדויקות לפני משחק: ‎+2% לסיכוי לגול בכל בעיטה.'},
   c_spa:{n:'ספא ועיסוי',ico:'💆',cost:450,d:'שרירים רפויים: השחקנים מתעייפים ‎6% לאט יותר.'},
   c_gold:{n:'צבע זהב לאוטובוס',ico:'✨',cost:250,d:'האוטובוס מגיע לאצטדיון בצבע זהב. רק מראה.'},
+  c_studs:{n:'נעלי פקקים לכל מזג אוויר',ico:'👟',cost:350,d:'גשם ושלג כבר לא מפריעים לבעיטות שלכם.'},
   c_busvid:{n:'מסך וידאו באוטובוס',ico:'📺',cost:500,d:'צופים בוידאו בדרך למשחק: ‎+2% לסיכוי לגול בכל בעיטה.'}};
 const CP_PLACES=[
   {k:'stadium',n:'האצטדיון',ico:'🏟️',built:p=>typeof hasStad==='function'&&hasStad(p),lvl:p=>typeof stLv==='function'?stLv(p,'main'):0,
     info:'הבית של הקבוצה. כאן הקהל שלכם, ומשם יוצאים למשחקי בית.',need:'אצטדיון בונים בלשונית "האצטדיון" בעמוד הקבוצה.',go:'teamSeg:stadium',goTxt:'🏗️ לאצטדיון המלא',items:['fans','drums','sponsor','pitchpro']},
-  {k:'ground',fac:'ground',n:'מגרש אימונים',ico:'🥅',info:'כאן מתאמנים כל יום ומחזקים את הקבוצה.',items:['c_cones','c_goals','c_vest','attcoach','midcoach','defcoach','gkcoach']},
+  {k:'ground',fac:'ground',n:'מגרש אימונים',ico:'🥅',info:'כאן מתאמנים כל יום ומחזקים את הקבוצה.',items:['c_cones','c_goals','c_studs','c_vest','attcoach','midcoach','defcoach','gkcoach']},
   {k:'medical',fac:'medical',n:'מרכז רפואי',ico:'🏥',info:'מטפלים בפציעות ומחזירים שחקנים לכושר.',items:['c_icebath','c_firstaid','fitcoach']},
   {k:'academy',fac:'academy',n:'אקדמיית נוער',ico:'🎓',info:'כישרונות צעירים, ובין השיעורים גם לימודים.',items:['c_tutor','scout']},
   {k:'hotel',fac:'hotel',n:'מלון הקבוצה',ico:'🏨',info:'הקבוצה ישנה במלון לפני כל משחק, ומגיעה רעננה.',items:['c_chef','c_spa']},
