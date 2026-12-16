@@ -657,8 +657,8 @@ function renderShop(){
    ${typeof shopExtra==='function'?shopExtra(p):''}`;
 }
 function renderLeague(){
-  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button>${typeof renderCup==='function'?`<button class="chip" aria-pressed="${UI.league==='cup'}" data-act="lseg" data-s="cup">🏆 גביע</button>`:''}${typeof renderWC==='function'?`<button class="chip" aria-pressed="${UI.league==='wc'}" data-act="lseg" data-s="wc">🌍 מונדיאל</button>`:''}${typeof renderClasses==='function'?`<button class="chip" aria-pressed="${UI.league==='classes'}" data-act="lseg" data-s="classes">🏫 ליגת כיתות</button>`:''}${typeof eventChip==='function'?eventChip():''}</div>`;
-  return seg+(UI.league==='ai'?renderAiLeague():UI.league==='cup'&&typeof renderCup==='function'?renderCup():UI.league==='wc'&&typeof renderWC==='function'?renderWC():UI.league==='classes'&&typeof renderClasses==='function'?renderClasses():UI.league==='event'&&typeof renderEvent==='function'?renderEvent():renderFriends());
+  const seg=`<div class="seg" role="tablist"><button class="chip" aria-pressed="${UI.league==='ai'}" data-act="lseg" data-s="ai">${I.trophy}ליגת האלופים</button><button class="chip" aria-pressed="${UI.league==='friends'}" data-act="lseg" data-s="friends">${I.users}ליגה עם חברים</button>${typeof renderCup==='function'?`<button class="chip" aria-pressed="${UI.league==='cup'}" data-act="lseg" data-s="cup">🏆 גביע</button>`:''}${typeof renderSeason==='function'?`<button class="chip" aria-pressed="${UI.league==='season'}" data-act="lseg" data-s="season">📅 עונה</button>`:''}${typeof renderWC==='function'?`<button class="chip" aria-pressed="${UI.league==='wc'}" data-act="lseg" data-s="wc">🌍 מונדיאל</button>`:''}${typeof renderClasses==='function'?`<button class="chip" aria-pressed="${UI.league==='classes'}" data-act="lseg" data-s="classes">🏫 ליגת כיתות</button>`:''}${typeof eventChip==='function'?eventChip():''}</div>`;
+  return seg+(UI.league==='ai'?renderAiLeague():UI.league==='cup'&&typeof renderCup==='function'?renderCup():UI.league==='season'&&typeof renderSeason==='function'?renderSeason():UI.league==='wc'&&typeof renderWC==='function'?renderWC():UI.league==='classes'&&typeof renderClasses==='function'?renderClasses():UI.league==='event'&&typeof renderEvent==='function'?renderEvent():renderFriends());
 }
 function ticketsBox(p){
   return `<div class="box"><h3>כרטיסים: <span class="num">${p.tickets}/${MAX_TICKETS}</span></h3><p class="muted" style="margin:0;font-size:14px">כל משחק עולה כרטיס אחד. מקבלים כרטיס על כל סבב לימוד עם 6 תשובות נכונות ומעלה.</p>
@@ -1284,6 +1284,9 @@ function endMatch(early){
   if(o.kind==='cup'){
     if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
     const r=typeof cupResult==='function'?cupResult(res,a,b):{reward:10,tip:''};reward=r.reward;tip=r.tip;cupTitle=r.title;
+  }else if(o.kind==='season'&&typeof seasonResult==='function'){
+    if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
+    const r=seasonResult(res,a,b);reward=r.reward;tip=r.tip;cupTitle=r.title;
   }else if(o.kind==='wc'&&typeof wcResult==='function'){
     if(res==='win')p.wins++;else if(res==='draw')p.draws++;else p.losses++;
     const r=wcResult(res,a,b);reward=r.reward;tip=r.tip;cupTitle=r.title;
@@ -1307,13 +1310,13 @@ function endMatch(early){
   p.goalsFor+=a;addCoins(p,reward);save(p);
   setLog('שריקת סיום');M.chance=null;renderChance();fx('comm','full');fx('sfx','whistle3');if(res==='win')setTimeout(()=>fx('comm','win'),2200);
   const ctrl=document.querySelector('[data-act="endEarly"]');if(ctrl)ctrl.remove();
-  const title=(o.kind==='event'||o.kind==='wc')&&cupTitle?cupTitle:cupTitle==='זוכי הגביע!'?cupTitle:o.kind==='cup'&&res==='draw'?(cupTitle?'עולים בפנדלים!':'הודחתם בפנדלים'):o.kind==='cup'&&res==='win'?'עולים שלב!':champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
+  const title=(o.kind==='event'||o.kind==='wc'||o.kind==='season')&&cupTitle?cupTitle:cupTitle==='זוכי הגביע!'?cupTitle:o.kind==='cup'&&res==='draw'?(cupTitle?'עולים בפנדלים!':'הודחתם בפנדלים'):o.kind==='cup'&&res==='win'?'עולים שלב!':champ?'אלופי הליגה!':res==='win'?'ניצחון!':res==='draw'?'תיקו':'הפסד, לא נורא';
   $('#mextra').innerHTML=`<div class="chance"><div class="card result"><h3 style="font-size:34px">${title}</h3>
     <div class="bigscore num" style="margin:10px 0">${a} : ${b}</div>
     <p style="color:#9fc3ad;margin:0 0 6px">נגד <span dir="auto">${esc(o.name)}</span></p>
     <p style="font-size:20px;margin:8px 0"><b class="num">+${reward}</b> נקודות</p>
     ${tip?`<p style="color:#cfe6d7">${tip}</p>`:''}
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':o.kind==='event'?'חזרה לאירוע':o.kind==='wc'?'חזרה למונדיאל':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button>${typeof interviewBtn==='function'?interviewBtn(res,a,b,o):''}</div></div></div>`;
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-act="closeMatch">${o.kind==='cup'?'חזרה לגביע':o.kind==='event'?'חזרה לאירוע':o.kind==='wc'?'חזרה למונדיאל':o.kind==='season'?'חזרה לעונה':'חזרה לליגה'}</button><button class="btn" data-act="closeMatchTeam">לשדרג שחקנים</button>${typeof interviewBtn==='function'?interviewBtn(res,a,b,o):''}</div></div></div>`;
   if(res==='win')confetti();
 }
 const GLOGO='<svg class="glogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
