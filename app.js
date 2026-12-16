@@ -386,7 +386,7 @@ function renderHub(){
   const p=cur();
   const tabs=[['learn','לימוד',I.book],['team','הקבוצה',I.shirt],['shop','חנות',I.cart],['league','ליגה',I.trophy],['rank','דירוג',I.star]];
   let body='';
-  if(UI.tab==='learn')body=LS.duel?renderDuel():LS.topic&&typeof renderTopic==='function'?renderTopic():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
+  if(UI.tab==='learn')body=LS.duel?renderDuel():LS.notebook&&typeof renderNotebook==='function'?renderNotebook():LS.topic&&typeof renderTopic==='function'?renderTopic():LS.flash?renderFlash():LS.lesson?(LS.lesson.done?renderSummary():renderLesson()):renderLearnHome();
   else if(UI.tab==='team')body=renderTeam();
   else if(UI.tab==='shop')body=renderShop();
   else if(UI.tab==='rank'&&typeof renderRank==='function')body=renderRank();

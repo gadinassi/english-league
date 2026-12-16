@@ -1031,3 +1031,9 @@ body.in-match .site-intro{display:none}
 /* ---- lesson levels (levelup.js) ---- */
 .lvbox{margin:12px 0;border:2px solid var(--line);text-align:right}.lvbox.up{border-color:#2fd07a;background:#e9f9ef}.lvbox.down{border-color:#f0c24b;background:#fff7e0}
 .lvbox p{margin:6px 0 10px}.lvh{margin:14px 0 8px}
+
+/* ---- mistakes notebook (notebook.js) ---- */
+.nbbanner{margin-bottom:10px}
+.nbstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.nbstats div{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:8px 4px}.nbstats b{display:block;font-size:22px}.nbstats small{color:var(--ink-soft)}
+.nblist{display:grid;gap:8px}.nbrow{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--surface)}.nbrow.hard{border-color:#e5584a;background:#fff3f1}
+.nbtype{font-size:12px;background:#e8eef6;border-radius:999px;padding:2px 8px;white-space:nowrap;align-self:flex-start}.nbtxt{flex:1}.nbhe{font-size:14px}
