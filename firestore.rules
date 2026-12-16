@@ -159,10 +159,12 @@ service cloud.firestore {
                     && request.resource.data.keys().size() == 1
                     && request.resource.data.keys().hasOnly(['v', 'u', 's', 'l', 'q', 'm', 'd'])
                     && request.resource.data[request.resource.data.keys()[0]] == 1;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().size() == 1
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['v', 'u', 's', 'l', 'q', 'm', 'd'])
-                    && request.resource.data[request.resource.data.diff(resource.data).affectedKeys().toList()[0]]
-                       == resource.data.get(request.resource.data.diff(resource.data).affectedKeys().toList()[0], 0) + 1;
+      // Exactly one counter changes, and it goes up by exactly 1 (a missing counter counts as 0).
+      function oneUp(k) {
+        return request.resource.data.diff(resource.data).affectedKeys() == [k].toSet()
+            && request.resource.data[k] == resource.data.get(k, 0) + 1;
+      }
+      allow update: if oneUp('v') || oneUp('u') || oneUp('s') || oneUp('l') || oneUp('q') || oneUp('m') || oneUp('d');
       allow delete: if false;
     }
 
