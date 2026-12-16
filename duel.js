@@ -302,7 +302,7 @@ function renderDuelSetup(){
         <h3>על המחשב הזה</h3>
         <p class="muted" style="font-size:14px;margin:0 0 10px">${D.kind==='race'?'שני שחקנים מול מסך אחד, עונים יחד.':'שני שחקנים מול מסך אחד, כל אחד בתורו.'}</p>
         <div class="field"><label for="d-name">שם החבר</label><input id="d-name" maxlength="12" autocomplete="off" value="${esc(D.name)}" placeholder="לדוגמה: נועם"></div>
-        <div class="field"><label>הכיתה של החבר</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${D.grade===g}" data-act="d_grade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
+        <div class="field"><label>הכיתה של החבר</label><div class="gradepick">${GRADE_LIST.map(g=>`<button type="button" aria-pressed="${D.grade===g}" data-act="d_grade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
         <button class="btn primary" type="submit">${I.ball}מתחילים</button>
         <p class="muted" style="font-size:12px;margin:8px 0 0">נקודות מקבלים רק על התשובות של ${esc(cur().name)}.</p>
       </form>

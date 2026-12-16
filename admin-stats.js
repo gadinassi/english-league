@@ -10,7 +10,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const ymdOf=d=>d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate());
 const dayStart=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
 const nf=n=>Number(n||0).toLocaleString('he-IL');
-const GR={4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט'};
+const GR={1:'א',2:'ב',3:'ג',4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט',10:'י',11:'יא',12:'יב'};
 const HE_DAYS=['א','ב','ג','ד','ה','ו','ש'];
 
 async function loadStats(){
@@ -36,7 +36,7 @@ function build(students,counters,presence,leagues,hasCounters,now){
   const today=dayStart(now).getTime(),wk=today-new Date(now).getDay()*864e5,d30=today-29*864e5;
   const days=[];for(let i=89;i>=0;i--){const d=new Date(today-i*864e5);days.push({key:ymdOf(d),date:d,c:counters[ymdOf(d)]||{},join:0,active:0})}
   const byKey=Object.fromEntries(days.map(d=>[d.key,d]));
-  const grade={4:0,5:0,6:0,7:0,8:0,9:0};let answered=0,correct=0,earned=0,spent=0,matches=0,avatars=0,inLeague=0;
+  const grade={1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0,9:0,10:0,11:0,12:0};let answered=0,correct=0,earned=0,spent=0,matches=0,avatars=0,inLeague=0;
   students.forEach(p=>{
     if(p.created){const k=ymdOf(new Date(p.created));if(byKey[k])byKey[k].join++}
     if(p.updated){const k=ymdOf(new Date(p.updated));if(byKey[k])byKey[k].active++}

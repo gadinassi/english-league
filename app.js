@@ -356,7 +356,7 @@ function renderLogin(){
   const recent=Backend.recent();
   return `
   <header class="grass hero"><div class="wrap">
-    <div><h1>ליגת האנגלית</h1><p>לומדים אנגלית לכיתות ד׳ עד ט׳, צוברים נקודות, ובונים קבוצת כדורגל שמשחקת בליגה מול החברים.</p>${statsChip('hero')}</div>
+    <div><h1>ליגת האנגלית</h1><p>לומדים אנגלית לכיתות א׳ עד י״ב, צוברים נקודות, ובונים קבוצת כדורגל שמשחקת בליגה מול החברים.</p>${statsChip('hero')}</div>
     <div class="chalk-circle" aria-hidden="true"><span></span></div>
   </div></header>
   <main class="wrap">
@@ -802,7 +802,7 @@ function renderModal(){
       <div class="field"><label for="f-name">שם משתמש (כינוי, לא שם מלא)</label><input id="f-name" maxlength="12" autocomplete="username" value="${esc(m.name)}" placeholder="לדוגמה: noa7"></div>
       ${m.google?'':`<div class="field"><label for="f-pass">סיסמה (לפחות 6 תווים)</label><input id="f-pass" type="password" autocomplete="new-password" value="${esc(m.pass)}"></div>
       <div class="field"><label for="f-pass2">סיסמה שוב</label><input id="f-pass2" type="password" autocomplete="new-password" value="${esc(m.pass2)}"></div>`}
-      <div class="field"><label>כיתה</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${m.grade===g}" data-act="pickGrade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
+      <div class="field"><label>כיתה</label><div class="gradepick">${GRADE_LIST.map(g=>`<button type="button" aria-pressed="${m.grade===g}" data-act="pickGrade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div></div>
       <div class="field"><label for="f-team">שם הקבוצה</label><input id="f-team" maxlength="22" autocomplete="off" value="${esc(m.team)}" placeholder="לדוגמה: הכוכבים"></div>
       <div class="field"><label>צבע הקבוצה</label><div class="swatches">${COLORS.map(c=>`<button type="button" style="background:${c}" aria-label="צבע" aria-pressed="${m.color===c}" data-act="pickColor" data-c="${c}"></button>`).join('')}</div></div>
       ${m.google?'<p class="muted" style="font-size:13px;margin:0 0 6px">בפעם הבאה נכנסים בלחיצה על "התחברות עם Google".</p>':'<p class="muted" style="font-size:13px;margin:0 0 6px">שמרו את הסיסמה במקום בטוח. אין אפשרות לשחזר אותה דרך מייל.</p>'}
@@ -1361,7 +1361,7 @@ async function doSignup(){
 }
 function enterHub(){
   const p=cur();UI.view='hub';UI.tab='learn';UI.league='ai';UI.lcode=null;UI.ldata=null;LS.lesson=null;UI.selPlayer='f1';UI.authErr='';
-  UI.diff=bandOf(p.grade)===0?1:2;
+  UI.diff=bandOf(p.grade)===0||bandOf(p.grade)===3?1:2;
   p.leagues=p.leagues||[];p.lstats=p.lstats||{};
   render();window.scrollTo(0,0);
   Backend.startPresence();duelListen();setTimeout(refreshStats,1500);if(typeof checkPrizes==='function')setTimeout(checkPrizes,2500);if(typeof checkGifts==='function')setTimeout(checkGifts,5000);

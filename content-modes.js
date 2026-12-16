@@ -144,3 +144,5 @@ const CATEGORIES=[
   {he:'מוזיקה',w:['guitar','piano','violin','drums','concert','melody']},
   {he:'מקצועות',w:['engineer','lawyer','architect','journalist','surgeon','accountant']}]
 ];
+
+[SENTENCES,OPPOSITES,CATEGORIES].forEach(A=>{while(A.length<5)A.push([])});

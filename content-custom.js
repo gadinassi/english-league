@@ -5,7 +5,7 @@
    what was added and what was skipped (and why). apply() can be called again: it first
    removes whatever the previous call added, so a new upload fully replaces the old one.
 
-   Stored shape (levels b = 0,1,2 for grades 4-5, 6-7, 8-9; difficulty d = 1,2,3):
+   Stored shape (levels b = 0,1,2,3,4 for grades 4-5, 6-7, 8-9, 1-3, 10-12; difficulty d = 1,2,3):
      vocab:      {b,e,h,d}                 english, hebrew
      grammar:    {b,d,s,o:[right,w1,w2],h}  sentence with ___, explanation
      reading:    {b,t,p,q,o:[right,w1,w2],d} title, passage (first row of a title), question
@@ -18,7 +18,7 @@
    Optional r = the Excel row, used only in reports. */
 const CustomContent=(()=>{
   let base=null;
-  const LEVEL_HE=['ד׳–ה׳','ו׳–ז׳','ח׳–ט׳'];
+  const LEVEL_HE=['ד׳–ה׳','ו׳–ז׳','ח׳–ט׳','א׳–ג׳','י׳–י״ב'];
   function snap(){
     base={v:VOCAB.map(a=>a.length),g:GRAMMAR.map(a=>a.length),r:READING.map(a=>a.length),s:SENTENCES.map(a=>a.length),
       o:OPPOSITES.map(a=>a.length),c:CATEGORIES.map(a=>a.length),cw:CATEGORIES.map(a=>a.map(c=>c.w.length)),

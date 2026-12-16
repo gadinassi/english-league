@@ -76,7 +76,7 @@ function wordsHtml0(){
       ${IMGOK(r.img)?`<img src="${r.img}" alt="הצילום שנשלח" class="wimg" data-wzoom="${esc(r.id)}" style="max-width:${W.open[r.id]?'100%':'220px'};border-radius:10px;border:2px solid var(--line);cursor:zoom-in;margin:8px 0"><p class="muted" style="font-size:13px">לחצו על התמונה להגדלה, וכתבו את המילים בתיבה (מילה בכל שורה: english - עברית).</p>`:''}
       ${IMGOK(r.img)?`<div class="arow"><button class="btn ghost" data-wocr="${esc(r.id)}" ${W.busy?'disabled':''}>🔍 זהה טקסט מהצילום</button><span class="muted" style="font-size:13px" data-wocrmsg="${esc(r.id)}"></span></div>`:''}
       <textarea class="wtxt" data-wtxt="${esc(r.id)}" dir="ltr" style="width:100%;min-height:130px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px">${esc(W.edits[r.id])}</textarea>
-      <label class="arow" style="font-size:14px">רמה: <select data-wlvl="${esc(r.id)}">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳'].map((n,i)=>`<option value="${i}" ${i===b?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label class="arow" style="font-size:14px">רמה: <select data-wlvl="${esc(r.id)}">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳','א׳-ג׳','י׳-י״ב'].map((n,i)=>`<option value="${i}" ${i===b?'selected':''}>${n}</option>`).join('')}</select></label>
       <div class="wprev">${previewHtml(r.id,b)}</div>
       <div class="arow"><button class="btn primary" data-wok="${esc(r.id)}" ${W.busy?'disabled':''}>אישור והוספה למאגר</button><button class="btn ghost" data-wno="${esc(r.id)}" ${W.busy?'disabled':''}>דחייה ומחיקה</button></div></div>`}).join('');
 }
@@ -147,7 +147,7 @@ function assignHtml(){
   if(!AS.open)return head+`<div class="acard"><p class="muted">כתבו רשימת מילים והקצו אותה למשתמש מסוים או לכל המשתתפים. המילים יופיעו אצלם כמשימה לשבוע ויחזרו בתרגילים.</p><button class="btn" data-asopen>➕ הקצאת מילים</button></div>`;
   return head+(AS.msg?`<div class="aok" role="status">${esc(AS.msg)}</div>`:'')+(AS.err?`<div class="aerr" role="alert">${esc(AS.err)}</div>`:'')+`<div class="acard" data-wid="ASSIGN">
     <textarea class="wtxt" data-wtxt="ASSIGN" dir="ltr" placeholder="apple - תפוח&#10;library" style="width:100%;min-height:110px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px">${esc(W.edits.ASSIGN)}</textarea>
-    <label class="arow" style="font-size:14px">רמה: <select data-wlvl="ASSIGN">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳'].map((n,i)=>`<option value="${i}" ${i===W.lvl.ASSIGN?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="arow" style="font-size:14px">רמה: <select data-wlvl="ASSIGN">${['ד׳-ה׳','ו׳-ז׳','ח׳-ט׳','א׳-ג׳','י׳-י״ב'].map((n,i)=>`<option value="${i}" ${i===W.lvl.ASSIGN?'selected':''}>${n}</option>`).join('')}</select></label>
     <div class="wprev">${previewHtml('ASSIGN',W.lvl.ASSIGN)}</div>
     <h3 style="margin:14px 0 4px">למי?</h3>
     ${AS.users===null?'<p class="muted">טוען משתתפים...</p>':`<label class="arow"><input type="checkbox" data-asall ${AS.all?'checked':''}> לכל המשתתפים (${AS.users.length})</label>

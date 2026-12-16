@@ -22,7 +22,7 @@ function renderTopicList(T){
   const list=TOPICS.filter(t=>t.b===T.band);
   return `<div class="section-title"><h2>שיעורים</h2><button class="btn small ghost" data-act="tp_exit">חזרה</button></div>
     <p class="muted" style="margin:0 0 10px">בוחרים נושא, קוראים הסבר קצר עם דוגמאות, ומתרגלים. כל שיעור שמסיימים מקבל ⭐ ונקודות.</p>
-    <div class="recent" style="margin:0 0 12px">${[0,1,2].map(b=>`<button class="chip" aria-pressed="${T.band===b}" data-act="tp_band" data-b="${b}">${BAND_NAMES[b]} <span class="muted">(${['ד-ה','ו-ז','ח-ט'][b]})</span></button>`).join('')}</div>
+    <div class="recent" style="margin:0 0 12px">${BAND_ORDER.map(b=>`<button class="chip" aria-pressed="${T.band===b}" data-act="tp_band" data-b="${b}">${BAND_NAMES[b]} <span class="muted">(${['ד-ה','ו-ז','ח-ט','א-ג','י-יב'][b]})</span></button>`).join('')}</div>
     <div class="tplist">${list.map(t=>{const d=done[t.id];return `<button class="tpcard ${d?'done':''}" data-act="tp_open" data-id="${t.id}">
       <span class="tpicon">${t.icon}</span><span class="tptxt"><b dir="ltr">${esc(t.en)}</b><span>${esc(t.he)}</span></span>
       <span class="tpstat">${d?`⭐ ${d.best}/${d.of}`:`${t.slides.length} שקפים`}</span></button>`}).join('')}</div>`;

@@ -1,8 +1,11 @@
 "use strict";
 /* ============ CONTENT ============ */
-const GRADES={4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט'};
-const bandOf=g=>g<=5?0:g<=7?1:2;
-const BAND_NAMES=['רמת מתחילים','רמת ממשיכים','רמת מתקדמים'];
+const GRADES={1:'א',2:'ב',3:'ג',4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט',10:'י',11:'יא',12:'יב'};
+const GRADE_LIST=[1,2,3,4,5,6,7,8,9,10,11,12];
+// bands 0-2 are the original ones (grades 4-9). Band 3 = grades 1-3 and band 4 = grades 10-12 were added later, so the old numbers stay valid.
+const bandOf=g=>g<=3?3:g<=5?0:g<=7?1:g<=9?2:4;
+const BAND_ORDER=[3,0,1,2,4];
+const BAND_NAMES=['רמת מתחילים','רמת ממשיכים','רמת מתקדמים','רמת ראשונים (א׳–ג׳)','רמת בוגרים (י׳–י״ב)'];
 const VOCAB_RAW=[
 `cat|חתול|1
 dog|כלב|1
@@ -246,3 +249,6 @@ q:[{q:'What problem did Maya want to solve?',o:['Her grandfather forgot his medi
 {q:'What is the company doing now?',o:['Selling it in shops','Considering producing it','Closing down'],a:1,d:3},
 {q:"The word 'device' means:",o:['מכשיר','מחלה','פרס'],a:0,d:3}]}]];
 
+
+// bands 3 (grades 1-3) and 4 (grades 10-12) start empty and are filled by content-grades.js
+[VOCAB,GRAMMAR,READING].forEach(A=>{while(A.length<5)A.push([])});

@@ -79,7 +79,7 @@ function instructionsSheet(){
    ['4. שומרים את הקובץ ומעלים אותו בדף הניהול. הדף בודק כל שורה ומראה שגיאות לפני הפרסום.'],
    ['5. פרסום מוסיף רק שורות חדשות. מה שכבר הועלה נשאר, ושורה שכבר קיימת לא תיכנס פעמיים. לתיקון או מחיקה: מורידים את "התוכן הנוכחי", עורכים, ומעלים עם הסימון "להחליף את כל מה שהועלה".'],[''],
    ['עמודות שחוזרות בכל הגיליונות'],
-   ['רמה: 1 = כיתות ד׳–ה׳, 2 = כיתות ו׳–ז׳, 3 = כיתות ח׳–ט׳'],
+   ['רמה: 1 = כיתות ד׳–ה׳, 2 = כיתות ו׳–ז׳, 3 = כיתות ח׳–ט׳, 4 = כיתות א׳–ג׳, 5 = כיתות י׳–י״ב'],
    ['קושי: 1 = קל, 2 = בינוני, 3 = קשה (כמו כפתורי הקושי באתר). קושי גבוה שווה יותר נקודות.'],[''],
    ['הגיליונות']];
   SHEETS.forEach(s=>{rows.push(['« '+s.name+' »']);rows.push([s.help]);rows.push(['עמודות: '+s.head.join(' | ')]);rows.push([''])});
@@ -119,7 +119,7 @@ function parseWorkbook(buf){
       // level and difficulty columns are numbers 1-3
       const li=s.head.indexOf(LEVEL_COL),di=s.head.indexOf(DIFF_COL);
       const msgs=s.check(c).filter(Boolean);
-      if(li>=0&&!(s.optLevel&&!c[li])){const lv=parseInt(c[li],10);if(![1,2,3].includes(lv))msgs.push('רמה צריכה להיות 1, 2 או 3');else c[li]=lv}
+      if(li>=0&&!(s.optLevel&&!c[li])){const lv=parseInt(c[li],10);if(![1,2,3,4,5].includes(lv))msgs.push('רמה צריכה להיות מספר מ-1 עד 5');else c[li]=lv}
       if(di>=0){const dv=parseInt(c[di],10);if(![1,2,3].includes(dv))msgs.push('קושי צריך להיות 1, 2 או 3');else c[di]=dv}
       if(msgs.length){msgs.forEach(m=>errors.push({sheet:s.name,row:r,msg:m}));return}
       data[s.key].push(s.row(c,r));counts[s.key].ok++;

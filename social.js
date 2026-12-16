@@ -59,7 +59,7 @@ function renderSettings(){
         <h3>הקבוצה שלי</h3>
         <div class="field"><label for="setTeam">שם הקבוצה</label><input id="setTeam" maxlength="20" value="${esc(S.team)}"></div>
         <div class="field"><label>צבע</label><div class="colors">${COLORS.map(c=>`<button type="button" class="sw" style="background:${c}" aria-pressed="${S.color===c}" data-act="set_color" data-c="${c}" aria-label="צבע"></button>`).join('')}</div></div>
-        <div class="field"><label>כיתה</label><div class="gradepick">${[4,5,6,7,8,9].map(g=>`<button type="button" aria-pressed="${S.grade===g}" data-act="set_grade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div>
+        <div class="field"><label>כיתה</label><div class="gradepick">${GRADE_LIST.map(g=>`<button type="button" aria-pressed="${S.grade===g}" data-act="set_grade" data-g="${g}">${GRADES[g]}</button>`).join('')}</div>
           <p class="muted" style="font-size:12px;margin:4px 0 0">הכיתה קובעת את רמת השאלות.</p></div>
         <h3 style="margin-top:14px">הקראה</h3>
         <button type="button" class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
