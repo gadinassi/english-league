@@ -1038,3 +1038,10 @@ body.in-match .site-intro{display:none}
 .nblist{display:grid;gap:8px}.nbrow{display:flex;gap:10px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 10px;background:var(--surface)}.nbrow.hard{border-color:#e5584a;background:#fff3f1}
 .nbtype{font-size:12px;background:#e8eef6;border-radius:999px;padding:2px 8px;white-space:nowrap;align-self:flex-start}.nbtxt{flex:1}.nbhe{font-size:14px}
 .wxpill{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:rgba(10,20,40,.78);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;z-index:4;max-width:92%;text-align:center;pointer-events:none}
+
+.pcard.r-g{border-color:#ffd700;background:linear-gradient(160deg,#7a5200,#d9a400 46%,#fff4b8 47%);box-shadow:0 0 18px rgba(255,215,0,.9);animation:goldPulse 2.4s ease-in-out infinite}
+.pcard.r-g::after,.pcard.r-l::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 45%,rgba(255,255,255,.15) 52%,transparent 62%);background-size:250% 100%;animation:foil 3.2s linear infinite;pointer-events:none;mix-blend-mode:overlay}
+.pcard.r-g .pteam,.pcard.r-g .pname{color:#4a3200}
+@keyframes foil{from{background-position:150% 0}to{background-position:-100% 0}}
+@keyframes goldPulse{50%{box-shadow:0 0 28px rgba(255,215,0,1)}}
+@media (prefers-reduced-motion:reduce){.pcard.r-g,.pcard.r-g::after,.pcard.r-l::after{animation:none}}
