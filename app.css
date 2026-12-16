@@ -1027,3 +1027,7 @@ body.in-match .site-intro{display:none}
 @keyframes cpon{0%,70%{opacity:1}80%,95%{opacity:.15}100%{opacity:1}}
 .cpbus{animation:cpidle 1.6s ease-in-out infinite alternate}@keyframes cpidle{to{transform:translateX(14px)}}
 @media (prefers-reduced-motion:reduce){.cpball,.cpamb,.cplight,.cpbook,.cpwin,.cpbus{animation:none}}
+
+/* ---- lesson levels (levelup.js) ---- */
+.lvbox{margin:12px 0;border:2px solid var(--line);text-align:right}.lvbox.up{border-color:#2fd07a;background:#e9f9ef}.lvbox.down{border-color:#f0c24b;background:#fff7e0}
+.lvbox p{margin:6px 0 10px}.lvh{margin:14px 0 8px}

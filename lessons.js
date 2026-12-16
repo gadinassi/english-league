@@ -70,7 +70,7 @@ function renderTopicDone(T){
     <p class="bigscore num">${T.right}/${n}</p>
     <p><b class="num">+${T.earned}</b> נקודות${T.ticket?' · 🎟️ כרטיס למשחק':''}</p>
     <p class="muted">${good?'סיימתם את השיעור על <span dir="ltr">'+esc(t.en)+'</span>.':'כדאי לקרוא שוב את ההסבר ולנסות עוד פעם. צריך '+Math.ceil(n*.75)+' נכונות כדי לקבל ⭐.'}</p>
-    <div class="actions" style="justify-content:center"><button class="btn primary" data-act="tp_quiz">תרגול נוסף</button><button class="btn" data-act="tp_open" data-id="${t.id}">לקרוא שוב</button><button class="btn ghost" data-act="tp_list">כל השיעורים</button></div></div>`;
+    <div class="actions" style="justify-content:center"><button class="btn primary" data-act="tp_quiz">תרגול נוסף</button><button class="btn" data-act="tp_open" data-force="1" data-id="${t.id}">לקרוא שוב</button><button class="btn ghost" data-act="tp_list">כל השיעורים</button></div></div>`;
 }
 function renderTopic(){
   const T=LS.topic;
