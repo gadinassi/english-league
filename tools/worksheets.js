@@ -42,7 +42,7 @@ module.exports=function({page,esc,BANDS,VOCAB,READING,GRAMMAR,SETS}){
   // index
   const names={vocab:'אוצר מילים',grammar:'דקדוק',reading:'הבנת הנקרא'};
   const idx=`<article><h1>דפי עבודה להדפסה באנגלית</h1><p class="lead">דפי עבודה מוכנים להדפסה או להורדה כ-PDF, עם תשובות בעמוד האחרון. מתאימים לשיעורי בית, לתגבור ולמורים. כל דף נוצר מהמאגר של ״ליגת האנגלית״ והתוכן מתעדכן.</p>
-${BANDS.map((b,bi)=>`<h2>${b.n}</h2><div class="grid">${out.filter(o=>o.b===bi).map(o=>`<a href="${o.file}"><b>${esc(names[o.kind])} ${o.file.split('-').pop().replace('.html','')}</b><small>${o.kind==='reading'?'2 קטעים עם שאלות':'20 '+(o.kind==='vocab'?'מילים':'שאלות')}</small></a>`).join('')}</div>`).join('')}</article>`;
-  page('worksheets.html','דפי עבודה להדפסה באנגלית','דפי עבודה חינמיים להדפסה באנגלית באוצר מילים, דקדוק והבנת הנקרא, עם תשובות, לכיתות ד׳-ט׳.',idx,'דפי עבודה');
+${[3,0,1,2,4].map(bi=>BANDS[bi]).map((b)=>{const bi=BANDS.indexOf(b);return `<h2>${b.n}</h2><div class="grid">${out.filter(o=>o.b===bi).map(o=>`<a href="${o.file}"><b>${esc(names[o.kind])} ${o.file.split('-').pop().replace('.html','')}</b><small>${o.kind==='reading'?'2 קטעים עם שאלות':'20 '+(o.kind==='vocab'?'מילים':'שאלות')}</small></a>`).join('')}</div>`}).join('')}</article>`;
+  page('worksheets.html','דפי עבודה להדפסה באנגלית','דפי עבודה חינמיים להדפסה באנגלית באוצר מילים, דקדוק והבנת הנקרא, עם תשובות, לכיתות א׳ עד י״ב.',idx,'דפי עבודה');
   return out;
 };

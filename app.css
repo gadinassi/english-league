@@ -1070,3 +1070,13 @@ body.in-match .site-intro{display:none}
 @keyframes yvblink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
 @keyframes yvwl{0%,100%{transform:rotate(0)}50%{transform:rotate(10deg)}}@keyframes yvwr{0%,100%{transform:rotate(0)}50%{transform:rotate(-10deg)}}
 @media (prefers-reduced-motion:reduce){.yvbox,.yv-body,.yv-eyes,.yv-wl,.yv-wr{animation:none}}
+.yvcheer{pointer-events:none;animation:yvin .5s cubic-bezier(.2,1.4,.4,1),yvout .5s 4.7s forwards}
+.yvcheer .yv-owl{width:64px;height:70px}.yvcheer .yv-bub{pointer-events:none}.yvcheer .yv-bub small{margin:2px 0 0}
+@keyframes yvout{to{opacity:0;transform:translateY(40px)}}
+
+/* placement test overlay */
+.plbox{position:fixed;inset:0;z-index:95;background:rgba(15,25,40,.82);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
+.plcard{background:var(--card,#fff);color:var(--ink,#1d2b3a);border-radius:18px;padding:16px;width:100%;max-width:480px;margin:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.plcard h2{text-align:center;margin:6px 0}.plcard .yv-owl{width:84px;height:90px}
+.plprog{display:flex;gap:4px}.plprog span{flex:1;height:6px;border-radius:3px;background:rgba(128,128,128,.3)}.plprog .ok{background:#23824a}.plprog .now{background:#f0a823}
+.plq{font-size:22px;font-weight:700;text-align:center;margin:12px 0;min-height:40px}.plq.plw{font-size:30px}.plq .blank{display:inline-block;min-width:60px;border-bottom:3px solid currentColor;margin:0 4px}

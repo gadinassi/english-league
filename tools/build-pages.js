@@ -6,11 +6,11 @@ const ROOT=path.join(__dirname,'..'),OUT=path.join(ROOT,'learn'),SITE='https://g
 const guides=[...require('./guides.js'),...require('./guides2.js'),...require('./guides3.js')];
 const sb={console,localStorage:{getItem(){return null},setItem(){}},document:{addEventListener(){},getElementById(){return null}},SENTENCES:[[],[],[]],OPPOSITES:[[],[],[]],CATEGORIES:[[],[],[]],GRAMMAR:[[],[],[]]};
 sb.window=sb;vm.createContext(sb);
-for(const f of ['content-modes.js','content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack7-b0.js','content-pack7-b1.js','content-pack7-b2.js','content-pack5.js']){
+for(const f of ['content-modes.js','content.js','content-more.js','content-extra.js','content-pack4.js','content-pack5-b0.js','content-pack5-b1.js','content-pack5-b2.js','content-pack6-b0.js','content-pack6-b1.js','content-pack6-b2.js','content-pack7-b0.js','content-pack7-b1.js','content-pack7-b2.js','content-pack5.js','content-grades.js']){
   try{vm.runInContext(fs.readFileSync(path.join(ROOT,f),'utf8')+'\n;',sb,{filename:f})}catch(e){console.error('skip',f,e.message)}}
 const get=n=>vm.runInContext(`typeof ${n}!=="undefined"?${n}:null`,sb);
 const VOCAB=get('VOCAB'),READING=get('READING');
-const BANDS=[{n:'כיתות ד׳-ה׳',s:'grades-4-5'},{n:'כיתות ו׳-ז׳',s:'grades-6-7'},{n:'כיתות ח׳-ט׳',s:'grades-8-9'}];
+const BANDS=[{n:'כיתות ד׳-ה׳',s:'grades-4-5'},{n:'כיתות ו׳-ז׳',s:'grades-6-7'},{n:'כיתות ח׳-ט׳',s:'grades-8-9'},{n:'כיתות א׳-ג׳',s:'grades-1-3'},{n:'כיתות י׳-י״ב',s:'grades-10-12'}];
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 const SHARE_BAR=(title,url)=>{const u=encodeURIComponent(url),t=encodeURIComponent(title+' | ליגת האנגלית');
@@ -104,13 +104,13 @@ const GRAMMAR=get('GRAMMAR');
 require('./worksheets.js')({page,esc,BANDS,VOCAB,READING,GRAMMAR,SETS:{vocab:5,grammar:4,reading:3}});
 require('./daily-word.js')({page,esc,BANDS,VOCAB,SENTENCES:get('SENTENCES'),fs,path,OUT,today:new Date(Date.UTC(...(()=>{const n=new Date();return [n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()]})()))});
 // hub
-const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות ד׳-ט׳, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
+const hub=`<article><h1>ללמוד אנגלית: מדריכים, אוצר מילים וקריאה</h1><p class="lead">כאן תמצאו הסברים בעברית על נושאי הדקדוק החשובים בבית הספר היסודי והחטיבה, רשימות מילים עם תרגום וקטעי קריאה לתרגול. כל התכנים נכתבו ונבדקו עבור תלמידי כיתות א׳ עד י״ב, ותואמים את השאלות במשחק ״ליגת האנגלית״.</p>
 <h2>התחלה</h2><div class="grid"><a href="word-of-the-day.html"><b>המילה היומית</b><small>מילה חדשה בכל יום עם הגייה</small></a><a href="worksheets.html"><b>דפי עבודה להדפסה</b><small>אוצר מילים, דקדוק וקריאה, עם תשובות</small></a><a href="how-to-play.html"><b>איך משחקים: מדריך עם תמונות</b><small>הרשמה, לימוד, קבוצה, חנות וליגה</small></a></div>
 <h2>מדריכי דקדוק</h2><div class="grid">${guides.map(g=>`<a href="${g.slug}.html"><b>${esc(g.title)}</b><small>${esc(g.lv)}</small></a>`).join('')}</div>
 <h2>אוצר מילים</h2><div class="grid">${BANDS.map((b,i)=>`<a href="vocabulary-${b.s}.html"><b>מילים ל${b.n}</b><small>${new Set(VOCAB[i].map(w=>w.en.toLowerCase())).size} מילים עם תרגום</small></a>`).join('')}</div>
 <h2>הבנת הנקרא</h2><div class="grid">${BANDS.map((b,i)=>`<a href="reading-${b.s}.html"><b>קטעי קריאה ל${b.n}</b><small>${READING[i].length} קטעים עם שאלות</small></a>`).join('')}</div>
 <h2>איך ללמוד נכון?</h2><p>עשרה עד חמש עשרה דקות ביום עדיפות על שעה פעם בשבוע. קראו את ההסבר, פתרו את שאלות הבדיקה, ואז תרגלו במשחק, שבו שאלות שטעיתם בהן חוזרות אליכם עד שתשלטו בהן.</p></article>`;
-page('index.html','ללמוד אנגלית: מדריכים, מילים וקריאה','מדריכי דקדוק באנגלית בעברית, רשימות אוצר מילים עם תרגום וקטעי הבנת הנקרא לתלמידי כיתות ד׳-ט׳.',hub,'');
+page('index.html','ללמוד אנגלית: מדריכים, מילים וקריאה','מדריכי דקדוק באנגלית בעברית, רשימות אוצר מילים עם תרגום וקטעי הבנת הנקרא לתלמידי כיתות א׳ עד י״ב.',hub,'');
 // site files
 const all=['index.html',...pages.filter(p=>p!=='index.html')].map(p=>`${SITE}/learn/${p}`);
 const top=['',...['about.html','privacy.html','send-words.html','teacher.html']].map(p=>`${SITE}/${p}`);

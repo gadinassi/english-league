@@ -80,3 +80,44 @@ const _yvDone=window.renderTopicDone;
 window.renderTopicDone=function(T){
   const h=_yvDone.apply(this,arguments);
   return T.yvBonus?h.replace('<p class="muted">',`<p class="yv-done">${yvOwlSvg()}<span>יובל גאה בך! בונוס כפול על ההמלצה: <b class="num">+${T.yvBonus}</b></span></p><p class="muted">`):h};
+
+/* ---------- Yuval reacts to successes ----------
+   A small animated cheer (owl + one line) pops up for ~5 s: a great or perfect lesson, a streak milestone, a "learnt" milestone,
+   a passed topic, a match win. No bonus points here (those are the recommendation bonuses above); it never blocks the screen. */
+const YV_STREAKS=[3,7,14,30,50,100,200,365],YV_LEARNT=[10,25,50,100,250,500,1000];
+let YV_CHEER_T=null;
+function yvCheer(msg,sub){
+  try{
+    const old=document.getElementById('yvCheer');if(old)old.remove();clearTimeout(YV_CHEER_T);
+    const b=document.createElement('div');b.id='yvCheer';b.className='yvbox yvcheer';b.setAttribute('role','status');
+    b.innerHTML=`${yvOwlSvg()}<div class="yv-bub"><b>${msg}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+    document.body.appendChild(b);YV_CHEER_T=setTimeout(()=>b.remove(),5200);
+  }catch(e){console.warn('cheer',e)}
+}
+const _yvFL=window.finishLesson;
+window.finishLesson=function(){
+  const L=LS.lesson,p=cur();let ok=0,n=0,m0=0;
+  try{ok=L.results.filter(Boolean).length;n=L.len||L.results.length;m0=p.mastered||0}catch(e){}
+  const r=_yvFL.apply(this,arguments);
+  try{
+    p.yv=p.yv||{};const lines=[];
+    if(n>=5&&ok===n)lines.push(['🦉 מושלם! כל התשובות נכונות!','יובל מוחא כפיים'])
+    else if(n>=5&&ok>=Math.ceil(n*.8))lines.push(['🦉 כל הכבוד! סבב מצוין','יובל גאה בך']);
+    const sk=YV_STREAKS.filter(x=>p.streak>=x).pop();
+    if(sk&&(p.yv.sk||0)<sk){p.yv.sk=sk;lines.unshift(['🔥 '+sk+' ימים ברצף!','יובל מתרשם מההתמדה'])}
+    const ms=YV_LEARNT.filter(x=>(p.mastered||0)>=x).pop();
+    if(ms&&(p.yv.ms||0)<ms&&(p.mastered||0)>m0){p.yv.ms=ms;lines.unshift(['📚 '+ms+' פריטים נלמדו!','הם כבר נשארו בזיכרון'])}
+    if(lines.length){save(p);setTimeout(()=>yvCheer(lines[0][0],lines[0][1]),700)}
+  }catch(e){console.warn('yv lesson',e)}
+  return r};
+const _yvFT=window.finishTopic;
+window.finishTopic=function(T){
+  const n=T.qs.length,good=T.right>=Math.ceil(n*.75),first=!((cur().topics||{})[T.id]);
+  const r=_yvFT.apply(this,arguments);
+  if(good&&!T.yvBonus)setTimeout(()=>yvCheer(T.right===n?'🦉 נושא סגור בציון מושלם!':'🦉 עברת את הנושא!',first?'שיעור חדש בתיק שלך':'עוד ציון טוב'),700);
+  return r};
+const _yvEM=window.endMatch;
+window.endMatch=function(){
+  const r=_yvEM.apply(this,arguments);
+  try{if(typeof M!=='undefined'&&M&&M.over&&M.score[0]>M.score[1])setTimeout(()=>yvCheer('🦉 ניצחון!','יובל שר את שיר הקבוצה'),1800)}catch(e){}
+  return r};
