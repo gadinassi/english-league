@@ -1,6 +1,6 @@
 const T=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i==0?' class="en"':''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 module.exports=[
-{slug:'daily-phrases',title:'משפטים לשיחה יומיומית באנגלית',lv:'כל הרמות · כיתות ד׳-ט׳',desc:'ביטויים שימושיים לשיחה באנגלית: ברכות, היכרות, בקשות, קניות ובית הספר, עם תרגום לעברית.',
+{slug:'daily-phrases',title:'משפטים לשיחה יומיומית באנגלית',lv:'כל הרמות',desc:'ביטויים שימושיים לשיחה באנגלית: ברכות, היכרות, בקשות, קניות ובית הספר, עם תרגום לעברית.',
 intro:'כדי לדבר באנגלית לא צריך לדעת הרבה. כמה עשרות משפטים קבועים מספיקים כדי לנהל שיחה בסיסית. קראו בקול, ותרגלו עם חבר.',
 secs:[['ברכות והיכרות',T(['English','עברית'],[['Hello! / Hi!','שלום!'],['Good morning / afternoon / evening.','בוקר / צהריים / ערב טוב.'],['How are you?','מה שלומך?'],["I'm fine, thank you. And you?",'אני בסדר, תודה. ואתה?'],["What's your name?",'מה שמך?'],["My name is Dan. Nice to meet you.",'שמי דן. נעים להכיר.'],['Where are you from?','מאיפה אתה?'],["I'm from Israel.",'אני מישראל.'],['See you later! / Goodbye!','להתראות!']])],
 ['בבית הספר',T(['English','עברית'],[['May I go to the bathroom?','אפשר ללכת לשירותים?'],["I don't understand.",'אני לא מבין.'],['Can you repeat that, please?','אפשר לחזור על זה, בבקשה?'],['How do you spell it?','איך מאייתים את זה?'],['What does this word mean?','מה פירוש המילה הזאת?'],['I forgot my book.','שכחתי את הספר שלי.'],['Can I borrow a pen?','אפשר לשאול עט?']])],

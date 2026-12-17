@@ -1,6 +1,6 @@
 "use strict";
 /* ============ TOPIC LESSONS: learn a grammar topic, then practise it ============
-   Loaded after app.js. Each topic has a level per band (0 = grades 4-5, 1 = 6-7, 2 = 8-9) with
+   Loaded after app.js. Each topic has a level per band (0 = grades 4-5, 1 = 6-7, 2 = 8-9, 3 = grades 1-3, 4 = grades 10-12) with
    explanation slides written for that age, and a practice pool.
    Slide: {t:title, p:[Hebrew paragraphs, may hold <b>], r:[[col1,col2],...] rule table, x:[English examples]}
    In examples, [brackets] mark the part to notice. Question: [prompt, [right, wrong...], why]. */
