@@ -1080,3 +1080,11 @@ body.in-match .site-intro{display:none}
 .plcard h2{text-align:center;margin:6px 0}.plcard .yv-owl{width:84px;height:90px}
 .plprog{display:flex;gap:4px}.plprog span{flex:1;height:6px;border-radius:3px;background:rgba(128,128,128,.3)}.plprog .ok{background:#23824a}.plprog .now{background:#f0a823}
 .plq{font-size:22px;font-weight:700;text-align:center;margin:12px 0;min-height:40px}.plq.plw{font-size:30px}.plq .blank{display:inline-block;min-width:60px;border-bottom:3px solid currentColor;margin:0 4px}
+
+/* live match pad and quick question */
+#lvPad{display:none;justify-content:center;gap:10px;margin:10px 0 4px}
+body.in-match #lvPad{display:flex}#lvPad.off{display:none!important}
+#lvPad button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,40,30,.86);color:#fff;font-size:24px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.45);touch-action:manipulation}
+#lvPad button small{font-size:10px;margin-top:2px;font-weight:700}#lvPad button.big{width:76px;height:76px;background:#f0a823;color:#1d2b3a;border-color:#fff}
+#lvPad button:active{transform:scale(.93)}
+.lvbar{height:6px;border-radius:3px;background:rgba(128,128,128,.3);margin-top:10px;overflow:hidden}.lvbar i{display:block;height:100%;width:100%;background:#f0a823}
