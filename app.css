@@ -1055,3 +1055,18 @@ body.in-match .site-intro{display:none}
 .pzclosed>.pzh::after{transform:rotate(-135deg)}
 .pzclosed>.pzbody{display:none}.pzclosed>.pzh{margin-bottom:0}
 .pzh:focus-visible{outline:2px solid #2b6cdf;outline-offset:2px}
+
+/* mascot: the owl "יובל" */
+.yvbox{position:fixed;z-index:80;bottom:max(14px,env(safe-area-inset-bottom,0px));inset-inline-start:10px;display:flex;align-items:flex-end;gap:6px;max-width:calc(100% - 20px);animation:yvin .5s cubic-bezier(.2,1.4,.4,1)}
+.yv-owl{width:78px;height:84px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25))}
+.yv-bub{position:relative;background:var(--card,#fff);color:var(--ink,#1d2b3a);border:2px solid var(--line,#e0d9c8);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow,0 6px 18px rgba(0,0,0,.2));max-width:260px;font-size:14px}
+.yv-bub p{margin:4px 0}.yv-bub small{display:block;color:var(--muted,#666);margin:4px 0 6px}.yv-rec{background:rgba(240,168,35,.18);border-radius:8px;padding:4px 8px}
+.yv-bub .actions{display:flex;gap:6px;flex-wrap:wrap}.yv-x{position:absolute;top:4px;inset-inline-end:6px;border:0;background:none;font-size:16px;cursor:pointer;color:inherit}
+.yv-body{transform-origin:60px 120px;animation:yvbob 2.4s ease-in-out infinite}.yv-eyes{transform-origin:60px 53px;animation:yvblink 4s infinite}
+.yv-wl{transform-origin:34px 74px;animation:yvwl 2.4s ease-in-out infinite}.yv-wr{transform-origin:86px 74px;animation:yvwr 2.4s ease-in-out infinite}
+.yv-done{display:flex;align-items:center;gap:8px;justify-content:center;background:rgba(240,168,35,.18);border-radius:12px;padding:6px 10px}.yv-done .yv-owl{width:48px;height:52px}
+@keyframes yvin{from{transform:translateY(120%);opacity:0}to{transform:none;opacity:1}}
+@keyframes yvbob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
+@keyframes yvblink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes yvwl{0%,100%{transform:rotate(0)}50%{transform:rotate(10deg)}}@keyframes yvwr{0%,100%{transform:rotate(0)}50%{transform:rotate(-10deg)}}
+@media (prefers-reduced-motion:reduce){.yvbox,.yv-body,.yv-eyes,.yv-wl,.yv-wr{animation:none}}
