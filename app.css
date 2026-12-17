@@ -1088,3 +1088,5 @@ body.in-match #lvPad{display:flex}#lvPad.off{display:none!important}
 #lvPad button small{font-size:10px;margin-top:2px;font-weight:700}#lvPad button.big{width:76px;height:76px;background:#f0a823;color:#1d2b3a;border-color:#fff}
 #lvPad button:active{transform:scale(.93)}
 .lvbar{height:6px;border-radius:3px;background:rgba(128,128,128,.3);margin-top:10px;overflow:hidden}.lvbar i{display:block;height:100%;width:100%;background:#f0a823}
+
+#lvPad{min-height:78px;align-items:center}#lvPad button.hid{display:none}#lvPad button{animation:yvin .25s ease-out}#lvPad button.wait{opacity:.55}

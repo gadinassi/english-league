@@ -29,6 +29,17 @@ function lvPad(){
   lvPadPlace(e);
 }
 function lvPadPlace(e){const box=document.querySelector('.canvas-box');if(box)box.insertAdjacentElement('afterend',e);else document.body.appendChild(e)}
+// only the buttons that make sense for the ball right now: pass / shoot when you have it, tackle when a rival with the ball is close, switch when you do not
+function lvPadUpdate(){
+  const pd=document.getElementById('lvPad');if(!pd||!M||!M.lv)return;const L=M.lv;
+  const mine=L.carrier&&L.carrier.side===0,tk=L.rs&&L.rs.side===0&&L.rs.taker===M.ctlP;
+  const me=M.mine[M.ctlP],pl=mine?M.mine[L.carrier.i]:null;
+  const opp=L.carrier&&L.carrier.side===1?M.theirs[L.carrier.i]:null;
+  const show={ps:!!(mine||tk),sh:!!(mine&&pl&&lvAdv(0,pl.x)>=LV.ZONE-.06),tk:!!(opp&&me&&lvDist(me.x,me.y,opp.x,opp.y)<.16),sw:!mine&&!tk};
+  const sig=Object.keys(show).filter(k=>show[k]).join();
+  if(pd.dataset.sig!==sig){pd.dataset.sig=sig;Object.keys(show).forEach(k=>{const b=pd.querySelector('[data-act="lv_'+k+'"]');if(b)b.classList.toggle('hid',!show[k])})}
+  const sh=pd.querySelector('[data-act="lv_sh"]');if(sh)sh.classList.toggle('wait',!lvCanShoot(0));
+}
 function lvPadHide(on){const e=document.getElementById('lvPad');if(e)e.classList.toggle('off',!!on)}
 
 /* ---------- restarts ---------- */
@@ -342,7 +353,7 @@ window.loop=function(t){
   if(run&&!L.wasRun)lvResume();
   L.wasRun=run;
   const script=!run||M.shooting||M.chance||(M.tackle&&!M.tackle.live)||CEL;
-  lvPadHide(script||!!L.q);
+  lvPadHide(script||!!L.q);if(!script&&!L.q)lvPadUpdate();
   if(run&&!L.q){
     if(typeof tickSpecials==='function')tickSpecials();
     if(M.minute>=90){M.minute=90;endMatch()}
