@@ -1092,3 +1092,18 @@ body.in-match #lvPad{display:flex}#lvPad.off{display:none!important}
 #lvPad{min-height:78px;align-items:center}#lvPad button.hid{display:none}#lvPad button{animation:yvin .25s ease-out}#lvPad button.wait{opacity:.55}
 
 #lvPad{flex-wrap:wrap;gap:8px}#lvPad button{width:58px;height:58px;font-size:22px}#lvPad button.big{width:70px;height:70px}#lvPad button.on{background:#23824a;border-color:#ffcf3a}
+
+/* portrait match view: the pitch fills the screen */
+body.lvv .match-bg{overflow:hidden;padding:0}
+body.lvv .match-wrap{max-width:none;padding:0;margin:0}
+body.lvv .match-wrap>*:not(.board):not(.canvas-box):not(#lvPad){display:none!important}
+body.lvv .canvas-box{position:fixed;inset:0;z-index:1;margin:0;border:0;border-radius:0}
+body.lvv #pitch{display:block;width:100vw;height:100vh;height:100dvh}
+body.lvv .board{position:fixed;z-index:3;top:max(6px,env(safe-area-inset-top,0px));left:8px;right:8px;margin:0;padding:6px 12px;gap:6px;background:rgba(10,24,16,.82);transform-origin:top center}
+body.lvv .board .score{font-size:26px}
+body.lvv #lvPad{position:fixed;z-index:3;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom,0px));margin:0;min-height:0;padding:0 6px}
+body.lvv #lvHud{display:flex}
+#lvHud{display:none;position:fixed;z-index:3;left:8px;right:8px;bottom:calc(max(8px,env(safe-area-inset-bottom,0px)) + 84px);align-items:center;gap:8px;pointer-events:none}
+#lvHud button{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,40,30,.85);color:#fff;font-size:18px;flex:none}
+#lvHud span{flex:1;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
