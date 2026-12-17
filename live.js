@@ -25,7 +25,8 @@ function lvInit(){
 function lvPad(){
   const old=document.getElementById('lvPad');if(old)old.remove();
   const e=document.createElement('div');e.id='lvPad';e.setAttribute('role','group');e.setAttribute('aria-label','כפתורי משחק');
-  e.innerHTML=`<button data-act="lv_sw" aria-label="החלפת שחקן">🔄<small>החלפה</small></button><button data-act="lv_tk" aria-label="חטיפה">🦵<small>חטיפה</small></button><button data-act="lv_sh" aria-label="בעיטה">⚽<small>בעיטה</small></button><button data-act="lv_ps" class="big" aria-label="מסירה">🎯<small>מסירה</small></button>`;
+  const B=(a,ic,tx,cls)=>`<button data-act="lv_${a}" aria-label="${tx}" class="${cls||''}">${ic}<small>${tx}</small></button>`;
+  e.innerHTML=B('sw','🔄','החלפה')+B('bl','🧱','חסימה','hid')+B('sl','🛷','מגרוף','hid')+B('tk','🦵','חטיפה')+B('sp','💨','ספרינט')+B('lg','🚀','ארוכה','hid')+B('cr','🥅','מרכז','hid')+B('sh','⚽','בעיטה')+B('ps','🎯','מסירה','big');
   lvPadPlace(e);
 }
 function lvPadPlace(e){const box=document.querySelector('.canvas-box');if(box)box.insertAdjacentElement('afterend',e);else document.body.appendChild(e)}
@@ -35,10 +36,13 @@ function lvPadUpdate(){
   const mine=L.carrier&&L.carrier.side===0,tk=L.rs&&L.rs.side===0&&L.rs.taker===M.ctlP;
   const me=M.mine[M.ctlP],pl=mine?M.mine[L.carrier.i]:null;
   const opp=L.carrier&&L.carrier.side===1?M.theirs[L.carrier.i]:null;
-  const show={ps:!!(mine||tk),sh:!!(mine&&pl&&lvAdv(0,pl.x)>=LV.ZONE-.06),tk:!!(opp&&me&&lvDist(me.x,me.y,opp.x,opp.y)<.16),sw:!mine&&!tk};
+  const wing=pl&&lvAdv(0,pl.x)>.62&&(pl.y<.28||pl.y>.72),near=opp&&me?lvDist(me.x,me.y,opp.x,opp.y):9;
+  const show={ps:!!(mine||tk),lg:!!(mine||tk),sh:!!(mine&&pl&&lvAdv(0,pl.x)>=LV.ZONE-.06),cr:!!(mine&&wing),
+    tk:!!(opp&&near<.16),sl:!!(opp&&near<.075),bl:!!(opp&&lvAdv(1,opp.x)>.55&&near<.26),sw:!mine&&!tk,sp:!!(mine||opp||!L.rs)};
   const sig=Object.keys(show).filter(k=>show[k]).join();
   if(pd.dataset.sig!==sig){pd.dataset.sig=sig;Object.keys(show).forEach(k=>{const b=pd.querySelector('[data-act="lv_'+k+'"]');if(b)b.classList.toggle('hid',!show[k])})}
   const sh=pd.querySelector('[data-act="lv_sh"]');if(sh)sh.classList.toggle('wait',!lvCanShoot(0));
+  const sp=pd.querySelector('[data-act="lv_sp"]');if(sp)sp.classList.toggle('on',(M.sprint||0)>performance.now());
 }
 function lvPadHide(on){const e=document.getElementById('lvPad');if(e)e.classList.toggle('off',!!on)}
 
@@ -79,6 +83,11 @@ function lvCanShoot(side){const L=M.lv;return L.shots[side]<LV.MAXSH&&M.minute-L
 function lvShot(side,o){
   const L=M.lv;o=o||{};
   if(!o.pen&&!lvCanShoot(side)&&!o.force){L.dec=.3;return false}
+  if(side===1&&L.block&&performance.now()<L.block&&!o.pen&&!o.force&&Math.random()<.55+lvSk(0,'DEF')*.25){
+    L.block=0;L.cool[1]=M.minute-3;const c=L.carrier;L.carrier=null;L.pass=null;L.rs=null;M.stats.tk[0]++;
+    setLog(Math.floor(M.minute)+"' הבעיטה נחסמה!");showBanner('🧱 נחסם!');fx('sfx','cheer');
+    if(Math.random()<.4){lvSetRestart('corner',1,0,Math.random()<.5?0:1)}else{L.loose=true;L.looseT=0;L.bv={x:.12+Math.random()*.1,y:lvG()*.1}}
+    return true}
   L.shots[side]++;L.cool[side]=M.minute;M.stats.sh[side]++;
   const c=L.carrier;if(c){const pl=lvTeam(c.side)[c.i];pl.kick=performance.now();pl.kickPow=1.35}
   L.ev={side,score:[M.score[0],M.score[1]]};L.carrier=null;L.pass=null;L.rs=null;L.loose=null;
@@ -104,11 +113,11 @@ function lvLaneBlock(side,a,b){
   lvTeam(1-side).forEach((o,i)=>{if(!i)return;let t=clamp(((o.x-a.x)*dx+(o.y-a.y)*.65*dy)/l2,0,1);const px=a.x+dx*t,py=(a.y+(b.y-a.y)*t);if(lvDist(o.x,o.y,px,py)<.035)n++});
   return n;
 }
-function lvBestPass(side,ci,hint){
+function lvBestPass(side,ci,hint,minD){
   const T=lvTeam(side),pl=T[ci],dir=lvDir(side);let best=null,bs=-9;
   T.forEach((tm,j)=>{
     if(j===ci||tm.hurt&&!tm.hurt.limp)return;
-    const d=lvDist(pl.x,pl.y,tm.x,tm.y);if(d<.05||d>.62)return;
+    const d=lvDist(pl.x,pl.y,tm.x,tm.y);if(d<(minD||.05)||d>.62)return;
     if(j===0&&lvAdv(side,pl.x)>.4)return;
     const offs=lvOffside(side,tm,pl.x);if(!hint&&offs)return;
     const fw=(tm.x-pl.x)*dir,open=Math.min(.25,lvPress(side,tm.x,tm.y)),blk=lvLaneBlock(side,pl,tm);
@@ -256,6 +265,37 @@ function lvUserTackle(){
   });
 }
 
+function lvUserLong(){
+  if(!lvUser())return;const L=M.lv;let ci=null;
+  if(L.rs&&L.rs.side===0)ci=L.rs.taker;else if(L.carrier&&L.carrier.side===0)ci=L.carrier.i;
+  if(ci==null){showBanner('אין לכם את הכדור');return}
+  const j=lvBestPass(0,ci,lvAim(),.28);if(j==null){showBanner('אין מי שיקבל כדור ארוך');return}
+  if(L.rs){L.rs=null;L.carrier={side:0,i:ci}}
+  lvDoPass(0,ci,j);showBanner('🚀 כדור ארוך');
+}
+function lvUserCross(){
+  if(!lvUser())return;const L=M.lv,c=L.carrier;if(!c||c.side!==0)return;
+  if(!lvCanShoot(0)){showBanner('עוד רגע... חכו להזדמנות');return}
+  setLog(Math.floor(M.minute)+"' מרכז לרחבה!");showBanner('🥅 מרכז לרחבה!');lvShot(0,{});
+}
+function lvUserSlide(){
+  if(!lvUser())return;const L=M.lv,c=L.carrier;if(!c||c.side!==1)return;
+  const me=M.mine[M.ctlP],opp=M.theirs[c.i];if(!me||lvDist(me.x,me.y,opp.x,opp.y)>.08){showBanner('קרוב מדי נדרש');return}
+  if(Date.now()<(L.slCd||0)){showBanner('עוד רגע...');return}L.slCd=Date.now()+3500;
+  me.kick=performance.now();me.kickPow=1.4;
+  const p=.5+(lvSk(0,'DEF')-lvSk(1,'MID'))*.4;
+  if(Math.random()<p){M.stats.tk[0]++;setLog(Math.floor(M.minute)+"' "+me.name+' מגרוף מושלם!');showBanner('🛷 מגרוף מושלם!');fx('sfx','cheer');lvGain(0,M.ctlP,'tk')}
+  else if(Math.random()<.45)lvFoul(0,opp.x,opp.y,me);else showBanner('המגרוף החטיא',true);
+}
+function lvUserBlock(){
+  if(!lvUser())return;const L=M.lv;if(!L.carrier||L.carrier.side!==1)return;
+  if(Date.now()<(L.blCd||0)){showBanner('עוד רגע...');return}L.blCd=Date.now()+5000;
+  L.block=performance.now()+2200;showBanner('🧱 חוסמים! רצים אליו');
+}
+function lvUserSprint(){
+  if(!lvUser())return;const on=(M.sprint||0)>performance.now();M.sprint=on?0:performance.now()+3500;
+  if(!on)showBanner('💨 ספרינט');
+}
 /* ---------- the quick question ---------- */
 function lvMakeQ(){
   const p=cur(),b=bandOf(p.grade),V=VOCAB[b].filter(w=>w&&w.en&&w.he),G=GRAMMAR[b].filter(g=>g&&g.s&&g.o&&g.o.length>=2&&g.s.includes('___')),d=clamp(UI.diff||1,1,3);
@@ -281,7 +321,7 @@ function lvAnswer(i){
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act^="lv_"]');if(!el||!M||!M.live)return;const a=el.dataset.act;
-  if(a==='lv_ps')lvUserPass();else if(a==='lv_sh')lvUserShoot();else if(a==='lv_tk')lvUserTackle();else if(a==='lv_sw')lvUserSwitch();else if(a==='lv_opt')lvAnswer(+el.dataset.i);
+  if(a==='lv_ps')lvUserPass();else if(a==='lv_sh')lvUserShoot();else if(a==='lv_tk')lvUserTackle();else if(a==='lv_sw')lvUserSwitch();else if(a==='lv_lg')lvUserLong();else if(a==='lv_cr')lvUserCross();else if(a==='lv_sl')lvUserSlide();else if(a==='lv_bl')lvUserBlock();else if(a==='lv_sp')lvUserSprint();else if(a==='lv_opt')lvAnswer(+el.dataset.i);
 });
 document.addEventListener('keydown',e=>{
   if(!M||!M.live||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='INPUT')return;
@@ -291,6 +331,11 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'||e.key==='x'||e.key==='X'){e.preventDefault();if(!e.repeat)lvUserPass()}
   else if(e.key==='z'||e.key==='Z'||e.key==='Enter'){e.preventDefault();if(!e.repeat)lvUserShoot()}
   else if(e.key==='c'||e.key==='C'){if(!e.repeat)lvUserTackle()}
+  else if(e.key==='a'||e.key==='A'){if(!e.repeat)lvUserLong()}
+  else if(e.key==='q'||e.key==='Q'){if(!e.repeat)lvUserCross()}
+  else if(e.key==='e'||e.key==='E'){if(!e.repeat)lvUserSlide()}
+  else if(e.key==='b'||e.key==='B'){if(!e.repeat)lvUserBlock()}
+  else if(e.key==='Shift'){if(!e.repeat)lvUserSprint()}
   else if(e.key==='v'||e.key==='V'||e.key==='Tab'){e.preventDefault();if(!e.repeat)lvUserSwitch()}
 });
 
@@ -408,7 +453,9 @@ function lvMove(t,dt,CEL,script){
       else{tx=clamp(pl.bx+shift,.03,.97)+Math.sin(t/900+i+side*5)*.02;ty=pl.by+(B.y-.5)*.25+Math.cos(t/1100+i*2)*.02}
     }else{
       [tx,ty,sp]=lvTarget(side,i,C,t);
-      if(side===0&&i===M.ctlP&&M.ctl&&(M.ctl.x||M.ctl.y)){tx=clamp(pl.x+M.ctl.x*.14,.01,.99);ty=clamp(pl.y+M.ctl.y*.14,.01,.99);sp=2.9}
+      if(side===0&&i===M.ctlP&&M.ctl&&(M.ctl.x||M.ctl.y)){tx=clamp(pl.x+M.ctl.x*.14,.01,.99);ty=clamp(pl.y+M.ctl.y*.14,.01,.99);sp=2.9;
+        if((M.sprint||0)>performance.now()&&(pl.sta==null||pl.sta>22)){sp*=1.35;if(pl.sta!=null)pl.sta=Math.max(5,pl.sta-dt*7)}}
+      else if(side===0&&i===M.ctlP&&L.block&&performance.now()<L.block&&L.carrier&&L.carrier.side===1){const o=M.theirs[L.carrier.i];tx=o.x;ty=o.y;sp=3}
       // players keep their distance
       const T=side?M.theirs:M.mine;
       for(let j=1;j<5;j++){if(j===i)continue;const o=T[j],d=lvDist(pl.x,pl.y,o.x,o.y);if(d<.05&&d>1e-4){tx+=(pl.x-o.x)/d*(.05-d)*.9;ty+=(pl.y-o.y)/d*(.05-d)*.9}}
