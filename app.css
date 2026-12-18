@@ -1114,3 +1114,7 @@ body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
 #ceSkip{position:absolute;top:12px;left:12px;z-index:2}
 #ceCap{position:absolute;left:0;right:0;bottom:calc(14% + env(safe-area-inset-bottom));text-align:center;color:#fff;font-weight:800;font-size:clamp(18px,4.6vw,30px);text-shadow:0 2px 8px #000;padding:0 14px;pointer-events:none}
 #ceDone{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(4% + env(safe-area-inset-bottom));z-index:2;font-size:20px;padding:12px 28px}
+
+/* live pad: stable layout, unavailable actions are dimmed instead of hidden */
+#lvPad button{animation:none;transition:opacity .25s,filter .25s,transform .1s}
+#lvPad button.dim{opacity:.28;filter:grayscale(.7);pointer-events:none}

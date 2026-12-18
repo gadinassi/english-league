@@ -39,8 +39,11 @@ function lvPadUpdate(){
   const wing=pl&&lvAdv(0,pl.x)>.62&&(pl.y<.28||pl.y>.72),near=opp&&me?lvDist(me.x,me.y,opp.x,opp.y):9;
   const show={ps:!!(mine||tk),lg:!!(mine||tk),sh:!!(mine&&pl&&lvAdv(0,pl.x)>=LV.ZONE-.06),cr:!!(mine&&wing),
     tk:!!(opp&&near<.16),sl:!!(opp&&near<.075),bl:!!(opp&&lvAdv(1,opp.x)>.55&&near<.26),sw:!mine&&!tk,sp:!!(mine||opp||!L.rs)};
+  // stable pad: buttons never move or vanish; unavailable ones are dimmed, and an available one stays lit for 1.6s so the pad doesn't flicker
+  const now=performance.now(),hold=L.padT||(L.padT={});
+  Object.keys(show).forEach(k=>{if(show[k])hold[k]=now+1600;show[k]=show[k]||now<(hold[k]||0)});
   const sig=Object.keys(show).filter(k=>show[k]).join();
-  if(pd.dataset.sig!==sig){pd.dataset.sig=sig;Object.keys(show).forEach(k=>{const b=pd.querySelector('[data-act="lv_'+k+'"]');if(b)b.classList.toggle('hid',!show[k])})}
+  if(pd.dataset.sig!==sig){pd.dataset.sig=sig;Object.keys(show).forEach(k=>{const b=pd.querySelector('[data-act="lv_'+k+'"]');if(b){b.classList.remove('hid');b.classList.toggle('dim',!show[k])}})}
   const sh=pd.querySelector('[data-act="lv_sh"]');if(sh)sh.classList.toggle('wait',!lvCanShoot(0));
   const sp=pd.querySelector('[data-act="lv_sp"]');if(sp)sp.classList.toggle('on',(M.sprint||0)>performance.now());
 }
