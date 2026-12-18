@@ -1118,3 +1118,7 @@ body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
 /* live pad: stable layout, unavailable actions are dimmed instead of hidden */
 #lvPad button{animation:none;transition:opacity .25s,filter .25s,transform .1s}
 #lvPad button.dim{opacity:.28;filter:grayscale(.7);pointer-events:none}
+
+/* myweek.js: yellow "practise my words" reminder (disappears after the first practice this week) */
+.mwwarn{display:flex;flex-direction:column;gap:6px;background:#fff3b0;border:2px solid #e0b800;border-radius:14px;padding:12px 14px;margin:0 0 12px;color:#4a3b00}
+.mwwarn b{font-size:16px}.mwwarn .btn{align-self:flex-start;background:#f0a823;color:#1d2b3a;border-color:#c98a10}
