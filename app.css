@@ -1140,3 +1140,16 @@ body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
 .cabar{height:10px;background:#e3ece6;border-radius:6px;overflow:hidden;margin:8px 0}.cabar i{display:block;height:100%;background:linear-gradient(90deg,#23824a,#f0a823)}
 .castats{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
 .wdcard{background:#fff8dc;border:2px solid #f0c24a;border-radius:14px;padding:10px 14px;margin:0 0 12px}.wdcard h3{margin:0 0 6px;font-size:15px}
+
+/* extras.js: stories, memory game, newspaper card */
+.xentry{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.xentry .btn{flex:1;min-width:130px}
+#xBox{position:fixed;inset:0;z-index:9000;background:rgba(10,20,35,.78);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl}
+.xcard{position:relative;background:#fff;border-radius:16px;padding:18px 16px;max-width:520px;width:100%;max-height:92vh;overflow:auto}
+.xclose{position:absolute;top:8px;left:8px}.xcard h3{margin:0 0 8px;padding-left:36px}
+.xtxt{font-size:18px;line-height:1.6;background:#f6f1e3;border-radius:10px;padding:10px 12px;text-align:left}.xtxt.small{font-size:14px;max-height:110px;overflow:auto}
+.xopts{display:flex;flex-direction:column;gap:8px;margin-top:8px}.xopt.good{background:#23824a!important;color:#fff!important}.xopt.bad{background:#d4413f!important;color:#fff!important}
+.xgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.xc{height:72px;border-radius:10px;border:2px solid #24402f;background:#23824a;color:#fff;font-size:20px;font-weight:800;cursor:pointer}
+.xc.up{background:#fff8dc;color:#1d2b3a}.xc.ok{background:#bfe8c9;color:#1d2b3a;border-color:#23824a}
+.newscard{background:#f4efe2;border:2px solid #222;border-radius:8px;padding:10px 12px;margin:12px 0;font-family:Georgia,serif}
+.nhead{font-size:12px;letter-spacing:2px;border-bottom:2px solid #222;padding-bottom:4px;margin-bottom:6px;font-weight:800}
+.nline{font-size:21px;font-weight:900;line-height:1.25;margin-bottom:8px}.ntr{font-size:13px;margin-right:8px}.nq{margin-top:10px;font-family:system-ui,sans-serif}
