@@ -1181,3 +1181,4 @@ body{overscroll-behavior-y:none}
   .modal-bg{align-items:end;padding:0}.modal-bg>*{max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;width:100%}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#offBar{position:fixed;top:0;left:0;right:0;z-index:5000;background:#7a5200;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:4px 10px calc(4px);padding-top:max(4px,env(safe-area-inset-top,0px))}

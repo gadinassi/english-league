@@ -1,7 +1,7 @@
 {
   "name": "ליגת האנגלית",
   "short_name": "ליגת האנגלית",
-  "description": "לומדים אנגלית, צוברים נקודות ומשחקים בליגת כדורגל עם חברים. לכיתות ד׳ עד ט׳.",
+  "description": "לומדים אנגלית, צוברים נקודות ומשחקים בליגת כדורגל עם חברים. לכיתות א׳ עד י״ב.",
   "lang": "he",
   "dir": "rtl",
   "id": "./",
@@ -11,6 +11,10 @@
   "orientation": "any",
   "background_color": "#23824a",
   "theme_color": "#23824a",
+  "shortcuts": [
+    {"name": "תרגול", "short_name": "תרגול", "url": "./?go=learn", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "משחק", "short_name": "משחק", "url": "./?go=team", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ],
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
