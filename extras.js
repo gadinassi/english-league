@@ -82,7 +82,7 @@
     d.innerHTML=`<div class="nhead">📰 THE DAILY WHISTLE</div><div class="nline" dir="ltr">${esc(v.h)}</div>
       <button class="btn small" type="button" data-nt="1">מה זה אומר?</button><span class="ntr" hidden>${esc(v.he)} · ${esc(m.iv.a)}-${esc(m.iv.b)}</span>
       <div class="nq" dir="ltr"><b>${esc(v.q.q)}</b><div class="xopts">${opts.map(t=>`<button class="btn xopt" type="button" data-r="${t===v.q.r?1:0}">${esc(t)}</button>`).join('')}</div></div>`;
-    box.appendChild(d);
+    (box.querySelector('.card.result')||box).appendChild(d);
     d.querySelector('[data-nt]').onclick=e=>{d.querySelector('.ntr').hidden=false;e.target.remove()};
     d.querySelectorAll('.xopt').forEach(bn=>bn.onclick=()=>{const r=bn.dataset.r==='1';
       d.querySelectorAll('.xopt').forEach(x=>{x.disabled=true;if(x.dataset.r==='1')x.classList.add('good')});if(!r)bn.classList.add('bad');

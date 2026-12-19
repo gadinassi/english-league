@@ -1153,3 +1153,7 @@ body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
 .newscard{background:#f4efe2;border:2px solid #222;border-radius:8px;padding:10px 12px;margin:12px 0;font-family:Georgia,serif}
 .nhead{font-size:12px;letter-spacing:2px;border-bottom:2px solid #222;padding-bottom:4px;margin-bottom:6px;font-weight:800}
 .nline{font-size:21px;font-weight:900;line-height:1.25;margin-bottom:8px}.ntr{font-size:13px;margin-right:8px}.nq{margin-top:10px;font-family:system-ui,sans-serif}
+@media (max-height:520px){.xgrid{grid-template-columns:repeat(4,1fr);gap:6px}.xc{height:56px;font-size:17px}.xcard{padding:12px}.xtxt{font-size:15px}.xtxt.small{max-height:70px}}
+.card.result .newscard{text-align:right;color:#1d2b3a}.card.result .newscard .btn{color:#1d2b3a}
+.chance:has(.newscard){overflow:auto}
+.card.result .newscard .nline,.card.result .newscard .nq{text-align:left}
