@@ -99,5 +99,5 @@
     const mark='<div class="section-title"><h2>מה לומדים היום?';return h.includes(mark)?h.replace(mark,c+mark):h};
   document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="x_"]');if(!el)return;
     if(el.dataset.act==='x_story')storyStart();else if(el.dataset.act==='x_mem')memStart()});
-  window.xStory=storyStart;window.xMem=memStart;window.xHeadline=headline;
+  window.XSTORIES=S;window.xStory=storyStart;window.xMem=memStart;window.xHeadline=headline;
 })();
