@@ -1122,3 +1122,13 @@ body.lvv .ctlhint{top:78px;bottom:auto;font-size:12px;padding:4px 10px}
 /* myweek.js: yellow "practise my words" reminder (disappears after the first practice this week) */
 .mwwarn{display:flex;flex-direction:column;gap:6px;background:#fff3b0;border:2px solid #e0b800;border-radius:14px;padding:12px 14px;margin:0 0 12px;color:#4a3b00}
 .mwwarn b{font-size:16px}.mwwarn .btn{align-self:flex-start;background:#f0a823;color:#1d2b3a;border-color:#c98a10}
+
+/* broadcast.js: line-up card and replay label */
+#luBox{position:fixed;inset:0;z-index:9000;background:rgba(5,12,28,.82);display:flex;align-items:center;justify-content:center;direction:rtl;padding:12px}
+.lucard{background:linear-gradient(180deg,#14325a,#0c1d38);border:2px solid #ffd23f;border-radius:18px;padding:14px 16px;color:#fff;max-width:520px;width:100%;text-align:center}
+.luh{font-size:20px;font-weight:800;margin-bottom:8px}.lucols{display:flex;gap:10px;align-items:flex-start;justify-content:center}
+.lucols>div{flex:1}.lucols h4{margin:0 0 6px;color:#ffd23f;font-size:15px}.lucols ul{list-style:none;margin:0;padding:0;text-align:right;font-size:14px}.lucols li{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.12)}
+.lucols li b{display:inline-block;min-width:22px;color:#7ee081}.cb{background:#ffd23f;color:#1d2b3a;border-radius:50%;padding:0 5px;font-weight:800;font-size:12px}.luvs{align-self:center;font-weight:800;opacity:.8}
+.lucard .btn{margin-top:12px;font-size:17px}
+#rpLab{position:absolute;top:10px;right:10px;z-index:5;background:rgba(0,0,0,.65);color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:5px 12px;font-weight:800;font-size:15px;cursor:pointer}
+#rpLab small{font-weight:400;opacity:.75;font-size:11px}
