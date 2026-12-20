@@ -10,12 +10,11 @@
     let h=0;const s=day()+'|'+(p.name||p.team||'');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
     return list[h%list.length]}
   function card(p){
-    const w=wordOf(p);if(!w)return '';const done=p.wd===day();
+    const w=wordOf(p);if(!w||p.wd===day())return '';   // answered today: the card is gone until tomorrow
     return `<div class="wdcard"><h3>🌟 מילת היום</h3>
       <div class="wdword"><b dir="ltr">${esc(w.en)}</b><button class="btn small" data-act="wd_say" aria-label="השמע">🔊</button></div>
       <p class="wdhe">${esc(w.he)}</p>
-      ${done?`<p class="muted">✅ סימנתם את המילה של היום. ${p.wdS>1?`רצף של <b class="num">${p.wdS}</b> ימים!`:'נתראה מחר עם מילה חדשה.'}</p>`
-        :`<div class="buyrow"><button class="btn primary small" data-act="wd_know">ידעתי ✓ (+5)</button><button class="btn small" data-act="wd_new">לא הכרתי, תחזירו לי אותה</button></div>`}</div>`}
+      <div class="buyrow"><button class="btn primary small" data-act="wd_know">ידעתי ✓ (+5)</button><button class="btn small" data-act="wd_new">לא הכרתי, תחזירו לי אותה</button></div></div>`}
   // ---- career ----
   const RANKS=[[0,'מאמן מתחיל','🌱'],[15,'מאמן צעיר','⚽'],[40,'מאמן מנוסה','📋'],[90,'מאמן בכיר','🎖️'],[160,'מאמן אגדי','👑']];
   function careerCard(p){

@@ -15,7 +15,7 @@ function pzFold(){
   const app=document.getElementById('app');if(!app||UI.view!=='hub'||!pzPlain())return;
   const base=[UI.tab,UI.league,UI.teamSeg,UI.shopTab].join('|');let first=true;
   app.querySelectorAll('h3').forEach(h=>{
-    const par=h.parentElement;if(!par||par.dataset.pz||h.closest('.modal,.cupbracket,.ptable'))return;
+    const par=h.parentElement;if(!par||par.dataset.pz||h.closest('.modal,.cupbracket,.ptable,.dtcard,.wdcard'))return;
     const rest=[];let n=h.nextElementSibling;while(n){rest.push(n);n=n.nextElementSibling}
     if(!rest.length||par.children.length<2||h.dataset.pz)return;
     const key=base+'|'+h.textContent.trim();
