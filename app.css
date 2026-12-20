@@ -1222,3 +1222,12 @@ body.lefty #lvPad{direction:rtl;flex-direction:row-reverse}
 .tutic{font-size:46px}.tutcard h3{margin:6px 0}.tutcard p{margin:0 0 10px;line-height:1.5}
 .tutdots{direction:ltr;display:flex;gap:6px;justify-content:center;margin-bottom:12px}.tutdots i{width:8px;height:8px;border-radius:50%;background:#cfd8d2}.tutdots i.on{background:#23824a}
 .nosnd{display:flex;gap:8px;align-items:center;margin:6px 0 10px;font-size:14px;cursor:pointer}.nosnd input{width:20px;height:20px}
+
+/* lessonaid.js */
+.aidrow{display:flex;gap:8px;justify-content:center;margin-top:10px}.aidrow small{opacity:.7}
+.hintline{background:#fff8dc;border:1.5px solid #f0c24a;border-radius:10px;padding:6px 10px;margin-top:10px;text-align:center;font-weight:700}
+.stars{font-size:44px;letter-spacing:6px;color:#d6dbd8;text-align:center;line-height:1}.stars .on{color:#f0a823;text-shadow:0 2px 6px rgba(240,168,35,.5)}
+.sumbar{height:10px;background:#e3ece6;border-radius:6px;overflow:hidden;margin:10px auto 0;max-width:260px}.sumbar i{display:block;height:100%;background:linear-gradient(90deg,#23824a,#f0a823)}
+.missbox{background:#fff4f2;border:1.5px solid #e8a59c;border-radius:12px;padding:8px 12px;margin:12px 0;text-align:center;font-size:14px}
+body.fs1 .qprompt,body.fs1 .opt,body.fs1 .feedback{font-size:1.18em}body.fs2 .qprompt,body.fs2 .opt,body.fs2 .feedback{font-size:1.4em}
+body.fs1 .qword,body.fs2 .qword{font-size:1.2em}

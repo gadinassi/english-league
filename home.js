@@ -11,7 +11,8 @@
       const today=p.lastDay===dayStr()?p.todayCount:0,pct=Math.min(100,Math.round(today/DAILY_GOAL*100));
       const cta=`<button class="bigcta" data-act="start" data-mode="${st.due?'review':'mixed'}"><span class="ic">▶</span><span><b>${st.due?'חזרה על טעויות':'המשך ללמוד'}</b><small>${st.due?st.due+' פריטים מחכים':'סבב מעורב מותאם אליכם'} · יעד יומי ${pct}%</small></span></button>`;
       const games=`<div class="gamesrow"><button class="btn" data-act="x_story"><span>📖</span>סיפור</button><button class="btn" data-act="x_mem"><span>🃏</span>זיכרון</button><button class="btn" data-act="nm_start"><span>🎯</span>ללא טעויות${p.nmBest?` <small>(${p.nmBest})</small>`:''}</button></div>`;
-      const block=cta+(window.wdHtml?window.wdHtml(p):'')+(window.dtHtml?window.dtHtml(p):'')+games;
+      const fs=window.laFsHtml?`<div style="text-align:center;margin:-6px 0 12px">${window.laFsHtml()}</div>`:'';
+      const block=cta+(window.wdHtml?window.wdHtml(p):'')+(window.dtHtml?window.dtHtml(p):'')+games+fs;
       return h.replace(mark,block+mark)
     }catch(e){console.warn('home',e);return h}};
 })();
