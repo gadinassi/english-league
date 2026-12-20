@@ -22,6 +22,7 @@ function speakItems(p){
   return out;
 }
 function startSpeak(){
+  if(typeof noSound==='function'&&noSound()){toast('מצב ללא קול פעיל. אפשר לכבות אותו בעמוד הלימוד.');return}
   if(!canHear()){toast('זיהוי דיבור לא זמין כאן. נסו בדפדפן Chrome במחשב, או באפליקציה לאנדרואיד (גרסה 1.4 ומעלה).');return}
   UI.modal={type:'speak',items:speakItems(cur()),i:0,tries:0,state:'ready',heard:'',score:0,ok:0,pts:0,res:[]};renderModal();
   setTimeout(()=>speak(UI.modal.items[0].en),400);

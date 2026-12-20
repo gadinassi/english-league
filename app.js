@@ -72,8 +72,9 @@ function toast(msg){const t=document.createElement('div');t.className='toast';t.
 function confetti(){if(reduceMotion)return;const box=document.createElement('div');box.className='confetti';const cols=['#f0a823','#23824a','#2c5bd6','#d4413f','#ffffff'];for(let i=0;i<70;i++){const c=document.createElement('i');c.style.left=Math.random()*100+'%';c.style.background=pick(cols);c.style.animationDuration=(1.8+Math.random()*1.8)+'s';c.style.animationDelay=(Math.random()*.6)+'s';box.appendChild(c)}$('#fxLayer').appendChild(box);setTimeout(()=>box.remove(),4200)}
 
 /* ============ SPEECH ============ */
-const canSpeak=()=>('speechSynthesis' in window);
-function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+const noSound=()=>{try{return localStorage.getItem('el_nosound')==='1'}catch(e){return false}};
+const canSpeak=()=>('speechSynthesis' in window)&&!noSound();
+function speak(t){if(noSound())return;try{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 
 /* ============ PROFILE MODEL ============ */
 function makePlayers(){
@@ -367,6 +368,7 @@ function renderLogin(){
         ${recent.length?`<div class="recent">${recent.map(n=>`<button type="button" class="chip" data-act="pickRecent" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
         <div class="field"><label for="l-user">שם משתמש</label><input id="l-user" autocomplete="username" maxlength="12" required></div>
         <div class="field"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+        <label class="nosnd"><input type="checkbox" id="l-nosound" ${noSound()?'checked':''}> 🔇 ללא קול (בלי תרגילי האזנה והקראה)</label>
         <div class="err" id="l-err" role="alert">${esc(UI.authErr)}</div>
         <div class="actions"><button class="btn primary" type="submit" ${UI.busy?'disabled':''}>${I.lock}כניסה</button><button class="btn ghost" type="button" data-act="signupOpen">משתמש חדש</button></div>
         <button type="button" class="linkbtn" data-act="ac_forgot" style="margin-top:8px">שכחתי את הסיסמה</button>
@@ -450,7 +452,7 @@ function renderLearnHome(){
     </div>
     <aside class="side">
       ${srsBox}
-      <div class="box"><h3>הקראה</h3><button class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
+      <div class="box"><h3>הקראה</h3><button class="chip" aria-pressed="${noSound()}" data-act="noSoundTog">🔇 ${noSound()?'ללא קול: פועל':'ללא קול: כבוי'}</button> <button class="chip" aria-pressed="${UI.hoverSay}" data-act="hoverSay" ${canSpeak()?'':'disabled'}>${I.speaker}${UI.hoverSay?'הקראה במעבר עכבר: פועלת':'הקראה במעבר עכבר: כבויה'}</button>
         <p class="muted" style="font-size:13px;margin:8px 0 0">${canSpeak()?'עומדים עם העכבר על מילה באנגלית ושומעים אותה. בטלפון נוגעים במילה.':'הדפדפן הזה לא תומך בהקראה.'}</p></div>
       <div class="box"><h3>יעד יומי</h3><div class="ringrow"><div class="ring" style="--p:${pct}"><div>${today}/${DAILY_GOAL}</div></div>
         <div class="muted" style="font-size:14px">עונים על ${DAILY_GOAL} שאלות היום ומקבלים <b>100</b> נקודות בונוס.</div></div>

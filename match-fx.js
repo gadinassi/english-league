@@ -137,7 +137,7 @@ function commStrip(){const c=M&&M.comm;
 
 /* ---------- sounds, made on the fly (no files) ---------- */
 let AC=null;
-function ac(){if(!MFX.voice)return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function ac(){if(!MFX.voice||(typeof noSound==='function'&&noSound()))return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
 function noise(a,dur){const b=a.createBuffer(1,Math.round(a.sampleRate*dur),a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=a.createBufferSource();s.buffer=b;return s}
 function sfx(kind){
   const a=ac();if(!a)return;const t=a.currentTime,out=a.createGain();out.connect(a.destination);

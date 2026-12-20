@@ -1221,3 +1221,4 @@ body.lefty #lvPad{direction:rtl;flex-direction:row-reverse}
 .tutcard{background:#fff;border-radius:18px;padding:18px;max-width:380px;width:100%;text-align:center}
 .tutic{font-size:46px}.tutcard h3{margin:6px 0}.tutcard p{margin:0 0 10px;line-height:1.5}
 .tutdots{direction:ltr;display:flex;gap:6px;justify-content:center;margin-bottom:12px}.tutdots i{width:8px;height:8px;border-radius:50%;background:#cfd8d2}.tutdots i.on{background:#23824a}
+.nosnd{display:flex;gap:8px;align-items:center;margin:6px 0 10px;font-size:14px;cursor:pointer}.nosnd input{width:20px;height:20px}
