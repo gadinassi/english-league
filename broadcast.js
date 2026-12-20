@@ -54,3 +54,22 @@
   iv=setInterval(tick,REC_MS);
   window.bcStopReplay=stopReplay;
 })();
+
+/* score + clock bug: a small always-visible scoreboard over the pitch (the normal board can sit under the status bar or scroll away in the installed app) */
+(function(){
+  let bug=null;
+  function upd(){
+    if(typeof M==='undefined'||!M||!M.mine||!document.body.classList.contains('in-match')){if(bug){bug.remove();bug=null}return}
+    if(!bug){bug=document.createElement('div');bug.id='scBug';bug.dir='ltr';document.body.appendChild(bug)}
+    const mn=Math.min(90,Math.floor(M.minute||0));
+    const html=`<i style="background:${M.mine[0].col}"></i><b>${M.score[0]}</b><span>${mn}'</span><b>${M.score[1]}</b><i style="background:${M.theirs[0].col}"></i>`;
+    if(bug._h!==html){bug._h=html;bug.innerHTML=html}
+    // only when the normal board is not comfortably visible (under the status bar, scrolled away, or hidden)
+    const bd=document.querySelector('.match-wrap .board'),r=bd&&bd.getBoundingClientRect();
+    const pr=bug._p||(bug._p=Object.assign(document.createElement('div'),{style:'position:fixed;top:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px)'}));if(!pr.isConnected)document.body.appendChild(pr);
+    const safe=parseFloat(getComputedStyle(pr).paddingTop)||0;
+    const vis=r&&r.width>0&&r.top>=safe&&r.bottom<=innerHeight*.6;
+    bug.style.display=vis?'none':'flex'
+  }
+  setInterval(upd,250);
+})();
