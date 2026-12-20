@@ -1210,3 +1210,14 @@ body.lvv #lvPad{pointer-events:none}body.lvv #lvPad button{pointer-events:auto}b
 details.dtcard>summary{cursor:pointer;font-weight:800;font-size:15px;list-style:none;display:flex;gap:8px;align-items:center}details.dtcard>summary::-webkit-details-marker{display:none}
 details.dtcard>summary::after{content:'▾';margin-right:auto;opacity:.6}details.dtcard[open]>summary::after{content:'▴'}details.dtcard[open]>summary{margin-bottom:6px}
 .wdcard{padding:8px 12px}.wdcard h3{margin:0 0 2px;font-size:13px}.wdcard .wdword b{font-size:24px}.wdcard .wdhe{margin:0 0 6px;font-size:16px}
+
+/* easy.js */
+#lvPad button.rec{box-shadow:0 0 0 3px #ffd23f,0 0 16px 4px rgba(255,210,63,.85);animation:recPulse 1.1s ease-in-out infinite!important}
+@keyframes recPulse{50%{box-shadow:0 0 0 5px #ffd23f,0 0 24px 8px rgba(255,210,63,.45)}}
+body.lefty #lvPad{direction:rtl;flex-direction:row-reverse}
+.luopts{display:flex;gap:8px;justify-content:center;margin-top:10px}.luopts .chip{color:#fff;border-color:rgba(255,255,255,.5)}
+.luopts .chip[aria-pressed="true"]{background:#ffd23f;color:#1d2b3a;border-color:#ffd23f}
+#tutBox{position:fixed;inset:0;z-index:9100;background:rgba(5,12,28,.8);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl}
+.tutcard{background:#fff;border-radius:18px;padding:18px;max-width:380px;width:100%;text-align:center}
+.tutic{font-size:46px}.tutcard h3{margin:6px 0}.tutcard p{margin:0 0 10px;line-height:1.5}
+.tutdots{direction:ltr;display:flex;gap:6px;justify-content:center;margin-bottom:12px}.tutdots i{width:8px;height:8px;border-radius:50%;background:#cfd8d2}.tutdots i.on{background:#23824a}
