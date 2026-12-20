@@ -29,8 +29,9 @@
 
   const rl=window.renderLearnHome;
   if(typeof rl==='function')window.renderLearnHome=function(){
-    const h=rl.apply(this,arguments),p=cur();if(!p)return h;
+    const h=rl.apply(this,arguments),p=cur();if(!p||window.HOME_MERGE)return h;
     try{const c=card(p);if(!c)return h;const mark='<div class="section-title"><h2>מה לומדים היום?';return h.includes(mark)?h.replace(mark,c+mark):h}catch(e){return h}};
+  window.wdHtml=card;
   const rc=window.renderClub;
   if(typeof rc==='function')window.renderClub=function(){const h=rc.apply(this,arguments);try{return careerCard(cur())+h}catch(e){return h}};
   document.addEventListener('click',e=>{

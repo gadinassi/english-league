@@ -36,15 +36,17 @@
     const rows=ts.map((t,i)=>{const v=Math.min(t.n,t.get(p)),done=v>=t.n,got=claimed[i]==='1';
       return `<div class="dtrow${got?' got':''}"><span>${got?'✅':done?'🎁':'⬜'} ${t.t}</span><span class="muted">${v}/${t.n}</span>${done&&!got?`<button class="btn small primary" data-act="dt_claim" data-i="${i}">+${t.r}</button>`:''}</div>`}).join('');
     const all=claimed.slice(0,ts.length).split('').every(c=>c==='1')&&p.dtAll!==dayStr();
-    return `<div class="dtcard"><h3>📋 משימות היום <small class="muted">🧊 הקפאות רצף: <b class="num">${p.freeze||0}</b></small></h3>${rows}
+    const gotN=claimed.slice(0,ts.length).split('').filter(c=>c==='1').length,claimable=ts.some((t,i)=>t.get(p)>=t.n&&claimed[i]!=='1')||(wk>=5&&!wdone)||(claimed.slice(0,ts.length).split('').every(c=>c==='1')&&p.dtAll!==dayStr());
+    return `<details class="dtcard"${claimable?' open':''}><summary>📋 משימות היום <b class="num">${gotN}/${ts.length}</b>${claimable?' 🎁':''} <small class="muted">🧊 ${p.freeze||0}</small></summary>${rows}
       <div class="dtrow${wdone?' got':''}"><span>${wdone?'✅':wk>=5?'🎁':'📅'} משימה שבועית: תרגלו ב-5 ימים</span><span class="muted">${Math.min(5,wk)}/5</span>${wk>=5&&!wdone?`<button class="btn small primary" data-act="dt_week">+100</button>`:''}</div>
-      ${all?`<button class="btn primary" data-act="dt_all">🎉 בונוס כל המשימות +50</button>`:''}</div>`}
+      ${all?`<button class="btn primary" data-act="dt_all">🎉 בונוס כל המשימות +50</button>`:''}</details>`}
   const rl=window.renderLearnHome;
   if(typeof rl==='function')window.renderLearnHome=function(){
-    const h=rl.apply(this,arguments),p=cur();if(!p)return h;
+    const h=rl.apply(this,arguments),p=cur();if(!p||window.HOME_MERGE)return h;
     try{const mark='<div class="section-title"><h2>מה לומדים היום?';
       const c=card(p)+`<div class="xentry"><button class="btn" data-act="nm_start">🎯 אתגר ללא טעויות${p.nmBest?` (שיא ${p.nmBest})`:''}</button></div>`;
       return h.includes(mark)?h.replace(mark,c+mark):h}catch(e){return h}};
+  window.dtHtml=card;
   // counters
   const an=window.answer;
   if(typeof an==='function')window.answer=function(correct){const p=cur(),L=LS.lesson,was=L&&L.answered;const r=an.apply(this,arguments);

@@ -94,7 +94,7 @@
   /* ---------- entry card ---------- */
   const rl=window.renderLearnHome;
   if(typeof rl==='function')window.renderLearnHome=function(){
-    const h=rl.apply(this,arguments);if(!cur())return h;
+    const h=rl.apply(this,arguments);if(!cur()||window.HOME_MERGE)return h;
     const c=`<div class="xentry"><button class="btn" data-act="x_story">📖 סיפור קצר</button><button class="btn" data-act="x_mem">🃏 משחק זיכרון</button></div>`;
     const mark='<div class="section-title"><h2>מה לומדים היום?';return h.includes(mark)?h.replace(mark,c+mark):h};
   document.addEventListener('click',e=>{const el=e.target.closest('[data-act^="x_"]');if(!el)return;
