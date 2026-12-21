@@ -262,7 +262,7 @@ function lvUserTackle(){
   L.tkCd=Date.now()+2800;
   lvAsk('🦵 חטיפה! ענו נכון כדי לקחת את הכדור',ok=>{
     if(!M||M.over)return;const L2=M.lv,c2=L2.carrier;if(!c2||c2.side!==1)return;
-    if(Math.random()<(ok?.9:.12)){M.stats.tk[0]++;setLog(Math.floor(M.minute)+"' "+me.name+' חטף את הכדור!');showBanner('👟 חטיפה!');fx('sfx','cheer');if(typeof wkAdd==='function'){const p=cur();wkAdd(p,'s');save(p)};lvGain(0,M.ctlP,'tk')}
+    if(Math.random()<(ok?.9:.04)){M.stats.tk[0]++;setLog(Math.floor(M.minute)+"' "+me.name+' חטף את הכדור!');showBanner('👟 חטיפה!');fx('sfx','cheer');if(typeof wkAdd==='function'){const p=cur();wkAdd(p,'s');save(p)};lvGain(0,M.ctlP,'tk')}
     else if(!ok&&Math.random()<.35)lvFoul(0,opp.x,opp.y,me);
     else{showBanner(ok?'כמעט!':'הוא חמק',!ok)}
   });
@@ -323,7 +323,7 @@ function lvAsk(title,cb){
   const step=()=>{const Q=M&&M.lv&&M.lv.q;if(!Q||Q.done)return;const f=1-(performance.now()-Q.t0)/7000;const b=document.getElementById('lvBar');if(b)b.style.width=Math.max(0,f*100)+'%';if(f<=0)lvAnswer(-1);else requestAnimationFrame(step)};requestAnimationFrame(step);
 }
 function lvAnswer(i){
-  const L=M&&M.lv,Q=L&&L.q;if(!Q||Q.done)return;Q.done=true;const ok=i===Q.q.a,e=document.getElementById('lvQ');
+  const L=M&&M.lv,Q=L&&L.q;if(!Q||Q.done)return;Q.done=true;const ok=i===Q.q.a,e=document.getElementById('lvQ');if(!ok)M.wrongT=Date.now();
   if(e){e.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=true;b.classList.toggle('right',j===Q.q.a);if(j===i&&!ok)b.classList.add('wrong')})}
   setTimeout(()=>{const e2=document.getElementById('lvQ');if(e2)e2.remove();if(!M||!M.lv)return;M.lv.q=null;lvPadHide(false);Q.cb(ok)},ok?450:900);
 }

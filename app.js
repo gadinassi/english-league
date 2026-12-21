@@ -1176,7 +1176,8 @@ function triggerEvent(e){
     setLog(min+M.opp.name+' בהתקפה...');M.shooting=true;M.tgt={x:.12,y:.5+(Math.random()-.5)*.2};fx('comm','attack');
     // the student is the goalkeeper: picks where to dive. pr = goal chance when the dive is right, pw = when it is wrong
     const keepStart=()=>{if(!M)return;const q=shotP(1),gk=typeof coachKeep==='function'?coachKeep():0;
-      M.chance={keep:true,phase:'shoot',min,pr:clamp(q*.35-gk,.03,.9),pw:Math.min(.95,q*1.35)};renderChance();fx('comm','keepask')};
+      const wr=M.wrongT&&Date.now()-M.wrongT<60000?.08:0;   // a wrong answer in the last minute weakens the defence
+      M.chance={keep:true,phase:'shoot',min,pr:clamp(q*.35-gk+wr,.03,.9),pw:Math.min(.95,q*1.35+wr)};renderChance();fx('comm','keepask')};
     setTimeout(()=>{if(!M)return;if(typeof tackleChance==='function')tackleChance(min,keepStart);else keepStart()},1100);
   }else{
     M.shooting=true;M.tgt=e.pen?{x:.86,y:.5}:{x:.8,y:.5};
@@ -1216,10 +1217,10 @@ function renderChance(){
     else if(q.type==='he2en')pr=`<div class="qword" style="text-align:center;margin:8px 0 14px">${esc(q.w.he)}</div>`;
     else pr=`<div class="qsent en" style="text-align:center;margin:8px 0 14px">${sayWords(q.g.s).replace('___','<span class="blank"></span>')}</div>`;
     L.innerHTML=`<div class="chance"><div class="card"><h3>${C.pen?'🎯 פנדל!':C.sp==='corner'?'🚩 קרן לטובתכם!':C.sp==='fk'?'🎯 בעיטה חופשית!':M.golden?'✨ הזדמנות עם כדור הזהב!':'הזדמנות לבעוט!'}</h3>
-      <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה.${C.pen?' בפנדל יש עוד ‎+12% סיכוי.':''}${M.golden?' גול עכשיו = 50 נקודות בונוס.':''}</p>${pr}
+      <p style="margin:4px 0 0;color:#9fc3ad">ענו נכון וקבלו ‎+15% דיוק לבעיטה. תשובה שגויה מורידה ‎12%.${C.pen?' בפנדל יש עוד ‎+12% סיכוי.':''}${M.golden?' גול עכשיו = 50 נקודות בונוס.':''}</p>${pr}
       <div class="opts">${q.options.map((o,i)=>{let cls='';if(C.answered){if(i===q.answer)cls='right';else if(i===C.chosen)cls='wrong'}return `<button class="opt ${cls}" data-act="copt" data-i="${i}" ${C.answered?'disabled':''}><span class="k">${i+1}</span>${optLabel(q,o,false)}</button>`}).join('')}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px;flex-wrap:wrap">
-        <span style="color:#ffcf5a;font-weight:700">${C.answered?(C.boost?'בונוס דיוק הופעל!':'בלי בונוס הפעם'):''}</span>
+        <span style="color:#ffcf5a;font-weight:700">${C.answered?(C.boost>0?'בונוס דיוק הופעל!':'תשובה שגויה: הסיכוי לגול קטן יותר'):''}</span>
         ${C.answered?`<button class="btn primary" data-act="toShoot">לבעיטה &larr;</button>`:`<button class="btn small ghost" ${ghost} data-act="toShoot">לבעוט בלי שאלה</button>`}</div></div></div>`;
   }else{
     const shot=C.shot;const zoneX={L:-110,C:0,R:110};
@@ -1433,7 +1434,7 @@ document.addEventListener('click',e=>{
     case 'shareNative':navigator.share({title:'ליגת האנגלית',text:inviteText(el.dataset.c,el.dataset.n,false),url:inviteUrl(el.dataset.c)}).catch(()=>{});break;
     case 'copyLink':{const t=inviteText(el.dataset.c,el.dataset.n,true);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('ההזמנה הועתקה. אפשר להדביק בווטסאפ או בקבוצת הכיתה')).catch(()=>toast(inviteUrl(el.dataset.c)));break}
     case 'copyCode':{const c=el.dataset.c;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('הקוד הועתק: '+c)).catch(()=>toast('הקוד: '+c));break}
-    case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:0;
+    case 'copt':{const C=M.chance;if(C.answered)break;const i=+el.dataset.i;C.answered=true;C.chosen=i;const ok=i===C.q.answer;C.boost=ok?.15:-.12;if(!ok)M.wrongT=Date.now();
       p.answered++;touchDay(p);p.todayCount++;if(ok){p.correct++;addCoins(p,5);markSolved(p,C.q);if(typeof wkAdd==='function')wkAdd(p,'c')}else{srsMark(p,C.q.key,false)}save(p);renderChance();break}
     case 'toShoot':{const C=M.chance;C.phase='shoot';C.p=clamp(shotP(0)+C.boost+(C.pen?.12+(typeof coachPen==='function'?coachPen():0):0)+(C.sp==='fk'?-.02:C.sp==='corner'?-.07:0),.1,.95);renderChance();break}
     case 'shoot':{const C=M.chance;if(C.shot||C.meter)break;if(typeof shotMeter==='function'&&shotMeter(C,el.dataset.z))break;doShoot(el.dataset.z);break}
