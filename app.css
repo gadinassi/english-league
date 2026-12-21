@@ -1236,3 +1236,17 @@ body.fs1 .qword,body.fs2 .qword{font-size:1.2em}
 #cfBar .g{color:#7ee081}#cfBar .r{color:#ff8a80}
 body.lvv #cfBar{position:fixed;top:calc(max(6px,env(safe-area-inset-top,0px)) + 44px);left:50%;transform:translateX(-50%)}
 .why{background:#eef6ff;border:1.5px solid #8fb7e8;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-size:14px;line-height:1.5}
+
+/* motiv.js */
+.motivbox>summary{cursor:pointer;font-weight:800;list-style:none}.motivbox>summary::-webkit-details-marker{display:none}
+.cdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.cdmini{border:2px solid #d5ddd8;border-radius:10px;padding:4px 2px;text-align:center;background:#f4f7f5;opacity:.55}.cdmini.own{border-color:var(--rc);background:#fff;opacity:1;box-shadow:0 0 0 1px var(--rc) inset}
+.cdmini span{display:block;font-size:26px}.cdmini small{display:block;font-size:10px;line-height:1.1}
+.bdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.bdg{text-align:center;opacity:.45}.bdg.on{opacity:1}.bdg span{font-size:26px;display:block}.bdg small{font-size:10px;line-height:1.1;display:block}
+#cdBox{position:fixed;inset:0;z-index:9200;background:rgba(5,12,28,.82);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .25s;direction:rtl}#cdBox.on{opacity:1}
+.cdwrap{text-align:center;color:#fff}.cdwhy{margin-bottom:10px;font-weight:700}.cdnote{margin:12px 0}
+.cdcard{--rc:#8fa39a;width:170px;margin:0 auto;border:4px solid var(--rc);border-radius:16px;background:linear-gradient(160deg,#fff,#eef3f0);padding:14px 8px;color:#1d2b3a;box-shadow:0 0 30px var(--rc);animation:cdIn .7s cubic-bezier(.2,1.4,.4,1)}
+.cdface{font-size:68px;line-height:1.1}.cdcard b{display:block;font-size:17px;margin-top:4px}.cdr{display:inline-block;margin-top:6px;background:var(--rc);color:#fff;border-radius:999px;padding:1px 12px;font-size:12px;font-weight:800}
+@keyframes cdIn{from{transform:rotateY(90deg) scale(.6)}to{transform:none}}
+.evcard{background:linear-gradient(135deg,#fff7e0,#ffe9b8);border:2px solid #f0c24a;border-radius:14px;padding:10px 14px;margin:0 0 12px}.evh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+@media (prefers-reduced-motion:reduce){.cdcard{animation:none}}
