@@ -1250,3 +1250,15 @@ body.lvv #cfBar{position:fixed;top:calc(max(6px,env(safe-area-inset-top,0px)) + 
 @keyframes cdIn{from{transform:rotateY(90deg) scale(.6)}to{transform:none}}
 .evcard{background:linear-gradient(135deg,#fff7e0,#ffe9b8);border:2px solid #f0c24a;border-radius:14px;padding:10px 14px;margin:0 0 12px}.evh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 @media (prefers-reduced-motion:reduce){.cdcard{animation:none}}
+
+/* teachertask.js: task from the teacher */
+.ttcard{background:#fff8e1;border:2px solid #f4c430;border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.ttcard.done{background:#e8f6ec;border-color:#7cc58f}
+.ttcard .tth{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.ttcard .tth>span{font-size:28px}
+.ttcard .tth b{display:block;font-size:17px}
+.ttcard .tth small{display:block;color:var(--ink-soft);font-size:13px;margin-top:2px}
+.ttcard details{margin:4px 0 10px}
+.ttcard summary{cursor:pointer;font-weight:700;font-size:14px;min-height:36px;display:flex;align-items:center}
+.ttcard .tttext{white-space:pre-wrap;font-size:14px;line-height:1.6;background:#fff;border-radius:10px;padding:10px;max-height:260px;overflow:auto}
+.ttcard .btn{width:100%}

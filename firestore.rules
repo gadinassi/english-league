@@ -151,6 +151,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Tasks the owner gave one student (text + double points, to be done every day until a date). The student reads only their own; only the owner writes.
+    match /userTasks/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
     // Anonymous daily usage counters (stats/d<YYYYMMDD>): v visits, u browsers, s sign-ups, l logins,
     // q learning rounds, m matches, d duels. Any visitor may add exactly 1 to one counter; only the owner reads.
     match /stats/{day} {

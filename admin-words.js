@@ -137,7 +137,7 @@ document.addEventListener('click',async e=>{
 // ---- the owner can hand a set of words to any participant (or to everyone) as their personal week task ----
 const AS={open:false,users:null,sel:new Set(),all:false,q:'',busy:false,msg:'',err:''};
 W.edits.ASSIGN='';W.rows.ASSIGN=[];W.lvl.ASSIGN=0;
-function wordsHtml(){return wordsHtml0()+assignHtml()}
+function wordsHtml(){return wordsHtml0()+assignHtml()+taskHtml()}
 function asList(){
   const q=AS.q.trim().toLowerCase(),us=(AS.users||[]).filter(u=>!q||u.n.toLowerCase().includes(q));
   return us.map(u=>`<label class="arow" style="font-size:14px"><input type="checkbox" data-asu="${esc(u.id)}" ${AS.sel.has(u.id)?'checked':''}> ${esc(u.n||'(ללא שם)')} <span class="muted">· ${esc(u.id.slice(0,6))}</span></label>`).join('')||'<span class="muted">לא נמצאו משתתפים</span>'}
@@ -208,3 +208,57 @@ async function runOcr(id,card){
     msg.textContent=`זוהו ${lines.length} שורות. בדקו ותקנו לפני האישור.`;clearTimeout(TR.t);TR.t=setTimeout(()=>autoTranslate(id),900)
   }catch(x){msg.textContent='הזיהוי לא זמין כרגע (נדרש חיבור לרשת). אפשר להקליד ידנית.'}
   finally{btn.disabled=false}}
+
+
+// ---- the owner gives a text task (e.g. the message about a test) to chosen participants: double points, must be done every day until a date ----
+const dstr=d=>{const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+const TK={open:false,title:'',text:'',until:dstr(new Date(Date.now()+7*864e5)),sel:new Set(),all:false,q:'',busy:false,msg:'',err:''};
+function tkList(){
+  const q=TK.q.trim().toLowerCase(),us=(AS.users||[]).filter(u=>!q||u.n.toLowerCase().includes(q));
+  return us.map(u=>`<label class="arow" style="font-size:14px"><input type="checkbox" data-tku="${esc(u.id)}" ${TK.sel.has(u.id)?'checked':''}> ${esc(u.n||'(ללא שם)')} <span class="muted">· ${esc(u.id.slice(0,6))}</span></label>`).join('')||'<span class="muted">לא נמצאו משתתפים</span>'}
+function tkCount(){return TK.all?(AS.users||[]).length:TK.sel.size}
+function taskHtml(){
+  const head='<h2 style="margin:28px 0 0">משימה יומית עם ניקוד כפול</h2>';
+  if(!TK.open)return head+`<div class="acard"><p class="muted">הדביקו הודעה (למשל על מבחן), בחרו משתתפים ותאריך סיום. המשימה תופיע אצלם בראש עמוד הבית, כל תרגול שלה נותן ניקוד כפול, והיא חוזרת בכל יום עד התאריך.</p><button class="btn" data-tkopen>➕ משימה חדשה</button></div>`;
+  return head+(TK.msg?`<div class="aok" role="status">${esc(TK.msg)}</div>`:'')+(TK.err?`<div class="aerr" role="alert">${esc(TK.err)}</div>`:'')+`<div class="acard">
+    <label class="arow" style="font-size:14px">כותרת: <input data-tktitle value="${esc(TK.title)}" placeholder="מבחן באנגלית" maxlength="60" style="flex:1;font:inherit;padding:6px 10px;border:2px solid var(--line);border-radius:10px"></label>
+    <textarea data-tktext placeholder="הדביקו כאן את ההודעה" style="width:100%;min-height:200px;font:inherit;padding:8px;border:2px solid var(--line);border-radius:10px;margin-top:8px">${esc(TK.text)}</textarea>
+    <p class="muted" style="font-size:12px;margin:2px 0" data-tkcnt>${TK.text.length} / 1500 תווים</p>
+    <label class="arow" style="font-size:14px">חוזרת בכל יום עד (כולל): <input type="date" data-tkuntil value="${esc(TK.until)}" style="font:inherit;padding:4px 8px;border:2px solid var(--line);border-radius:10px"></label>
+    <h3 style="margin:14px 0 4px">למי?</h3>
+    ${AS.users===null?'<p class="muted">טוען משתתפים...</p>':`<label class="arow"><input type="checkbox" data-tkall ${TK.all?'checked':''}> לכל המשתתפים (${AS.users.length})</label>
+    <input type="search" data-tkq placeholder="חיפוש לפי שם" value="${esc(TK.q)}" style="width:100%;font:inherit;padding:6px 10px;border:2px solid var(--line);border-radius:10px;margin:6px 0">
+    <div class="tklist" style="max-height:200px;overflow:auto">${tkList()}</div>`}
+    <p class="muted tkcount">${tkCount()} משתתפים נבחרו</p>
+    <div class="arow"><button class="btn primary" data-tkgo ${TK.busy?'disabled':''}>שליחת המשימה</button><button class="btn ghost" data-tkclose>סגירה</button></div></div>`}
+document.addEventListener('input',e=>{
+  const d=e.target.dataset||{};
+  if(d.tktitle!==undefined)TK.title=e.target.value;
+  else if(d.tktext!==undefined){TK.text=e.target.value;const c=e.target.closest('.acard').querySelector('[data-tkcnt]');if(c)c.textContent=TK.text.length+' / 1500 תווים'}
+  else if(d.tkuntil!==undefined)TK.until=e.target.value;
+  else if(d.tkq!==undefined){TK.q=e.target.value;e.target.closest('.acard').querySelector('.tklist').innerHTML=tkList()}});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset||{},card=e.target.closest&&e.target.closest('.acard');
+  if(d.tkall!==undefined){TK.all=e.target.checked;card.querySelector('.tkcount').textContent=tkCount()+' משתתפים נבחרו'}
+  else if(d.tku){e.target.checked?TK.sel.add(d.tku):TK.sel.delete(d.tku);card.querySelector('.tkcount').textContent=tkCount()+' משתתפים נבחרו'}});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-tkopen]')){TK.open=true;TK.msg='';render();if(AS.users===null)asLoadUsers();return}
+  if(e.target.closest('[data-tkclose]')){TK.open=false;render();return}
+  if(!e.target.closest('[data-tkgo]')||TK.busy)return;
+  const text=TK.text.trim(),title=(TK.title.trim()||'משימה מהמורה').slice(0,60),uids=TK.all?(AS.users||[]).map(u=>u.id):[...TK.sel];
+  const end=/^\d{4}-\d\d-\d\d$/.test(TK.until)?new Date(TK.until+'T23:59:59').getTime():0;
+  if(!text){alert('הדביקו טקסט למשימה.');return}
+  if(text.length>1500){alert('הטקסט ארוך מדי (עד 1500 תווים).');return}
+  if(!(end>Date.now())){alert('בחרו תאריך סיום עתידי.');return}
+  if(!uids.length){alert('בחרו לפחות משתתף אחד.');return}
+  if(!confirm(`לשלוח את המשימה "${title}" ל-${uids.length} משתתפים, עד ${TK.until}?`))return;
+  TK.busy=true;TK.err='';render();
+  try{
+    const F=S.fb.F,now=Date.now(),task={id:'t'+now,title,text,t:now,until:end},out=[];
+    for(let i=0;i<uids.length;i+=25){await Promise.all(uids.slice(i,i+25).map(async uid=>{
+      const old=await F.getDoc(F.doc(S.fb.db,'userTasks',uid)),prev=old.exists()?(old.data().tasks||[]):[];
+      out.push([uid,prev.filter(x=>x.until>now).concat(task).slice(-5)])}))}
+    for(let i=0;i<out.length;i+=400){const bt=F.writeBatch(S.fb.db);out.slice(i,i+400).forEach(([uid,tasks])=>bt.set(F.doc(S.fb.db,'userTasks',uid),{tasks,updated:now}));await bt.commit()}
+    TK.msg=`המשימה נשלחה ל-${uids.length} משתתפים. היא תופיע אצלם בכניסה הבאה לאתר.`;TK.title='';TK.text='';TK.sel.clear();TK.all=false;
+  }catch(err){TK.err='השליחה נכשלה: '+fbMsg(err)+' (ודאו שכללי Firestore המעודכנים פורסמו).'}
+  TK.busy=false;render()});

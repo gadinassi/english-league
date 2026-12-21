@@ -612,6 +612,12 @@ const Backend = (() => {
     try { const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'userWords', uid)); return snap.exists() ? snap.data() : null } catch (e) { return null }
   }
 
+  // Tasks (text + double points, every day until a date) the site owner gave this student (userTasks/<uid>, written by the owner only).
+  async function myTasks() {
+    if (mode !== 'cloud' || !fb || !uid) return null;
+    try { const snap = await fb.F.getDoc(fb.F.doc(fb.db, 'userTasks', uid)); return snap.exists() ? snap.data() : null } catch (e) { return null }
+  }
+
   // Words a teacher (the league owner) assigned to the class: leagues/<code>.assign = {words:[{e,h}], t, until}
   async function leagueAssign() {
     if (mode !== 'cloud' || !fb || !uid || !profile) return [];
@@ -698,7 +704,7 @@ const Backend = (() => {
   return {
     init, signUp, signIn, signOut, pushCreds, googleStart, googleFinish, googleCancel, addPassword, deleteAccount, saveProfile, flushAll,
     createLeague, joinLeague, leaveLeague, getLeague, removeMember, listOpenLeagues, setLeaguePublic,
-    myWords, leagueAssign, ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
+    myWords, myTasks, leagueAssign, ping, startPresence, stopPresence, watchLeague, createDuel, updateDuel, watchDuel, watchInvites, enterLobby, leaveLobby, watchLobby, onlineFriends, siteStats, leaderboard, periodKeys, rankOf, track, sendGift, claimGifts, watchGifts, sendOffer, watchOffers, answerOffer, closeOffer,
     createRecovery, changePassword, renewRecovery, recoverPassword,
     get inLobby() { return lobby.on },
     recent: () => lsGet(LS_RECENT, []),
