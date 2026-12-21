@@ -9,6 +9,8 @@
   // after sign-in: bring the stored choice into the profile, or from the profile onto a new device
   let last=null;
   setInterval(()=>{const p=typeof cur==='function'&&cur();if(!p||p===last)return;last=p;
-    try{if(noSound()&&!p.noSound){p.noSound=1;save(p)}
-      else if(!noSound()&&p.noSound){localStorage.setItem('el_nosound','1');render()}}catch(e){}},1200);
+    try{const v=localStorage.getItem('el_nosound');
+      if(v===null){if(p.noSound){localStorage.setItem('el_nosound','1');render()}}          // new device: take the account's choice
+      else{const want=v==='1'?1:0;if((p.noSound||0)!==want){p.noSound=want;save(p)}}       // an explicit choice on this device always wins
+    }catch(e){}},1200);
 })();
