@@ -36,9 +36,9 @@
   function addSwitches(box){
     const card=box.querySelector('.lucard');if(!card||card.querySelector('.luopts'))return;
     const d=document.createElement('div');d.className='luopts';
-    const paint=()=>{d.innerHTML=`<button type="button" class="chip" data-o="mode" aria-pressed="${easy()}">🪄 מצב קל</button><button type="button" class="chip" data-o="lefty" aria-pressed="${get('lefty')==='1'}">🤚 שמאליים</button>`};
+    const paint=()=>{d.innerHTML=`<button type="button" class="chip" data-o="mode" aria-pressed="${easy()}">🪄 מצב קל</button><button type="button" class="chip" data-o="lefty" aria-pressed="${get('lefty')==='1'}">🤚 שמאליים</button><button type="button" class="chip" data-o="train" aria-pressed="${get('lvTrain')==='1'}">🏋️ אימון (בלי עונשים)</button>`};
     paint();d.onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;
-      if(b.dataset.o==='mode')set('lvMode',easy()?'normal':'easy');else{set('lefty',get('lefty')==='1'?'0':'1');applyLefty()}paint()};
+      if(b.dataset.o==='mode')set('lvMode',easy()?'normal':'easy');else if(b.dataset.o==='train')set('lvTrain',get('lvTrain')==='1'?'0':'1');else{set('lefty',get('lefty')==='1'?'0':'1');applyLefty()}paint()};
     card.insertBefore(d,card.querySelector('#luGo'));
   }
   // ---- first-match guide ----

@@ -1231,3 +1231,8 @@ body.lefty #lvPad{direction:rtl;flex-direction:row-reverse}
 .missbox{background:#fff4f2;border:1.5px solid #e8a59c;border-radius:12px;padding:8px 12px;margin:12px 0;text-align:center;font-size:14px}
 body.fs1 .qprompt,body.fs1 .opt,body.fs1 .feedback{font-size:1.18em}body.fs2 .qprompt,body.fs2 .opt,body.fs2 .feedback{font-size:1.4em}
 body.fs1 .qword,body.fs2 .qword{font-size:1.2em}
+
+#cfBar{position:absolute;z-index:6;left:8px;top:8px;background:rgba(6,18,11,.78);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;pointer-events:none;white-space:nowrap}
+#cfBar .g{color:#7ee081}#cfBar .r{color:#ff8a80}
+body.lvv #cfBar{position:fixed;top:calc(max(6px,env(safe-area-inset-top,0px)) + 44px);left:50%;transform:translateX(-50%)}
+.why{background:#eef6ff;border:1.5px solid #8fb7e8;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-size:14px;line-height:1.5}

@@ -73,3 +73,16 @@
   }
   setInterval(upd,250);
 })();
+
+/* confidence pill: what the next right / wrong answer is worth, so the chances feel fair and readable */
+(function(){
+  let el=null;
+  setInterval(()=>{
+    if(typeof M==='undefined'||!M||!M.mine||!document.body.classList.contains('in-match')){if(el){el.remove();el=null}return}
+    const box=document.querySelector('.canvas-box');if(!box)return;
+    if(!el||!el.isConnected){el=document.createElement('div');el.id='cfBar';box.appendChild(el)}
+    const train=localStorage.lvTrain==='1',up=Math.round(rightBonus()*100),dn=Math.round(wrongPen((M.wrongN||0)+1)*100);
+    const h=train?'🏋️ אימון: בלי עונשים':`🎯 נכונה <b class="g">+${up}%</b> · שגויה <b class="r">−${dn}%</b>`;
+    if(el._h!==h){el._h=h;el.innerHTML=h}
+  },400);
+})();

@@ -8,9 +8,27 @@
   const fsGet=()=>{try{return +localStorage.getItem('el_fs')||0}catch(e){return 0}};
   fsSet(fsGet());
 
+  // one short sentence about why, after a wrong answer
+  function why(q){
+    const w=q.w,b=bandOf(cur().grade);
+    if((q.type==='type'||q.type==='spell')&&w){
+      const t=(q.typed||'').toLowerCase().trim(),a=w.en.toLowerCase();
+      if(t&&t!==a){let i=0;while(i<t.length&&i<a.length&&t[i]===a[i])i++;
+        return `האיות מתחיל נכון עד האות ${i}, ובאות ${i+1} צריך "${a[i]||'(סוף)'}". ${w.en} = ${w.he}.`}
+    }
+    if(['en2he','he2en','listen','missing','tf','type','spell'].includes(q.type)&&w){
+      const re=new RegExp('\\b'+w.en.replace(/[^a-z]/gi,'')+'\\b','i');
+      const s=((typeof SENTENCES!=='undefined'&&SENTENCES[b])||[]).find(x=>re.test(x.en));
+      return s?`${w.en} = ${w.he}. למשל: "${s.en}" (${s.he})`:`${w.en} = ${w.he}. נסו לומר את המילה בקול ולחבר אותה לתמונה בראש.`}
+    if(q.type==='opp'&&q.it)return `הניגוד של ${q.it.a} הוא ${q.it.o}.`;
+    return null}
   const rl=window.renderLesson;
   if(typeof rl==='function')window.renderLesson=function(){
-    let h=rl.apply(this,arguments);const L=LS.lesson;if(!L||!L.q||L.answered)return h;
+    let h=rl.apply(this,arguments);const L=LS.lesson;
+    if(L&&L.q&&L.answered&&!L.results[L.results.length-1]){
+      try{const t=why(L.q);if(t&&!h.includes('class="why"'))h=h.replace('<div class="feedback no"><div><b>לא נורא, ממשיכים</b>','<div class="feedback no"><div><b>לא נורא, ממשיכים</b><div class="why" dir="auto">💡 '+esc(t)+'</div>')}catch(e){}
+      return h}
+    if(!L||!L.q||L.answered)return h;
     try{
       const q=L.q;
       if(q.elim!=null)h=h.replace(new RegExp('(data-act="opt" data-i="'+q.elim+'") '),'$1 disabled style="opacity:.28;text-decoration:line-through" ');

@@ -323,7 +323,7 @@ function lvAsk(title,cb){
   const step=()=>{const Q=M&&M.lv&&M.lv.q;if(!Q||Q.done)return;const f=1-(performance.now()-Q.t0)/7000;const b=document.getElementById('lvBar');if(b)b.style.width=Math.max(0,f*100)+'%';if(f<=0)lvAnswer(-1);else requestAnimationFrame(step)};requestAnimationFrame(step);
 }
 function lvAnswer(i){
-  const L=M&&M.lv,Q=L&&L.q;if(!Q||Q.done)return;Q.done=true;const ok=i===Q.q.a,e=document.getElementById('lvQ');if(!ok)wrongHit();
+  const L=M&&M.lv,Q=L&&L.q;if(!Q||Q.done)return;Q.done=true;const ok=i===Q.q.a,e=document.getElementById('lvQ');if(!ok)wrongHit();else rightHit();
   if(e){e.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=true;b.classList.toggle('right',j===Q.q.a);if(j===i&&!ok)b.classList.add('wrong')})}
   setTimeout(()=>{const e2=document.getElementById('lvQ');if(e2)e2.remove();if(!M||!M.lv)return;M.lv.q=null;lvPadHide(false);Q.cb(ok)},ok?450:900);
 }
