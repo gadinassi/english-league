@@ -8,7 +8,7 @@
    - shots at goal go through the existing chance flow (question, power meter, goalkeeper), so cups, season, world cup and rewards are unchanged.
    Players' x is the length of the pitch (you attack towards x = 1), y the width; distances use lvDist (the pitch is longer than it is wide).
    Loaded after matchctl.js / polish.js. Turn it off with  localStorage.noLive = '1'. */
-const LV={PASS:.66,ZONE:.69,CD:6,MAXSH:7,SPD:1.0,STUB:{done:true,live:1}};
+const LV={PASS:.66,ZONE:.69,CD:9,MAXSH:4,SPD:1.0,STUB:{done:true,live:1}};
 const lvTeam=s=>s?M.theirs:M.mine,lvDir=s=>s?-1:1,lvAdv=(s,x)=>s?1-x:x;
 const lvSk=(s,k)=>((s?M.opp.r:M.me)[k]||40)/100;
 const lvDist=(ax,ay,bx,by)=>Math.hypot(ax-bx,(ay-by)*.65);
@@ -308,7 +308,12 @@ function lvMakeQ(){
   return{kind:'v',prompt:w.en,opts,a:opts.indexOf(w.he),hint:'מה פירוש המילה?'};
 }
 function lvAsk(title,cb){
-  const L=M.lv,q=lvMakeQ();L.q={q,cb,t0:performance.now(),done:false};lvPadHide(true);
+  const L=M.lv;
+  // quiet period: at most one quick question every 40 seconds - otherwise the action is decided by chance, with no pop-up
+  const nowT=performance.now();
+  if(L.qLast&&nowT-L.qLast<40000&&!localStorage.allQ){setTimeout(()=>cb(Math.random()<.5),60);return}
+  L.qLast=nowT;
+  const q=lvMakeQ();L.q={q,cb,t0:performance.now(),done:false};lvPadHide(true);
   let e=document.getElementById('lvQ');if(e)e.remove();e=document.createElement('div');e.id='lvQ';e.className='plbox';e.setAttribute('role','dialog');
   e.innerHTML=`<div class="plcard"><h3 style="text-align:center;margin:0 0 4px">${esc(title)}</h3><p class="muted" style="text-align:center;margin:2px 0">${q.hint}</p>
     <div class="plq ${q.kind==='v'?'plw':''}" dir="ltr">${esc(q.prompt).replace('___','<span class="blank"></span>')}</div>

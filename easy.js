@@ -28,7 +28,7 @@
         const pl=M.mine[M.ctlP];
         if(rec==='sh'){lastAssist=now;lvUserShoot();return}
         L.idle=Math.max(L.idle||0,1.5);   // pass after about a second of waiting (the normal rule waits 2.4s)
-      }else if(rec==='tk'&&Date.now()>=(L.tkCd||0)){lastAssist=now;lvUserTackle()}
+      }
     }catch(e){}
   },250);
 
