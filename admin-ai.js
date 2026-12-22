@@ -72,13 +72,15 @@ async function gnCall(){
   const parts=[{text:gnPrompt()}].concat(GN.imgs.map(d=>({inline_data:{mime_type:'image/jpeg',data:d.split(',')[1]}})));
   let last='';
   for(const m of GN_MODELS){
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GN.key},
-      body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:.3}})});
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,body=JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json',temperature:.3}});
+    let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GN.key},body});
+    if(r.status===401)r=await fetch(url+'?key='+encodeURIComponent(GN.key),{method:'POST',headers:{'Content-Type':'application/json'},body});   // some keys (AQ. format) only work one way
     if(r.status===404){last='model';continue}
     const j=await r.json().catch(()=>({}));
     if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);
       if(r.status===429)throw new Error('עברתם את המגבלה החינמית של Google. נסו שוב בעוד דקה, או מחר.');
       if(r.status===400&&/API key/i.test(msg))throw new Error('המפתח לא תקין. בדקו שהדבקתם אותו נכון.');
+      if(r.status===401)throw new Error('Google דחתה את המפתח (401). מפתחות בפורמט AQ. עדיין לא עובדים בכל חשבון. נסו מפתח בפורמט AIza: ב-console.cloud.google.com ← APIs & Services ← Credentials ← Create credentials ← API key, והפעילו Generative Language API.');
       if(r.status===403)throw new Error('המפתח לא מורשה (403). צרו מפתח חדש ב-AI Studio.');
       throw new Error(msg)}
     const t=(((j.candidates||[])[0]||{}).content||{}).parts;const txt=t&&t.map(x=>x.text||'').join('')||'';
