@@ -1,7 +1,7 @@
 /* Service worker for "ליגת האנגלית": makes the site installable and lets it open without a connection.
    Network first, so every visit gets the newest version; the cached copy is used only when offline.
    Only this site's own files are cached: Firebase, fonts and ads always go to the network. */
-const CACHE='el-v8';
+const CACHE='el-v9';
 // install: cache the page plus every local script / style it references, so the app also opens offline right after the first visit
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(async c=>{
   const base=['./','./index.html','./app.css','./icon.svg'];
