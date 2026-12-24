@@ -26,12 +26,20 @@ const SHARE_JS=`<script>(function(){var d=document.querySelector('.share');if(!d
 d.querySelector('.cp').onclick=function(){var b=this;function ok(){b.textContent='הועתק ✓';setTimeout(function(){b.textContent='העתקת קישור'},1800)}
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(ok,function(){prompt('העתיקו:',url)})}else{prompt('העתיקו:',url)}}})();</script>`;
 const pages=[];
+// "Updated" date per page: it moves only when the page body really changes (the daily rebuild must not restamp everything).
+const DATES_FILE=path.join(__dirname,'page-dates.json'),TODAY=new Date().toISOString().slice(0,10);
+const DATES=fs.existsSync(DATES_FILE)?JSON.parse(fs.readFileSync(DATES_FILE,'utf8')):{};
+const updated=(file,body)=>{const h=require('crypto').createHash('sha1').update(body).digest('hex').slice(0,12),o=DATES[file];
+  const d=o&&(!o.h||o.h===h)?o.d:TODAY;DATES[file]={d,h};return d};
 function page(file,title,desc,body,crumbs){
   const url=`${SITE}/learn/${file}`;
+  const date=updated(file,body),he=date.split('-').reverse().map(Number).join('.');
+  body=body.replace('</h1>',`</h1><p class="byline">מאת <a href="../about.html">גדי נשיא</a> · עודכן: <time datetime="${date}">${he}</time></p>`);
+  const ld=JSON.stringify({'@context':'https://schema.org','@type':'Article',headline:title,inLanguage:'he',dateModified:date,author:{'@type':'Person',name:'Gadi Nassi',url:`${SITE}/about.html`},mainEntityOfPage:url}).replace(/</g,'\\u003c');
   const html=`<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)} | ליגת האנגלית</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
 <meta name="google-adsense-account" content="ca-pub-8028256336722063"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:locale" content="he_IL">
-<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="learn.css"></head><body>
+<link rel="icon" href="../icon.svg"><link rel="stylesheet" href="learn.css"><script type="application/ld+json">${ld}</script></head><body>
 <header class="lh"><a class="brand" href="../index.html">⚽ ליגת האנגלית</a><nav><a href="how-to-play.html">איך משחקים</a><a href="index.html">מדריכים</a><a href="vocabulary-grades-4-5.html">אוצר מילים</a><a href="reading-grades-4-5.html">הבנת הנקרא</a><a class="play" href="../index.html">שחקו במשחק</a></nav></header>
 <main><p class="crumbs"><a href="../index.html">בית</a> › <a href="index.html">ללמוד אנגלית</a>${crumbs?' › '+esc(crumbs):''}</p>${body}
 ${SHARE_BAR(title,url)}
@@ -45,7 +53,7 @@ fs.writeFileSync(path.join(OUT,'learn.css'),`:root{--bg:#0f1b2d;--card:#172844;-
 a{color:#7cc4ff}.lh{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between;padding:14px 5vw;background:#0a1424;border-bottom:1px solid var(--bd)}
 .brand{font-weight:700;font-size:20px;color:var(--ac);text-decoration:none}.lh nav{display:flex;flex-wrap:wrap;gap:6px 16px}.lh nav a{text-decoration:none;color:var(--tx)}.lh .play{background:var(--ac);color:#06210f;padding:4px 14px;border-radius:20px;font-weight:600}
 main{max-width:860px;margin:0 auto;padding:22px 5vw 50px}h1{font-size:30px;line-height:1.3;margin:.3em 0}h2{font-size:22px;margin:1.6em 0 .4em;color:var(--ac)}
-.lv{color:var(--mu);font-size:14px}.crumbs{color:var(--mu);font-size:14px}.lead{font-size:18px;color:#cfdcf0}
+.lv,.byline{color:var(--mu);font-size:14px}.byline{margin:0 0 10px}.crumbs{color:var(--mu);font-size:14px}.lead{font-size:18px;color:#cfdcf0}
 table{border-collapse:collapse;width:100%;margin:12px 0;background:var(--card);border-radius:10px;overflow:hidden}th,td{padding:8px 12px;border-bottom:1px solid var(--bd);text-align:right}th{background:#1f3558}
 td.en{direction:ltr;text-align:left;font-weight:600}.mist li,.quiz li{margin:6px 0}.mist,.quiz{padding-inline-start:22px}
 details{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;font-weight:600}
@@ -117,4 +125,5 @@ const top=['',...['about.html','privacy.html','send-words.html','teacher.html']]
 fs.writeFileSync(path.join(ROOT,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...top,...all].map(u=>`<url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(ROOT,'robots.txt'),`User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 fs.writeFileSync(path.join(ROOT,'ads.txt'),`google.com, pub-8028256336722063, DIRECT, f08c47fec0942fa0\n`);
+fs.writeFileSync(DATES_FILE,JSON.stringify(DATES,null,1)+'\n');
 console.log('pages',pages.length,'vocab',VOCAB.map(a=>a.length),'reading',READING.map(a=>a.length));
